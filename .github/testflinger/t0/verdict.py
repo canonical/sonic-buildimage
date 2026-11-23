@@ -3,6 +3,9 @@
 
   verdict.py rerun-files --chunk-dir DIR --known FILE
   verdict.py report --results DIR --known FILE --out-json F --out-md F --out-durations F [--meta F] [--infra REASON]
+  verdict.py judge --dir DIR --known FILE --job-status STATUS
+
+judge reads DIR as fetch.sh leaves it and writes summary.json, report.md and durations.json to DIR/upload.
 
 Result layout: DIR/<testbed>/<NNN[.retry][.rerun]>/<test file path>.xml, plus DIR/<testbed>/<NNN[.retry]>.time.
 """
@@ -288,6 +291,34 @@ def cmd_report(args):
     Path(args.out_durations).write_text(json.dumps(durations(args.results), indent=1, sort_keys=True))
 
 
+def infra_reason(job_status, tf_results):
+    if job_status == "cancelled":
+        return "the workflow run was cancelled"
+    if not tf_results.exists():
+        return "the Testflinger job was not submitted"
+    try:
+        provision = json.loads(tf_results.read_text()).get("provision_status")
+    except ValueError:
+        provision = None
+    if provision != 0:
+        return "provisioning failed or overran on every attempt"
+    return ""
+
+
+def cmd_judge(args):
+    d = Path(args.dir)
+    upload = d / "upload"
+    (d / "results").mkdir(parents=True, exist_ok=True)
+    upload.mkdir(parents=True, exist_ok=True)
+    known = Path(args.known)
+    if not known.exists():
+        known = Path(__file__).with_name("known-failures.yaml")
+    cmd_report(argparse.Namespace(
+        results=str(d / "results"), known=str(known), meta=str(upload / "artifacts" / "run-meta.json"),
+        infra=infra_reason(args.job_status, d / "tf-results.json"), out_json=str(upload / "summary.json"),
+        out_md=str(upload / "report.md"), out_durations=str(upload / "durations.json")))
+
+
 def cmd_rerun_files(args):
     known = Known(args.known)
     for test_file, cases in sorted(parse_dir(Path(args.chunk_dir), known.noise).items()):
@@ -306,8 +337,11 @@ def main(argv=None):
         rep.add_argument(opt, required=True)
     rep.add_argument("--meta")
     rep.add_argument("--infra", default="")
+    judge = sub.add_parser("judge")
+    for opt in ("--dir", "--known", "--job-status"):
+        judge.add_argument(opt, required=True)
     args = parser.parse_args(argv)
-    {"rerun-files": cmd_rerun_files, "report": cmd_report}[args.cmd](args)
+    {"rerun-files": cmd_rerun_files, "report": cmd_report, "judge": cmd_judge}[args.cmd](args)
 
 
 if __name__ == "__main__":

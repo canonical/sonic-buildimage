@@ -233,3 +233,40 @@ def test_rerun_files_lists_only_uncovered_failures(tmp_path):
     out = subprocess.run([sys.executable, str(SCRIPT), "rerun-files", "--chunk-dir", str(d), "--known", str(known)],
                          check=True, capture_output=True, text=True).stdout
     assert out.split() == ["a.py"]
+
+
+def judge(d, known, status="success"):
+    subprocess.run([sys.executable, str(SCRIPT), "judge", "--dir", str(d), "--known", str(known), "--job-status", status],
+                   check=True)
+    return json.loads((d / "upload" / "summary.json").read_text())
+
+
+def test_judge_reads_the_fetched_layout(tmp_path):
+    r, meta, known = build_run(tmp_path)
+    d = tmp_path / "out"
+    (d / "upload" / "artifacts").mkdir(parents=True)
+    r.rename(d / "results")
+    meta.rename(d / "upload" / "artifacts" / "run-meta.json")
+    (d / "tf-results.json").write_text(json.dumps({"provision_status": 0}))
+    summary = judge(d, known)
+    assert summary["outcome"] == "regressions" and summary["infra"] == ""
+    assert (d / "upload" / "report.md").exists() and (d / "upload" / "durations.json").exists()
+
+
+@pytest.mark.parametrize("status,tf_results,reason", [
+    ("cancelled", {"provision_status": 0}, "the workflow run was cancelled"),
+    ("failure", None, "the Testflinger job was not submitted"),
+    ("failure", {"provision_status": 1}, "provisioning failed or overran on every attempt"),
+    ("success", "", "provisioning failed or overran on every attempt")])
+def test_judge_infra_reasons(tmp_path, status, tf_results, reason):
+    d = tmp_path / "out"
+    d.mkdir()
+    if tf_results is not None:
+        (d / "tf-results.json").write_text(json.dumps(tf_results) if tf_results else "")
+    summary = judge(d, known_file(tmp_path), status)
+    assert summary["outcome"] == "infrastructure" and summary["infra"] == reason
+
+
+def test_judge_without_the_list_uses_the_committed_one(tmp_path):
+    summary = judge(tmp_path / "out", tmp_path / "missing.yaml", "cancelled")
+    assert summary["outcome"] == "infrastructure"

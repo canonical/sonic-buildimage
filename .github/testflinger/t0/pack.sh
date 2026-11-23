@@ -1,0 +1,36 @@
+#!/bin/bash
+# Pack agent/ into the Testflinger attachment, with the known-failures.yaml of the commit under test (also left in the
+# working directory for the verdict) and chunk durations overridden by the newest earlier run that measured any.
+# usage: pack.sh <tarball>, with CTX from resolve.sh.
+set -euo pipefail
+T0=$(dirname "$(readlink -f "$0")")
+tarball=$1
+ref=$(jq -r .ref <<< "$CTX")
+rm -rf pack
+cp -a "$T0/agent" pack
+find pack -name __pycache__ -type d -prune -exec rm -rf {} +
+
+if kf=$(gh api "repos/$REPO/contents/.github/testflinger/t0/known-failures.yaml?ref=$ref" --jq .content 2>/dev/null); then
+    base64 -d <<< "$kf" > known-failures.yaml
+else
+    cp "$T0/known-failures.yaml" known-failures.yaml
+fi
+# The testbeds pick the files to rerun with the same list.
+cp known-failures.yaml "$T0/verdict.py" pack/machine/testbed/
+
+for id in $(gh run list -R "$REPO" -w resolute-t0.yml -s completed -L 10 --json databaseId --jq '.[].databaseId'); do
+    rm -rf prev
+    if ! gh run download "$id" -R "$REPO" -p 'resolute-t0-*' -D prev 2>/dev/null; then
+        continue
+    fi
+    measured=$(find prev -name durations.json -size +2c -print -quit)
+    if [ -z "$measured" ]; then
+        continue
+    fi
+    python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); d.update(json.load(open(sys.argv[2]))); json.dump(d, open(sys.argv[1], "w"))' \
+        pack/machine/durations.json "$measured"
+    echo "durations from run $id over the committed ones"
+    break
+done
+rm -rf prev
+tar -czf "$tarball" -C pack .
