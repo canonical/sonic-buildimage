@@ -12,6 +12,7 @@ concurrency:
 env:
   SONIC_BUILD_JOBS: "4"
   SONIC_BUILD_RETRY_COUNT: "3"
+  NOBOOKWORM: "1"
 
 jobs:
   build-vs:
@@ -32,10 +33,24 @@ jobs:
       - name: Load ip_tables for the build's inner dockerd
         run: sudo modprobe ip_tables
 
-      - name: Build sonic-vs image
+      - name: Build the kernel
         run: |
+          df -h /
           make init
           make configure PLATFORM=vs
+          SONIC_BUILD_RETRY_COUNT=3 make target/debs/trixie/linux-headers-6.12.41+deb13-common-sonic_6.12.41-1_all.deb
+          df -h /
+
+      - name: Free the kernel build tree and the docker build cache
+        run: |
+          sudo du -xsh src/sonic-linux-kernel/linux-*/ || true
+          sudo rm -rf --one-file-system src/sonic-linux-kernel/linux-*/
+          docker builder prune -af
+          df -h /
+
+      - name: Build sonic-vs image
+        run: |
+          ( while sleep 300; do echo "disk: $(df -h --output=used,avail / | tail -1)"; done ) &
           SONIC_BUILD_RETRY_COUNT=3 make target/sonic-vs.img.gz
 
       - name: Upload sonic-vs image
@@ -45,6 +60,13 @@ jobs:
           path: target/sonic-vs.img.gz
           retention-days: 30
           if-no-files-found: error
+
+      - name: Disk usage on failure
+        if: failure()
+        run: |
+          df -h /
+          docker system df || true
+          sudo du -xsh src/* fsroot* target /var/lib/docker 2>/dev/null | sort -h | tail -25
 
       - name: Collect logs on failure
         if: failure()
