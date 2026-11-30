@@ -123,7 +123,7 @@ jobs:
       contents: read
       packages: read
     concurrency:
-      group: resolute-t0-${{ needs.resolve.outputs.sha }}
+      group: resolute-t0-${{ needs.resolve.outputs.sha }}-${{ github.ref_name }}
       cancel-in-progress: false
     outputs:
       state: ${{ steps.verdict.outputs.state }}
