@@ -104,7 +104,7 @@
 
 | | 做法 | 优点 | 代价 |
 |---|---|---|---|
-| **A（选定）** | fork 上建集成分支 = 上游 `ubuntu-26.04` + 所有待合并 PR；每个 rock 用**一个** part 从它按 commit `chisel cut` 出全部 slice | 只有一个 slice 来源，不会出现两个 part 切出同一路径而内容不一致；commit 锁定，可复现；合并后一次性切回 | 要维护集成分支，PR 有更新就同步 |
+| **A（选定）** | fork 上建集成分支 = 上游 `ubuntu-26.04` + 所有待合并 PR；每个 rock 用**一个** part 从它 `chisel cut` 出全部 slice | 只有一个 slice 来源，不会出现两个 part 切出同一路径而内容不一致；合并后一次性切回 | 要维护集成分支，PR 有更新就同步 |
 | B | 已合并的走 `stage-slices`，未合并的另一个 part 从 fork 分支切 | 不用维护集成分支；渐进切换 | 共同依赖（libc6、base-files 等）两边各切一份，fork 落后时可能冲突导致构建失败 |
 | C | 把 chisel-releases 子集 vendor 进本仓库 | 构建不依赖网络 | 仓库里多一份外部源码副本，违背“不直接改外部源码”的规范，合并后清理麻烦 |
 
@@ -117,7 +117,8 @@
 - 位置：`jy5275/chisel-releases`，分支名 `sonic-26.04`。
 - fork 的 `ubuntu-26.04` 已于 2026-11-11 fast-forward 到上游 `5500a56`（fork 无独有提交）。
 - 内容：fork `ubuntu-26.04` 之上，**逐个 merge** 第一批涉及的待合并 PR 分支（用 merge 而非 cherry-pick，保留与 PR 的对应关系）。
-- 更新规则：上游前进或 PR 有新提交时，从最新 `ubuntu-26.04` **重建**该分支（重新 merge 仍未合并的 PR），重建后更新各 rock 里的 `source-commit`。某个 PR 合并后，重建时就不再 merge 它。
+- rock 引用方式：`source-branch: sonic-26.04` 加 `source-depth: 1`，不用 `source-commit`。集成分支前进后，rock 下次构建自动用到新内容，不需要改 `rockcraft.yaml`。
+- 更新规则（2026-11-30 修订）：**只追加，不重建**。上游前进或 PR 有新提交时，在 `sonic-26.04` 上 merge 最新的 `ubuntu-26.04` 和 PR 分支，不 force-push；冲突以上游为准解决。原因：所有 rock 都跟着这个分支构建，force-push 会立刻改变已合并 rock 在 CI 上的结果。每次追加后，重新打包所有引用它的 rock，确认没有被影响。
 - 已知会进入的 PR：#1104（rsyslog、rsyslog-relp，带 libestr0、libfastjson4、librelp0）、#1169（radvd）。6.3 新增的 PR 同样加入。
 
 ### 6.2 真实依赖识别
@@ -201,7 +202,8 @@
     plugin: nil
     source: https://github.com/jy5275/chisel-releases.git
     source-type: git
-    source-commit: <sha of sonic-26.04>
+    source-branch: sonic-26.04
+    source-depth: 1
     override-build: |
       chisel cut --release ./ --root ${CRAFT_PART_INSTALL} \
         base-files_chisel base-files_base base-passwd_data bash_bins ... rsyslog_bins radvd_bins
@@ -217,7 +219,7 @@
 
 - git source：craft-parts 用正则 `(^git(\+.+:|[@:])|\.git$)` 识别 git 源，`source-type: git` 也可以显式写；`source-commit`、`source-branch`、`source-tag` 三选一（`craft_parts/sources/git_source.py`）。`override-build` 的工作目录是拉下来的源码目录，所以 `--release ./` 即指向集成分支。
 - `chisel` 命令：rockcraft snap 自带 chisel（`libexec/rockcraft/chisel`，1.21.2 里是 v1.5.1，满足 26.04 v3 格式要求的 ≥1.4.0），构建环境里直接可用。
-- 先例：`ad9aa27c2`（“Chisel docker-database”）的 `dockers/docker-database/rockcraft.yaml` L70-102 就是这样写的，当时用的是 `source-branch: dev/docker-database`。本设计改用 `source-commit`：分支会移动，commit 才能保证可复现。
+- 先例：`ad9aa27c2`（“Chisel docker-database”）的 `dockers/docker-database/rockcraft.yaml` L70-102 就是这样写的，当时用的是 `source-branch: dev/docker-database`。本设计同样用 `source-branch`，分支改为 `sonic-26.04`。
 
 **约定**：`slices-interim` 的 cut 列表与注释掉的 `ubuntu-slices` 列表必须一致，评审时逐项比对。某个 rock 依赖的 PR 全部合并后，该 rock 就可以单独切回，不必等其他 rock。
 
@@ -264,7 +266,7 @@
 | 风险 | 应对 |
 |---|---|
 | 动态追踪漏掉低频路径（错误处理、特定配置下才执行的脚本），删多了 | 静态与动态取并集；删除项必须写理由；dut2 跑满四条路径 |
-| 集成分支落后上游，或 PR 评审中 slice 改名 | rock 只引用集成分支的锁定 commit；重建分支时同步修改引用；slice 名集中在一个 part，替换一次即可 |
+| 集成分支落后上游，或 PR 评审中 slice 改名 | 集成分支只追加，前进后重新打包所有引用它的 rock；slice 名集中在一个 part，替换一次即可 |
 | rockcraft `latest/stable` 升级引入行为变化 | 本设计不改 CI；如遇问题再单独锁版本 |
 | chiselled rootfs 没有 maintainer script 的副作用（用户、alternatives、`ld.so.cache`、`.pyc`） | 用户在配方里建；需要的 alternatives 链接靠 slice 的 `symlink:`；每容器抽查一次非默认库目录；`.pyc` 不处理（性能问题而非正确性问题） |
 | 自建 libyang3 与 archive 版本号相同 | 本批不改；记录为已知风险，建议日后给自建版本加 `+sonic` 后缀 |
