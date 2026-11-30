@@ -37,7 +37,7 @@ jobs:
         run: |
           df -h /
           make init
-          make configure PLATFORM=vs
+          SONIC_BUILD_RETRY_COUNT=3 SONIC_BUILD_RETRY_INTERVAL=120 ./scripts/run_with_retry make configure PLATFORM=vs
           SONIC_BUILD_RETRY_COUNT=3 make target/debs/trixie/linux-headers-6.12.41+deb13-common-sonic_6.12.41-1_all.deb
           df -h /
 
