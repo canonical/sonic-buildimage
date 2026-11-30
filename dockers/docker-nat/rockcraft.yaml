@@ -1,7 +1,5 @@
 # Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
 # docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
-# Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
-# docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
 name: docker-nat
 summary: SONiC nat container
 description: A Chiselled rock for SONiC nat container
@@ -85,10 +83,16 @@ parts:
         libboost-serialization1.83.0_libs \
         libc6_gconv \
         libc-bin_locale \
+        libgcc-s1_libs \
         libhiredis1.1.0_libs \
         libjansson4_libs \
+        libnl-3-200_libs \
         libnl-nf-3-200_libs \
+        libnl-route-3-200_libs \
+        libpcre2-8-0_libs \
         libpython3.14_libs \
+        libstdc++6_libs \
+        libuuid1_libs \
         libxxhash0_libs \
         libzmq5_libs \
         mount_bins \
@@ -129,10 +133,16 @@ parts:
   #     - libboost-serialization1.83.0_libs
   #     - libc6_gconv
   #     - libc-bin_locale
+  #     - libgcc-s1_libs
   #     - libhiredis1.1.0_libs
   #     - libjansson4_libs
+  #     - libnl-3-200_libs
   #     - libnl-nf-3-200_libs
+  #     - libnl-route-3-200_libs
+  #     - libpcre2-8-0_libs
   #     - libpython3.14_libs
+  #     - libstdc++6_libs
+  #     - libuuid1_libs
   #     - libxxhash0_libs
   #     - libzmq5_libs
   #     - mount_bins

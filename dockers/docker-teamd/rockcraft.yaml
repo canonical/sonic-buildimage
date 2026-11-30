@@ -1,7 +1,5 @@
 # Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
 # docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
-# Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
-# docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
 name: docker-teamd
 summary: SONiC teamd container
 description: A Chiselled rock for SONiC teamd container
@@ -92,11 +90,18 @@ parts:
         libc-bin_locale \
         libdaemon0_libs \
         libdbus-1-3_libs \
+        libgcc-s1_libs \
         libhiredis1.1.0_libs \
         libjansson4_libs \
+        libnl-3-200_libs \
         libnl-cli-3-200_cls \
         libnl-cli-3-200_qdisc \
         libnl-genl-3-200_libs \
+        libnl-nf-3-200_libs \
+        libnl-route-3-200_libs \
+        libpcre2-8-0_libs \
+        libstdc++6_libs \
+        libuuid1_libs \
         libxxhash0_libs \
         libzmq5_libs \
         mount_bins \
@@ -139,11 +144,18 @@ parts:
   #     - libc-bin_locale
   #     - libdaemon0_libs
   #     - libdbus-1-3_libs
+  #     - libgcc-s1_libs
   #     - libhiredis1.1.0_libs
   #     - libjansson4_libs
+  #     - libnl-3-200_libs
   #     - libnl-cli-3-200_cls
   #     - libnl-cli-3-200_qdisc
   #     - libnl-genl-3-200_libs
+  #     - libnl-nf-3-200_libs
+  #     - libnl-route-3-200_libs
+  #     - libpcre2-8-0_libs
+  #     - libstdc++6_libs
+  #     - libuuid1_libs
   #     - libxxhash0_libs
   #     - libzmq5_libs
   #     - mount_bins
