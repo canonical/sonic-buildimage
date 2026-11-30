@@ -29,6 +29,9 @@ jobs:
       - name: Setup build prerequisites
         uses: ./.github/actions/resolute-build-setup
 
+      - name: Load ip_tables for the build's inner dockerd
+        run: sudo modprobe ip_tables
+
       - name: Build sonic-vs image
         run: |
           make init
