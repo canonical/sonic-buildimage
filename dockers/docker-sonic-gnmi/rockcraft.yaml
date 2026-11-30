@@ -97,7 +97,8 @@ parts:
         rsyslog_bins \
         rsyslog-relp_modules \
         sysvinit-utils_bins \
-        util-linux_logger
+        util-linux_logger \
+        util-linux_namespace
     stage:
       # Debian's apport hook (apport is not in the rock); install-python ships the sitecustomize.py
       # that adds its site-packages
@@ -149,6 +150,7 @@ parts:
   #     - rsyslog-relp_modules
   #     - sysvinit-utils_bins
   #     - util-linux_logger
+  #     - util-linux_namespace
   #   stage:
   #     - -usr/lib/python3.14/sitecustomize.py
   #     - -etc/rsyslog.d/50-default.conf
