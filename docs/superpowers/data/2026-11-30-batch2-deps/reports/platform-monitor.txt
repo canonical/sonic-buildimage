@@ -1,0 +1,194 @@
+# rootfs/platform-monitor  (18147 files, 4764 non-archive)
+## stage-packages
+  KEEP dmidecode: exec dmidecode; exec ownership
+  KEEP ethtool: exec ethtool
+  NO-EVIDENCE i2c-tools: 
+  KEEP ipmitool: exec ipmitool
+  KEEP iproute2: exec bridge; exec genl; exec ip (+2)
+  KEEP iputils-ping: exec ping; exec ping6
+  KEEP jq: exec jq
+  KEEP libboost-serialization1.83.0: libboost_serialization.so.1.83.0 <- /usr/bin/eventd; libboost_serialization.so.1.83.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  NO-EVIDENCE libdaemon0: 
+  NO-EVIDENCE libdbus-1-3: 
+  KEEP libhiredis1.1.0: libhiredis.so.1.1.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  NO-EVIDENCE libjansson4: 
+  NO-EVIDENCE libnl-cli-3-200: 
+  KEEP libpython3.14: libpython3.14.so.1.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  KEEP libwrap0: libwrap.so.0 <- /usr/bin/socat1
+  KEEP libxxhash0: libxxhash.so.0 <- /usr/lib/python3/dist-packages/_libyang.cpython-314-x86_64-linux-gnu.so
+  KEEP libzmq5: libzmq.so.5 <- /usr/bin/eventd; libzmq.so.5 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  KEEP net-tools: exec arp; exec ifconfig; exec netstat (+2)
+  KEEP nvme-cli: exec nvme
+  KEEP pciutils: exec lspci; exec setpci
+  KEEP psmisc: exec killall; exec pstree
+  NO-EVIDENCE python3: 
+  NO-EVIDENCE python3-bottle: 
+  NO-EVIDENCE python3-cffi-backend: 
+  NO-EVIDENCE python3-netifaces: 
+  KEEP python3-pip: exec pip; exec pip3; import pip
+  KEEP python3-redis: import redis
+  NO-EVIDENCE python3-smbus: 
+  NO-EVIDENCE python3-venv: 
+  KEEP python3-yaml: import yaml
+  KEEP redis-tools: exec redis-cli
+  KEEP rrdtool: exec rrdtool
+  KEEP rsyslog: exec rsyslogd
+  NO-EVIDENCE rsyslog-relp: 
+  KEEP smartmontools: exec smartctl
+  KEEP xxd: exec xxd
+## evidenced packages not in stage-packages (from the recipe's Depends closure)
+  adduser: exec adduser
+  base-passwd: exec update-passwd
+  debconf: exec debconf; exec debconf-apt-progress
+  debianutils: exec add-shell; exec installkernel
+  init-system-helpers: exec deb-systemd-helper; exec deb-systemd-invoke
+  libacl1: libacl.so.1 <- /usr/sbin/useradd; libacl.so.1 <- /usr/sbin/usermod
+  libatomic1: libatomic.so.1 <- /usr/bin/redis-cli; libatomic.so.1 <- /usr/sbin/sensord
+  libaudit1: libaudit.so.1 <- /usr/bin/chage; libaudit.so.1 <- /usr/bin/chfn
+  libblkid1: libblkid.so.1 <- /usr/sbin/sensord; libblkid.so.1 <- /usr/sbin/swapoff
+  libbpf1: libbpf.so.1 <- /usr/bin/ip; libbpf.so.1 <- /usr/bin/ss
+  libbrotli1: libbrotlicommon.so.1 <- /usr/sbin/sensord; libbrotlidec.so.1 <- /usr/sbin/sensord
+  libbsd0: libbsd.so.0 <- /usr/bin/gpasswd; libbsd.so.0 <- /usr/bin/passwd
+  libbz2-1.0: libbz2.so.1.0 <- /usr/sbin/sensord; libbz2.so.1.0 <- /usr/sbin/useradd
+  libc6: ld-linux-x86-64.so.2 <- /usr/bin/chage; ld-linux-x86-64.so.2 <- /usr/bin/free
+  libcairo2: libcairo.so.2 <- /usr/sbin/sensord
+  libcap-ng0: libcap-ng.so.0 <- /usr/bin/chage
+  libcap2: libcap.so.2 <- /usr/bin/ip; libcap.so.2 <- /usr/bin/ping
+  libcap2-bin: exec getpcaps
+  libcom-err2: libcom_err.so.2 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libcrypt1: libcrypt.so.1 <- /usr/bin/gpasswd; libcrypt.so.1 <- /usr/bin/passwd
+  libdatrie1: libdatrie.so.1 <- /usr/sbin/sensord
+  libdbi1t64: libdbi.so.1 <- /usr/sbin/sensord
+  libdebconfclient0: libdebconfclient.so.0 <- /usr/sbin/update-passwd
+  libelf1t64: libelf.so.1 <- /usr/bin/ip; libelf.so.1 <- /usr/sbin/tc
+  libestr0: libestr.so.0 <- /usr/sbin/rsyslogd
+  libexpat1: libexpat.so.1 <- /usr/bin/python3; libexpat.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libfastjson4: libfastjson.so.4 <- /usr/sbin/rsyslogd
+  libffi8: libffi.so.8 <- /usr/sbin/sensord
+  libfontconfig1: libfontconfig.so.1 <- /usr/sbin/sensord
+  libfreeipmi17: libfreeipmi.so.17 <- /usr/bin/ipmitool
+  libfreetype6: libfreetype.so.6 <- /usr/sbin/sensord
+  libfribidi0: libfribidi.so.0 <- /usr/sbin/sensord
+  libgcc-s1: libgcc_s.so.1 <- /usr/bin/eventd; libgcc_s.so.1 <- /usr/bin/redis-cli
+  libgcrypt20: libgcrypt.so.20 <- /usr/bin/ipmitool
+  libglib2.0-0t64: libgio-2.0.so.0 <- /usr/sbin/sensord; libglib-2.0.so.0 <- /usr/sbin/sensord
+  libgpg-error0: libgpg-error.so.0 <- /usr/bin/ipmitool
+  libgraphite2-3: libgraphite2.so.3 <- /usr/sbin/sensord
+  libgssapi-krb5-2: libgssapi_krb5.so.2 <- /usr/bin/ss; libgssapi_krb5.so.2 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libharfbuzz0b: libharfbuzz.so.0 <- /usr/sbin/sensord
+  libidn2-0: libidn2.so.0 <- /usr/bin/ping
+  libjemalloc2: libjemalloc.so.2 <- /usr/bin/redis-cli
+  libjq1: libjq.so.1 <- /usr/bin/jq
+  libjson-c5: libjson-c.so.5 <- /usr/sbin/nvme
+  libk5crypto3: libk5crypto.so.3 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libkeyutils1: libkeyutils.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0; libkeyutils.so.1 <- /usr/sbin/nvme
+  libkmod2: libkmod.so.2 <- /usr/bin/lspci
+  libkrb5-3: libkrb5.so.3 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libkrb5support0: libkrb5support.so.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  liblzf1: liblzf.so.1 <- /usr/bin/redis-cli
+  libmd0: libmd.so.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libmnl0: libmnl.so.0 <- /usr/bin/ip; libmnl.so.0 <- /usr/bin/ss
+  libmount1: libmount.so.1 <- /usr/bin/mount; libmount.so.1 <- /usr/bin/umount
+  libncursesw6: libncursesw.so.6 <- /usr/bin/slabtop; libncursesw.so.6 <- /usr/bin/watch
+  libnl-3-200: libnl-3.so.200 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libnl-nf-3-200: libnl-nf-3.so.200 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libnl-route-3-200: libnl-route-3.so.200 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libnorm1t64: libnorm.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libnvme1t64: libnvme-mi.so.1 <- /usr/sbin/nvme; libnvme.so.1 <- /usr/sbin/nvme
+  libonig5: libonig.so.5 <- /usr/bin/jq
+  libpam-modules-bin: exec faillock; exec mkhomedir_helper
+  libpam0g: libpam.so.0 <- /usr/bin/chfn; libpam.so.0 <- /usr/bin/chsh
+  libpango-1.0-0: libpango-1.0.so.0 <- /usr/sbin/sensord
+  libpangocairo-1.0-0: libpangocairo-1.0.so.0 <- /usr/sbin/sensord
+  libpangoft2-1.0-0: libpangoft2-1.0.so.0 <- /usr/sbin/sensord
+  libpci3: libpci.so.3 <- /usr/bin/lspci; libpci.so.3 <- /usr/bin/setpci
+  libpcre2-8-0: libpcre2-8.so.0 <- /usr/lib/python3/dist-packages/_libyang.cpython-314-x86_64-linux-gnu.so; libpcre2-8.so.0 <- /usr/sbin/sensord
+  libpgm-5.3-0t64: libpgm-5.3.so.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libpixman-1-0: libpixman-1.so.0 <- /usr/sbin/sensord
+  libpng16-16t64: libpng16.so.16 <- /usr/sbin/sensord
+  libproc2-0: libproc2.so.0 <- /usr/bin/free; libproc2.so.0 <- /usr/bin/pgrep
+  libreadline8t64: libreadline.so.8 <- /usr/bin/filan; libreadline.so.8 <- /usr/bin/ipmitool
+  librrd8t64: librrd.so.8 <- /usr/bin/rrdtool; librrd.so.8 <- /usr/sbin/sensord
+  libselinux1: libselinux.so.1 <- /usr/bin/chage; libselinux.so.1 <- /usr/bin/chfn
+  libsemanage2: libsemanage.so.2 <- /usr/sbin/useradd; libsemanage.so.2 <- /usr/sbin/userdel
+  libsepol2: libsepol.so.2 <- /usr/sbin/useradd
+  libsmartcols1: libsmartcols.so.1 <- /usr/sbin/losetup; libsmartcols.so.1 <- /usr/sbin/swapon
+  libsodium23: libsodium.so.23 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libssl3t64: libcrypto.so.3 <- /usr/bin/ipmitool; libcrypto.so.3 <- /usr/bin/lspci
+  libstdc++6: libstdc++.so.6 <- /usr/bin/eventd; libstdc++.so.6 <- /usr/bin/redis-cli
+  libsystemd-shared: libsystemd-shared-259.so <- /usr/bin/systemctl; libsystemd-shared-259.so <- /usr/bin/systemd-socket-activate
+  libsystemd0: libsystemd.so.0 <- /usr/bin/free; libsystemd.so.0 <- /usr/bin/redis-cli
+  libthai0: libthai.so.0 <- /usr/sbin/sensord
+  libtinfo6: libtinfo.so.6 <- /usr/bin/pager; libtinfo.so.6 <- /usr/bin/pstree
+  libtirpc3t64: libtirpc.so.3 <- /usr/bin/ss
+  libudev1: libudev.so.1 <- /usr/bin/lspci
+  libunistring5: libunistring.so.5 <- /usr/bin/ping
+  libuuid1: libuuid.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0; libuuid.so.1 <- /usr/sbin/rsyslogd
+  libx11-6: libX11.so.6 <- /usr/sbin/sensord
+  libxau6: libXau.so.6 <- /usr/sbin/sensord
+  libxcb-render0: libxcb-render.so.0 <- /usr/sbin/sensord
+  libxcb-shm0: libxcb-shm.so.0 <- /usr/sbin/sensord
+  libxcb1: libxcb.so.1 <- /usr/sbin/sensord
+  libxdmcp6: libXdmcp.so.6 <- /usr/sbin/sensord
+  libxext6: libXext.so.6 <- /usr/sbin/sensord
+  libxml2-16: libxml2.so.16 <- /usr/sbin/sensord
+  libxrender1: libXrender.so.1 <- /usr/sbin/sensord
+  libxtables12: libxtables.so.12 <- /usr/sbin/tc
+  libyaml-0-2: libyaml-0.so.2 <- /usr/lib/python3/dist-packages/yaml/_yaml.cpython-314-x86_64-linux-gnu.so
+  libzstd1: libzstd.so.1 <- /usr/bin/ip; libzstd.so.1 <- /usr/bin/socat1
+  mount: exec losetup; exec mount
+  openssl: exec openssl
+  passwd: exec chage; exec chfn
+  perl: exec prove
+  perl-base: exec perl; exec perl5.40.1
+  procps: exec free; exec pgrep
+  python3-minimal: exec python3
+  python3-packaging: import packaging
+  python3-wheel: import wheel
+  sensible-utils: exec select-editor; exec sensible-browser
+  systemd: exec systemctl; exec systemd-socket-activate
+  sysvinit-utils: exec fstab-decode; exec killall5
+  udev: exec udevadm
+  zlib1g: libz.so.1 <- /usr/bin/ip; libz.so.1 <- /usr/bin/lspci
+## ubuntu-base packages reached via ELF closure: 
+## direct consumers of evidenced libs (non-archive ELFs only)
+  libboost-serialization1.83.0: /usr/bin/eventd, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libc6: /usr/bin/eventd, /usr/bin/filan, /usr/bin/iSmart, /usr/bin/procan, /usr/bin/sensors, /usr/bin/socat1 (+29)
+  libgcc-s1: /usr/bin/eventd, /usr/bin/sonic-db-cli, /usr/bin/supervisor-proc-exit-listener-rs, /usr/lib/python3.14/site-packages/thrift/protocol/fastbinary.cpython-314-x86_64-linux-gnu.so, /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libhiredis1.1.0: /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libnl-3-200: /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libnl-nf-3-200: /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libnl-route-3-200: /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libpcre2-8-0: /usr/lib/x86_64-linux-gnu/libyang.so.3.9.14
+  libpython3.14: /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libreadline8t64: /usr/bin/filan, /usr/bin/procan, /usr/bin/socat1
+  librrd8t64: /usr/sbin/sensord
+  libssl3t64: /usr/bin/socat1
+  libstdc++6: /usr/bin/eventd, /usr/bin/sonic-db-cli, /usr/lib/python3.14/site-packages/google/_upb/_message.abi3.so, /usr/lib/python3.14/site-packages/grpc/_cython/cygrpc.cpython-314-x86_64-linux-gnu.so, /usr/lib/python3.14/site-packages/grpc_tools/_protoc_compiler.cpython-314-x86_64-linux-gnu.so, /usr/lib/python3.14/site-packages/thrift/protocol/fastbinary.cpython-314-x86_64-linux-gnu.so (+2)
+  libuuid1: /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libwrap0: /usr/bin/socat1
+  libxxhash0: /usr/lib/x86_64-linux-gnu/libyang.so.3.9.14
+  libzmq5: /usr/bin/eventd, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+## SDF needed (tier, via)
+  adduser [NEW] via -: exec adduser
+  debconf [NEW] via -: exec debconf; exec debconf-apt-progress
+  dmidecode [NEW] via -: exec dmidecode; exec ownership
+  ethtool [pr881] via -: exec ethtool
+  ipmitool [pr1168] via -: exec ipmitool
+  libfreeipmi17 [pr1168] via ipmitool: libfreeipmi.so.17 <- /usr/bin/ipmitool
+  freeipmi-common [pr1168] via libfreeipmi17: 
+  libdbi1t64 [NEW] via -: libdbi.so.1 <- /usr/sbin/sensord
+  libdebconfclient0 [NEW] via -: libdebconfclient.so.0 <- /usr/sbin/update-passwd
+  libnvme1t64 [NEW] via -: libnvme-mi.so.1 <- /usr/sbin/nvme; libnvme.so.1 <- /usr/sbin/nvme
+  libpci3 [pr1164] via -: libpci.so.3 <- /usr/bin/lspci; libpci.so.3 <- /usr/bin/setpci
+  pci.ids [pr1164] via libpci3: 
+  librrd8t64 [NEW] via -: librrd.so.8 <- /usr/bin/rrdtool; librrd.so.8 <- /usr/sbin/sensord
+  nvme-cli [NEW] via -: exec nvme
+  uuid-runtime [NEW] via nvme-cli: 
+  pciutils [pr1164] via -: exec lspci; exec setpci
+  psmisc [NEW] via -: exec killall; exec pstree
+  rrdtool [NEW] via -: exec rrdtool
+  smartmontools [pr1165] via -: exec smartctl
+  udev [NEW] via -: exec udevadm
+  xxd [NEW] via -: exec xxd
+## unresolved NEEDED

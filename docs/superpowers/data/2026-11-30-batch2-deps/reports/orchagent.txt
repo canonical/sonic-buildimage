@@ -1,0 +1,161 @@
+# rootfs/orchagent  (15673 files, 3553 non-archive)
+## stage-packages
+  KEEP arping: exec arping
+  KEEP bridge-utils: exec brctl
+  KEEP conntrack: exec conntrack
+  NO-EVIDENCE ifupdown: 
+  KEEP iproute2: exec bridge; exec devlink; exec genl (+3)
+  KEEP iputils-ping: exec ping; exec ping6
+  KEEP jq: exec jq
+  KEEP libboost-serialization1.83.0: libboost_serialization.so.1.83.0 <- /usr/bin/eventd; libboost_serialization.so.1.83.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  NO-EVIDENCE libdaemon0: 
+  KEEP libdbus-1-3: libdbus-1.so.3 <- /usr/bin/tcpdump; libdbus-1.so.3 <- /usr/bin/teamsyncd
+  KEEP libhiredis1.1.0: libhiredis.so.1.1.0 <- /usr/bin/buffermgrd; libhiredis.so.1.1.0 <- /usr/bin/coppmgrd; libhiredis.so.1.1.0 <- /usr/bin/fabricmgrd (+13)
+  NO-EVIDENCE libjansson4: 
+  KEEP libjemalloc2: libjemalloc.so.2 <- /usr/bin/orchagent; libjemalloc.so.2 <- /usr/bin/redis-cli
+  KEEP libnl-cli-3-200: libnl-cli-3.so.200 <- /usr/bin/teamsyncd
+  KEEP libprotobuf32t64: libprotobuf.so.32 <- /usr/bin/orchagent; libprotobuf.so.32 <- /usr/lib/python3/dist-packages/dash_api/_utils.so
+  KEEP libpython3.14: libpython3.14.so.1.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  KEEP libwrap0: libwrap.so.0 <- /usr/bin/socat1
+  KEEP libxxhash0: libxxhash.so.0 <- /usr/lib/python3/dist-packages/_libyang.cpython-314-x86_64-linux-gnu.so
+  KEEP libzmq5: libzmq.so.5 <- /usr/bin/eventd; libzmq.so.5 <- /usr/bin/teamsyncd; libzmq.so.5 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  KEEP ndisc6: exec name2addr; exec ndisc6
+  KEEP ndppd: exec ndppd
+  KEEP net-tools: exec arp; exec ifconfig; exec netstat (+1)
+  NO-EVIDENCE pciutils: 
+  NO-EVIDENCE python3: 
+  NO-EVIDENCE python3-cffi-backend: 
+  KEEP python3-netifaces: import netifaces
+  KEEP python3-protobuf: import google
+  KEEP python3-redis: import redis
+  NO-EVIDENCE python3-setuptools: 
+  NO-EVIDENCE python3-venv: 
+  KEEP python3-yaml: import yaml
+  KEEP redis-tools: exec redis-cli
+  KEEP rsyslog: exec rsyslogd
+  NO-EVIDENCE rsyslog-relp: 
+  KEEP tcpdump: exec tcpdump
+## evidenced packages not in stage-packages (from the recipe's Depends closure)
+  adduser: exec adduser
+  base-passwd: exec update-passwd
+  debconf: exec debconf; exec debconf-apt-progress
+  init-system-helpers: exec deb-systemd-helper; exec deb-systemd-invoke
+  libacl1: libacl.so.1 <- /usr/sbin/useradd; libacl.so.1 <- /usr/sbin/usermod
+  libatomic1: libatomic.so.1 <- /usr/bin/redis-cli
+  libaudit1: libaudit.so.1 <- /usr/bin/chage; libaudit.so.1 <- /usr/bin/chfn
+  libblkid1: libblkid.so.1 <- /usr/bin/mount; libblkid.so.1 <- /usr/sbin/swapoff
+  libbpf1: libbpf.so.1 <- /usr/bin/ip; libbpf.so.1 <- /usr/bin/ss
+  libbsd0: libbsd.so.0 <- /usr/bin/gpasswd; libbsd.so.0 <- /usr/bin/passwd
+  libbz2-1.0: libbz2.so.1.0 <- /usr/sbin/useradd
+  libc6: ld-linux-x86-64.so.2 <- /usr/bin/chage; ld-linux-x86-64.so.2 <- /usr/bin/countersyncd
+  libcap-ng0: libcap-ng.so.0 <- /usr/bin/chage
+  libcap2: libcap.so.2 <- /usr/bin/ip; libcap.so.2 <- /usr/bin/ping
+  libcap2-bin: exec getpcaps
+  libcom-err2: libcom_err.so.2 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libcrypt1: libcrypt.so.1 <- /usr/bin/gpasswd; libcrypt.so.1 <- /usr/bin/passwd
+  libdebconfclient0: libdebconfclient.so.0 <- /usr/sbin/update-passwd
+  libelf1t64: libelf.so.1 <- /usr/bin/ip; libelf.so.1 <- /usr/sbin/tc
+  libestr0: libestr.so.0 <- /usr/sbin/rsyslogd
+  libexpat1: libexpat.so.1 <- /usr/bin/python3; libexpat.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libfastjson4: libfastjson.so.4 <- /usr/sbin/rsyslogd
+  libffi8: libffi.so.8 <- /usr/lib/python3/dist-packages/_cffi_backend.cpython-314-x86_64-linux-gnu.so
+  libgcc-s1: libgcc_s.so.1 <- /usr/bin/buffermgrd; libgcc_s.so.1 <- /usr/bin/coppmgrd
+  libgssapi-krb5-2: libgssapi_krb5.so.2 <- /usr/bin/ss; libgssapi_krb5.so.2 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libibverbs1: libibverbs.so.1 <- /usr/bin/tcpdump
+  libidn2-0: libidn2.so.0 <- /usr/bin/ping
+  libjq1: libjq.so.1 <- /usr/bin/jq
+  libk5crypto3: libk5crypto.so.3 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libkeyutils1: libkeyutils.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libkrb5-3: libkrb5.so.3 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libkrb5support0: libkrb5support.so.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  liblzf1: liblzf.so.1 <- /usr/bin/redis-cli
+  libmd0: libmd.so.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libmnl0: libmnl.so.0 <- /usr/bin/ip; libmnl.so.0 <- /usr/bin/ss
+  libmount1: libmount.so.1 <- /usr/bin/mount; libmount.so.1 <- /usr/bin/umount
+  libncursesw6: libncursesw.so.6 <- /usr/bin/slabtop; libncursesw.so.6 <- /usr/bin/watch
+  libnet9: libnet.so.9 <- /usr/sbin/arping
+  libnetfilter-conntrack3: libnetfilter_conntrack.so.3 <- /usr/sbin/conntrack
+  libnfnetlink0: libnfnetlink.so.0 <- /usr/sbin/conntrack
+  libnl-3-200: libnl-3.so.200 <- /usr/bin/fdbsyncd; libnl-3.so.200 <- /usr/bin/fpmsyncd
+  libnl-genl-3-200: libnl-genl-3.so.200 <- /usr/bin/teamsyncd
+  libnl-nf-3-200: libnl-nf-3.so.200 <- /usr/bin/teamsyncd; libnl-nf-3.so.200 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libnl-route-3-200: libnl-route-3.so.200 <- /usr/bin/fdbsyncd; libnl-route-3.so.200 <- /usr/bin/fpmsyncd
+  libnorm1t64: libnorm.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libonig5: libonig.so.5 <- /usr/bin/jq
+  libpam-modules-bin: exec faillock; exec mkhomedir_helper
+  libpam0g: libpam.so.0 <- /usr/bin/chfn; libpam.so.0 <- /usr/bin/chsh
+  libpcap0.8t64: libpcap.so.0.8 <- /usr/bin/tcpdump; libpcap.so.0.8 <- /usr/sbin/arping
+  libpcre2-8-0: libpcre2-8.so.0 <- /usr/bin/chage; libpcre2-8.so.0 <- /usr/lib/python3/dist-packages/_libyang.cpython-314-x86_64-linux-gnu.so
+  libpgm-5.3-0t64: libpgm-5.3.so.0 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libproc2-0: libproc2.so.0 <- /usr/bin/free; libproc2.so.0 <- /usr/bin/pgrep
+  libreadline8t64: libreadline.so.8 <- /usr/bin/filan; libreadline.so.8 <- /usr/bin/procan
+  libseccomp2: libseccomp.so.2 <- /usr/sbin/arping
+  libselinux1: libselinux.so.1 <- /usr/bin/chage; libselinux.so.1 <- /usr/bin/chfn
+  libsemanage2: libsemanage.so.2 <- /usr/sbin/useradd; libsemanage.so.2 <- /usr/sbin/userdel
+  libsepol2: libsepol.so.2 <- /usr/sbin/useradd
+  libsmartcols1: libsmartcols.so.1 <- /usr/sbin/losetup; libsmartcols.so.1 <- /usr/sbin/swapon
+  libsodium23: libsodium.so.23 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libssl3t64: libcrypto.so.3 <- /usr/bin/openssl; libcrypto.so.3 <- /usr/bin/redis-cli
+  libstdc++6: libstdc++.so.6 <- /usr/bin/buffermgrd; libstdc++.so.6 <- /usr/bin/coppmgrd
+  libsystemd-shared: libsystemd-shared-259.so <- /usr/bin/systemctl; libsystemd-shared-259.so <- /usr/bin/systemd-socket-activate
+  libsystemd0: libsystemd.so.0 <- /usr/bin/free; libsystemd.so.0 <- /usr/bin/redis-cli
+  libtinfo6: libtinfo.so.6 <- /usr/bin/pager; libtinfo.so.6 <- /usr/bin/slabtop
+  libtirpc3t64: libtirpc.so.3 <- /usr/bin/ss
+  libunistring5: libunistring.so.5 <- /usr/bin/ping
+  libuuid1: libuuid.so.1 <- /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0; libuuid.so.1 <- /usr/sbin/rsyslogd
+  libxtables12: libxtables.so.12 <- /usr/sbin/tc
+  libyaml-0-2: libyaml-0.so.2 <- /usr/lib/python3/dist-packages/yaml/_yaml.cpython-314-x86_64-linux-gnu.so
+  libzstd1: libzstd.so.1 <- /usr/bin/ip; libzstd.so.1 <- /usr/bin/socat1
+  mount: exec losetup; exec mount
+  openssl: exec openssl
+  passwd: exec chage; exec chfn
+  perl: exec prove
+  perl-base: exec perl; exec perl5.40.1
+  procps: exec free; exec pgrep
+  python3-minimal: exec python3
+  python3-typing-extensions: import typing_extensions
+  sensible-utils: exec select-editor; exec sensible-browser
+  systemd: exec systemctl; exec systemd-socket-activate
+  sysvinit-utils: exec fstab-decode; exec killall5
+  zlib1g: libz.so.1 <- /usr/bin/ip; libz.so.1 <- /usr/bin/python3
+## ubuntu-base packages reached via ELF closure: 
+## direct consumers of evidenced libs (non-archive ELFs only)
+  libboost-serialization1.83.0: /usr/bin/eventd, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libc6: /usr/bin/buffermgrd, /usr/bin/coppmgrd, /usr/bin/countersyncd, /usr/bin/eventd, /usr/bin/fabricmgrd, /usr/bin/fdbsyncd (+43)
+  libdbus-1-3: /usr/lib/x86_64-linux-gnu/libteamdctl.so.0.1.5
+  libgcc-s1: /usr/bin/buffermgrd, /usr/bin/coppmgrd, /usr/bin/countersyncd, /usr/bin/eventd, /usr/bin/fabricmgrd, /usr/bin/fdbsyncd (+22)
+  libhiredis1.1.0: /usr/bin/buffermgrd, /usr/bin/coppmgrd, /usr/bin/fabricmgrd, /usr/bin/fdbsyncd, /usr/bin/fpmsyncd, /usr/bin/intfmgrd (+12)
+  libjemalloc2: /usr/bin/orchagent
+  libnl-3-200: /usr/bin/fdbsyncd, /usr/bin/fpmsyncd, /usr/bin/nbrmgrd, /usr/bin/neighsyncd, /usr/bin/portsyncd, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0 (+1)
+  libnl-cli-3-200: /usr/lib/x86_64-linux-gnu/libteam.so.5.6.1
+  libnl-genl-3-200: /usr/lib/x86_64-linux-gnu/libteam.so.5.6.1
+  libnl-nf-3-200: /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libnl-route-3-200: /usr/bin/fdbsyncd, /usr/bin/fpmsyncd, /usr/bin/neighsyncd, /usr/bin/portsyncd, /usr/bin/teamsyncd, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0 (+1)
+  libpcre2-8-0: /usr/lib/x86_64-linux-gnu/libyang.so.3.9.14
+  libprotobuf32t64: /usr/bin/orchagent, /usr/lib/libdashapi.so, /usr/lib/python3/dist-packages/dash_api/_utils.so
+  libpython3.14: /usr/lib/python3/dist-packages/swsscommon/_swsscommon.so.0.0.0
+  libreadline8t64: /usr/bin/filan, /usr/bin/procan, /usr/bin/socat1
+  libssl3t64: /usr/bin/socat1
+  libstdc++6: /usr/bin/buffermgrd, /usr/bin/coppmgrd, /usr/bin/eventd, /usr/bin/fabricmgrd, /usr/bin/fdbsyncd, /usr/bin/fpmsyncd (+20)
+  libuuid1: /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0
+  libwrap0: /usr/bin/socat1
+  libxxhash0: /usr/lib/x86_64-linux-gnu/libyang.so.3.9.14
+  libzmq5: /usr/bin/eventd, /usr/lib/x86_64-linux-gnu/libswsscommon.so.0.0.0, /usr/lib/x86_64-linux-gnu/libteamdctl.so.0.1.5
+## SDF needed (tier, via)
+  adduser [NEW] via -: exec adduser
+  arping [pr1167] via -: exec arping
+  libnet9 [pr1167] via arping: libnet.so.9 <- /usr/sbin/arping
+  libpcap0.8t64 [pr1166] via arping: libpcap.so.0.8 <- /usr/bin/tcpdump; libpcap.so.0.8 <- /usr/sbin/arping
+  libibverbs1 [pr1166] via libpcap0.8t64: libibverbs.so.1 <- /usr/bin/tcpdump
+  bridge-utils [pr1163] via -: exec brctl
+  conntrack [NEW] via -: exec conntrack
+  debconf [NEW] via -: exec debconf; exec debconf-apt-progress
+  libdebconfclient0 [NEW] via -: libdebconfclient.so.0 <- /usr/sbin/update-passwd
+  libprotobuf32t64 [NEW] via -: libprotobuf.so.32 <- /usr/bin/orchagent; libprotobuf.so.32 <- /usr/lib/python3/dist-packages/dash_api/_utils.so
+  ndisc6 [NEW] via -: exec name2addr; exec ndisc6
+  ndppd [NEW] via -: exec ndppd
+  python3-netifaces [NEW] via -: import netifaces
+  python3-protobuf [pr1170] via -: import google
+  python3-typing-extensions [NEW] via -: import typing_extensions
+  tcpdump [pr1166] via -: exec tcpdump
+## unresolved NEEDED
