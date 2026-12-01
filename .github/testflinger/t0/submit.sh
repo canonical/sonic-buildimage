@@ -5,7 +5,13 @@ job=$1 limit=$((${PROVISION_LIMIT:-25} * 60)) retries=${RETRIES:-2} poll=${POLL:
 id=""
 trap '[ -z "$id" ] || testflinger cancel "$id"; exit 130' INT TERM
 for attempt in $(seq 0 "$retries"); do
-    id=$(testflinger submit --quiet "$job") || exit 1
+    id=""
+    for _ in 1 2 3 4 5; do
+        id=$(testflinger submit --quiet "$job") && break
+        id=""
+        sleep 60
+    done
+    [ -n "$id" ] || exit 1
     echo "id=$id" > "$GITHUB_OUTPUT"
     echo "::notice::Testflinger job $id (attempt $((attempt + 1)) of $((retries + 1)))"
     since=""

@@ -196,6 +196,24 @@ jobs:
           cat job.yaml
 
       - name: Set up the Testflinger CLI
+        id: tfcli1
+        continue-on-error: true
+        uses: canonical/testflinger/.github/actions/testflinger-setup@257ef71c8042a41925d7185d46fc3171ea2112f5 # submit/v1.6.0
+
+      - name: Set up the Testflinger CLI (retry 1)
+        id: tfcli2
+        if: steps.tfcli1.outcome == 'failure'
+        continue-on-error: true
+        uses: canonical/testflinger/.github/actions/testflinger-setup@257ef71c8042a41925d7185d46fc3171ea2112f5 # submit/v1.6.0
+
+      - name: Set up the Testflinger CLI (retry 2)
+        id: tfcli3
+        if: steps.tfcli2.outcome == 'failure'
+        continue-on-error: true
+        uses: canonical/testflinger/.github/actions/testflinger-setup@257ef71c8042a41925d7185d46fc3171ea2112f5 # submit/v1.6.0
+
+      - name: Set up the Testflinger CLI (retry 3)
+        if: steps.tfcli3.outcome == 'failure'
         uses: canonical/testflinger/.github/actions/testflinger-setup@257ef71c8042a41925d7185d46fc3171ea2112f5 # submit/v1.6.0
 
       - name: Submit to Testflinger and wait for provisioning
@@ -206,8 +224,13 @@ jobs:
           TESTFLINGER_SECRET_KEY: ${{ secrets.TESTFLINGER_SECRET_KEY }}
           PROVISION_LIMIT: "25"
           RETRIES: "2"
+          POLL: "60"
         run: |
-          testflinger secret write --expire-after 86400 "$SECRET" "$GH_TOKEN"
+          for i in 1 2 3 4 5; do
+            testflinger secret write --expire-after 86400 "$SECRET" "$GH_TOKEN" && break
+            [ "$i" -lt 5 ] || exit 1
+            sleep 60
+          done
           bash "$T0/submit.sh" job.yaml
 
       - name: Follow the test phase
@@ -218,8 +241,7 @@ jobs:
           TESTFLINGER_SECRET_KEY: ${{ secrets.TESTFLINGER_SECRET_KEY }}
           JOB_ID: ${{ steps.tf.outputs.id }}
         run: |
-          testflinger poll --phase test "$JOB_ID" 2>/dev/null
-          until [[ "$(testflinger status "$JOB_ID")" =~ ^(complete|cancelled)$ ]]; do sleep 30; done
+          until [[ "$(testflinger status "$JOB_ID")" =~ ^(complete|cancelled)$ ]]; do sleep 60; done
 
       - name: Cancel the Testflinger job
         if: cancelled() && steps.tf.outputs.id != ''
@@ -245,10 +267,18 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p out/results
-          testflinger results "$JOB_ID" > out/tf-results.json || true
-          if testflinger artifacts --filename out/artifacts.tgz "$JOB_ID"; then
-            tar -xzf out/artifacts.tgz -C out && rm -f out/artifacts.tgz
-          fi
+          for _ in 1 2 3 4 5 6; do
+            testflinger results "$JOB_ID" > out/tf-results.json && break
+            sleep 60
+          done
+          for _ in 1 2 3 4 5 6; do
+            if testflinger artifacts --filename out/artifacts.tgz "$JOB_ID"; then
+              tar -xzf out/artifacts.tgz -C out && rm -f out/artifacts.tgz
+              break
+            fi
+            rm -f out/artifacts.tgz
+            sleep 60
+          done
           if [ -f out/artifacts/results.tar.zst ]; then
             zstd -dc out/artifacts/results.tar.zst | tar -x -C out/results --strip-components=1
           fi
