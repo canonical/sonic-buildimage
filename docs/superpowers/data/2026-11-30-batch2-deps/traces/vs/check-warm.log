@@ -1,0 +1,45 @@
+WARN timed out after 900s waiting for all enabled features running
+FAIL not all enabled features reached running state within 900s
+INFO container nat running after 0s
+WARN timed out after 300s waiting for container sflow running
+INFO container macsec running after 0s
+INFO container dhcp_relay running after 0s
+INFO settling 60s
+mgmt-framework	Up 31 minutes	docker-sonic-mgmt-framework:latest
+eventd	Up 36 minutes	docker-eventd:latest
+radv	Up 36 minutes	docker-router-advertiser:latest
+database	Up 36 minutes	docker-database:latest
+dhcp_relay	Up 36 minutes	docker-dhcp-relay:latest
+macsec	Up 36 minutes	docker-macsec:latest
+nat	Up 36 minutes	docker-nat:latest
+pmon	Up 31 minutes	docker-platform-monitor:latest
+lldp	Up 31 minutes	docker-lldp:latest
+gbsyncd	Up 36 minutes	docker-gbsyncd-vs:latest
+bgp	Up 36 minutes	docker-fpm-frr:latest
+gnmi	Up 36 minutes	docker-sonic-gnmi:latest
+syncd	Up 36 minutes	docker-syncd-vs:latest
+teamd	Up 36 minutes	docker-teamd:latest
+sysmgr	Up 36 minutes	docker-sysmgr:latest
+PASS bgp: rock under pebble, services healthy, logs clean
+PASS database: rock under pebble, services healthy, logs clean
+PASS dhcp_relay: rock under pebble, services healthy, logs clean
+PASS eventd: rock under pebble, services healthy, logs clean
+PASS gbsyncd (docker-gbsyncd-vs): supervisord
+PASS gnmi: rock under pebble, services healthy, logs clean
+PASS lldp: rock under pebble, services healthy, logs clean
+PASS macsec: rock under pebble, services healthy, logs clean
+PASS mgmt-framework: rock under pebble, services healthy, logs clean
+PASS nat: rock under pebble, services healthy, logs clean
+PASS pmon: rock under pebble, services healthy, logs clean
+PASS radv: rock under pebble, services healthy, logs clean
+PASS syncd (docker-syncd-vs): supervisord
+PASS sysmgr: rock under pebble, services healthy, logs clean
+PASS teamd: rock under pebble, services healthy, logs clean
+FAIL docker-snmp: image is on the switch but no running container uses it
+SKIP docker-iccpd: image not in this switch image
+FAIL docker-sflow: image is on the switch but no running container uses it
+FAIL docker-orchagent: image is on the switch but no running container uses it
+SKIP docker-syncd-brcm: image not in this switch image
+SKIP docker-syncd-brcm: image not in this switch image
+pebble processes host-wide: 13
+RESULT: 4 check(s) FAILED

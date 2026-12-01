@@ -1,0 +1,5 @@
+gnmi: 1089 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/gnmi/trace-restart.txt
+teamd: 246 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/teamd/trace-restart.txt
+macsec: 208 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/macsec/trace-restart.txt
+nat: 290 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/nat/trace-restart.txt
+sflow: 393 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/sflow/trace-restart.txt

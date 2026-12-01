@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# Static checks of a batch-2A chiselled rockcraft.yaml (plan Task 7-11 Step 2). Prints one FAIL line per problem.
+# Usage: recipe-check.py <rockcraft.yaml> [--swss] [--team-filter]   exit 1 on any FAIL. Needs: PyYAML.
+import re, sys, yaml
+path = sys.argv[1]; swss = "--swss" in sys.argv; team = "--team-filter" in sys.argv
+text = open(path).read(); y = yaml.safe_load(text); fails = []
+def fail(m): fails.append(m)
+if y.get("base") != "bare": fail(f"base is {y.get('base')}, not bare")
+parts = y.get("parts", {})
+for n, p in parts.items():
+    if "overlay-script" in p: fail(f"part {n} has overlay-script")
+    if p.get("stage-packages"): fail(f"part {n} has stage-packages")
+si = parts.get("slices-interim", {}).get("override-build", "")
+cut = {t for t in re.sub(r"\\\n", " ", si).split() if re.match(r"^[a-z0-9.+-]+_[a-z0-9-]+$", t)}
+if not cut: fail("slices-interim has no chisel cut list")
+m = re.search(r"#   stage-slices:\n((?:  #     - .*\n)+)", text)
+com = set(re.findall(r"  #     - (\S+)", m.group(1))) if m else set()
+if cut != com: fail(f"cut list != commented ubuntu-slices: only-cut={sorted(cut-com)} only-comment={sorted(com-cut)}")
+if re.search(r"(?m)^\s*dpkg -x \S*(libdashapi|socat)_", text): fail("libdashapi or socat still extracted")
+if re.search(r"(?m)^\s*(useradd|groupadd)\b.*\bsyslog\b", text): fail("syslog user still created")
+if "useradd -R ${CRAFT_PRIME} -M -r -u 584792 -g 584792 _daemon_" not in text: fail("_daemon_ user not created")
+prime = parts.get("sonic-debs", {}).get("prime", []) or []
+if swss and "-usr/bin/orchagent" not in prime: fail("sonic-debs prime does not filter usr/bin/orchagent")
+if team and not {"-usr/bin/teamsyncd", "-usr/bin/tlm_teamd"} <= set(prime): fail("teamsyncd/tlm_teamd not filtered")
+if "python3-venv" in text: fail("python3-venv still referenced")
+if text.count("groupadd -R ${CRAFT_PRIME} -g 584792 _daemon_") != 1: fail("_daemon_ group not created exactly once")
+for f in fails: print("FAIL", f)
+print("PASS" if not fails else f"{len(fails)} FAIL"); sys.exit(1 if fails else 0)

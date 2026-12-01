@@ -1,0 +1,5 @@
+gnmi libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon sonic-db-cli sonic-mgmt-common sonic-gnmi
+teamd libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon libteam5 libteamdctl0 libteam-utils swss
+macsec libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon swss wpasupplicant
+nat libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon swss
+sflow libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon swss hsflowd sflowtool

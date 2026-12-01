@@ -1,0 +1,20 @@
+Acquired lock on /etc/sonic/reload.lock
+Disabling container and routeCheck monitoring ...
+Running command: sudo systemctl stop aaastatsd.timer
+Running command: sudo systemctl stop featured.timer
+Running command: sudo systemctl stop hostcfgd.timer
+Running command: sudo systemctl stop tacacs-config.timer
+Stopping SONiC target ...
+Running command: /usr/local/bin/sonic-cfggen -j /etc/sonic/init_cfg.json -j /etc/sonic/config_db.json --write-to-db
+Running command: /usr/local/bin/db_migrator.py -o migrate
+Running command: /usr/local/bin/sonic-cfggen -d -y /etc/sonic/sonic_version.yml -t /usr/share/sonic/templates/sonic-environment.j2,/etc/sonic/sonic-environment
+Restarting SONiC target ...
+Enabling container and routeCheck monitoring ...
+Reloading Monit configuration ...
+Reinitializing monit daemon
+Released lock on /etc/sonic/reload.lock
+gnmi: 1096 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/gnmi/trace-reload.txt
+teamd: 209 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/teamd/trace-reload.txt
+macsec: 183 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/macsec/trace-reload.txt
+nat: 290 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/nat/trace-reload.txt
+sflow: 362 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/sflow/trace-reload.txt

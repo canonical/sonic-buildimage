@@ -1,0 +1,47 @@
+INFO all enabled features running after 0s
+INFO container nat running after 0s
+INFO container sflow running after 0s
+INFO container macsec running after 0s
+INFO container dhcp_relay running after 0s
+INFO settling 60s
+mgmt-framework	Up 7 days	docker-sonic-mgmt-framework:latest
+eventd	Up 7 days	docker-eventd:latest
+radv	Up 7 days	docker-router-advertiser:latest
+database	Up 7 days	docker-database:latest
+dhcp_relay	Up 7 days	docker-dhcp-relay:latest
+macsec	Up 7 days	docker-macsec:latest
+sflow	Up 7 days	docker-sflow:latest
+nat	Up 7 days	docker-nat:latest
+snmp	Up 7 days	docker-snmp:latest
+pmon	Up 7 days	docker-platform-monitor:latest
+lldp	Up 7 days	docker-lldp:latest
+gbsyncd	Up 7 days	docker-gbsyncd-vs:latest
+bgp	Up 7 days	docker-fpm-frr:latest
+gnmi	Up 7 days	docker-sonic-gnmi:latest
+syncd	Up 7 days	docker-syncd-vs:latest
+teamd	Up 7 days	docker-teamd:latest
+sysmgr	Up 7 days	docker-sysmgr:latest
+swss	Up 7 days	docker-orchagent:latest
+PASS bgp: rock under pebble, services healthy, logs clean
+PASS database: rock under pebble, services healthy, logs clean
+PASS dhcp_relay: rock under pebble, services healthy, logs clean
+PASS eventd: rock under pebble, services healthy, logs clean
+PASS gbsyncd (docker-gbsyncd-vs): supervisord
+PASS gnmi: rock under pebble, services healthy, logs clean
+PASS lldp: rock under pebble, services healthy, logs clean
+PASS macsec: rock under pebble, services healthy, logs clean
+PASS mgmt-framework: rock under pebble, services healthy, logs clean
+PASS nat: rock under pebble, services healthy, logs clean
+PASS pmon: rock under pebble, services healthy, logs clean
+PASS radv: rock under pebble, services healthy, logs clean
+PASS sflow: rock under pebble, services healthy, logs clean
+PASS snmp: rock under pebble, services healthy, logs clean
+PASS swss: rock under pebble, services healthy, logs clean
+PASS syncd (docker-syncd-vs): supervisord
+PASS sysmgr: rock under pebble, services healthy, logs clean
+PASS teamd: rock under pebble, services healthy, logs clean
+SKIP docker-iccpd: image not in this switch image
+SKIP docker-syncd-brcm: image not in this switch image
+SKIP docker-syncd-brcm: image not in this switch image
+pebble processes host-wide: 16
+RESULT: all checks passed

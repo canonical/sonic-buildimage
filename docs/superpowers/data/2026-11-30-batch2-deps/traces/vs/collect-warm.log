@@ -1,0 +1,5 @@
+gnmi: 1178 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/gnmi/trace-warm.txt
+teamd: 238 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/teamd/trace-warm.txt
+macsec: 193 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/macsec/trace-warm.txt
+nat: 295 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/nat/trace-warm.txt
+sflow: 1 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/sflow/trace-warm.txt

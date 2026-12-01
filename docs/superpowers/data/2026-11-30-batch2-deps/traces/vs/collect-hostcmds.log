@@ -1,0 +1,103 @@
++ show services
++ update-containers
++ for c in "${ctrs[@]}"
++ docker exec -i database ps aux
++ timeout 5s docker exec database echo success
++ docker exec -i database pebble services
++ docker exec -i database pgrep -x -c pebble
++ docker exec -i database pebble signal HUP rsyslogd
++ docker exec -t database bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec database touch /tmp/rockdeps-probe
++ docker exec database mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i database rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i database kill -0 1
++ for c in "${ctrs[@]}"
++ docker exec -i radv ps aux
++ timeout 5s docker exec radv echo success
++ docker exec -i radv pebble services
++ docker exec -i radv pgrep -x -c pebble
++ docker exec -i radv pebble signal HUP rsyslogd
++ docker exec -t radv bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec radv touch /tmp/rockdeps-probe
++ docker exec radv mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i radv rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i radv kill -0 1
++ for c in "${ctrs[@]}"
++ docker exec -i eventd ps aux
++ timeout 5s docker exec eventd echo success
++ docker exec -i eventd pebble services
++ docker exec -i eventd pgrep -x -c pebble
++ docker exec -i eventd pebble signal HUP rsyslogd
++ docker exec -t eventd bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec eventd touch /tmp/rockdeps-probe
++ docker exec eventd mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i eventd rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i eventd kill -0 1
++ for c in "${ctrs[@]}"
++ docker exec -i mgmt-framework ps aux
++ timeout 5s docker exec mgmt-framework echo success
++ docker exec -i mgmt-framework pebble services
++ docker exec -i mgmt-framework pgrep -x -c pebble
++ docker exec -i mgmt-framework pebble signal HUP rsyslogd
++ docker exec -t mgmt-framework bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec mgmt-framework touch /tmp/rockdeps-probe
++ docker exec mgmt-framework mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i mgmt-framework rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i mgmt-framework kill -0 1
++ has database
++ [[  database radv eventd mgmt-framework  == * database * ]]
++ docker exec -i database sonic-db-cli PING
++ docker exec -i database sysctl -n net.ipv4.ip_forward
++ docker exec -i database sed --version
++ docker exec -i database ip addr show eth0
++ docker exec -i database redis-cli -n 1 hgetall VIDTORID
++ docker exec -i database redis-dump -H 127.0.0.1 -p 6379 -d 4 -y
+Traceback (most recent call last):
+  File "/usr/bin/redis-dump", line 8, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/usr/lib/python3.14/site-packages/redisdl.py", line 617, in main
+    do_dump(options)
+    ~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/redisdl.py", line 538, in do_dump
+    dump(output, **kwargs)
+    ~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/redisdl.py", line 158, in dump
+    fp.write(dumps(host=host, port=port, password=password, db=db,
+             ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        pretty=pretty, encoding=encoding))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/redisdl.py", line 124, in dumps
+    r = client(host=host, port=port, password=password, db=db,
+               unix_socket_path=unix_socket_path, encoding=encoding)
+  File "/usr/lib/python3.14/site-packages/redisdl.py", line 115, in client
+    r = RedisWrapper(host=host,
+                    port=port,
+                    password=password,
+                    db=db,
+                    charset=encoding)
+  File "/usr/lib/python3.14/site-packages/redisdl.py", line 50, in __init__
+    super(RedisWrapper, self).__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/site-packages/redis/utils.py", line 258, in wrapper
+    return func(*args, **kwargs)
+  File "/usr/lib/python3.14/site-packages/redis/utils.py", line 258, in wrapper
+    return func(*args, **kwargs)
+TypeError: Redis.__init__() got an unexpected keyword argument 'charset'
++ has eventd
++ [[  database radv eventd mgmt-framework  == * eventd * ]]
++ docker exec -i eventd ls /etc/rsyslog.d/rsyslog_plugin_conf
++ has teamd
++ [[  database radv eventd mgmt-framework  == * teamd * ]]
++ has nat
++ [[  database radv eventd mgmt-framework  == * nat * ]]
++ has sflow
++ [[  database radv eventd mgmt-framework  == * sflow * ]]
++ has macsec
++ [[  database radv eventd mgmt-framework  == * macsec * ]]
++ exit 0
+gnmi: 682 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/gnmi/trace-hostcmds.txt
+teamd: 67 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/teamd/trace-hostcmds.txt
+macsec: 59 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/macsec/trace-hostcmds.txt
+nat: 62 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/nat/trace-hostcmds.txt
+sflow: 62 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/vs/sflow/trace-hostcmds.txt

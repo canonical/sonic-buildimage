@@ -1,0 +1,11 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+gnmi: 1050 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/gnmi/trace-cold.txt
+teamd: 207 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/teamd/trace-cold.txt
+macsec: 167 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/macsec/trace-cold.txt
+nat: 274 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/nat/trace-cold.txt
+sflow: 362 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/sflow/trace-cold.txt

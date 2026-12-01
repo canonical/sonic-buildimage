@@ -1,0 +1,34 @@
+services:
+    rsyslogd:
+        startup: enabled
+        override: replace
+        command: /usr/sbin/rsyslogd -n -iNONE
+    start:
+        startup: enabled
+        override: replace
+        command: /usr/bin/start.sh
+        on-success: ignore
+        on-failure: ignore
+    teammgrd:
+        override: replace
+        command: /usr/bin/teammgrd
+        on-success: ignore
+        on-failure: shutdown
+        kill-delay: 1m0s
+    teamsyncd:
+        override: replace
+        command: /usr/bin/teamsyncd
+        on-success: ignore
+        on-failure: shutdown
+    tlm_teamd:
+        override: replace
+        command: /usr/bin/tlm_teamd
+        on-success: ignore
+        on-failure: shutdown
+log-targets:
+    host-syslog:
+        type: syslog
+        location: udp://127.0.0.1:514/
+        services:
+            - all
+        override: replace

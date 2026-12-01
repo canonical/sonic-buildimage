@@ -1,0 +1,63 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
++ for c in "${ctrs[@]}"
++ docker exec gnmi bash -c 'mount | grep /etc/hosts'
++ docker exec gnmi bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i gnmi bash -c 'pidof rsyslogd'
++ docker exec -i gnmi bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i gnmi bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec gnmi bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec gnmi bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec gnmi bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec teamd bash -c 'mount | grep /etc/hosts'
++ docker exec teamd bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i teamd bash -c 'pidof rsyslogd'
++ docker exec -i teamd bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i teamd bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec teamd bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec teamd bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec teamd bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec macsec bash -c 'mount | grep /etc/hosts'
++ docker exec macsec bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i macsec bash -c 'pidof rsyslogd'
++ docker exec -i macsec bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i macsec bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec macsec bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec macsec bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec macsec bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec nat bash -c 'mount | grep /etc/hosts'
++ docker exec nat bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i nat bash -c 'pidof rsyslogd'
++ docker exec -i nat bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i nat bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec nat bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec nat bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec nat bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec sflow bash -c 'mount | grep /etc/hosts'
++ docker exec sflow bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i sflow bash -c 'pidof rsyslogd'
++ docker exec -i sflow bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i sflow bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec sflow bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec sflow bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec sflow bash -c 'command -v pkill grep sed cut echo'
+++ docker exec teamd ls /var/run/teamd
+++ sed -n 's/\.sock$//p'
++ for pc in $(docker exec teamd ls /var/run/teamd 2> /dev/null | sed -n 's/\.sock$//p')
++ docker exec teamd teamdctl PortChannel200 state
++ docker exec sflow bash -c 'grep -c . /etc/hsflowd.conf; cut -d" " -f1 /etc/hostname; pgrep hsflowd; test -x /usr/bin/sflowtool'
++ docker exec sflow sh -c 'echo ok'
++ exit 0
+gnmi: 1551 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/gnmi/trace-mgmt.txt
+teamd: 184 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/teamd/trace-mgmt.txt
+macsec: 197 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/macsec/trace-mgmt.txt
+nat: 154 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/nat/trace-mgmt.txt
+sflow: 167 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/sflow/trace-mgmt.txt

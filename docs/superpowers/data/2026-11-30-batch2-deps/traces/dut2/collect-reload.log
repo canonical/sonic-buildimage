@@ -1,0 +1,15 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Acquired lock on /etc/sonic/reload.lock
+SwSS container is not ready. Retry later or use -f to avoid system checks
+Released lock on /etc/sonic/reload.lock
+WARN trigger exited 1
+gnmi: 19 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/gnmi/trace-reload.txt
+teamd: 0 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/teamd/trace-reload.txt
+macsec: 0 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/macsec/trace-reload.txt
+nat: 20 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/nat/trace-reload.txt
+sflow: 0 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces/dut2/sflow/trace-reload.txt
