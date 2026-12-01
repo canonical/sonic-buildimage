@@ -129,7 +129,7 @@ pack_rock_with_retry()
 for rockitem in "${rocklist[@]}"
 do
     rockname=$(basename $rockitem)
-    rockfullname="${rockname}_1.0.0_amd64.rock"
+    rockfullname="${rockname}_1.0.0_$(dpkg --print-architecture).rock"
     if [ ! -f target/${rockname}.gz ]; then
         # Container target/${rockname}.gz disabled in this build config(e.g. INCLUDE_ICCPD=n), skipping
         continue
