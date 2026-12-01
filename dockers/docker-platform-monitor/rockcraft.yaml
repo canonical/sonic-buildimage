@@ -121,6 +121,11 @@ parts:
       - -buildinfo
       - -Dockerfile*
       - -docker_init.j2
+      # vendor SSD tools are x86 binaries
+      - to amd64: []
+      - else:
+          - -usr/bin/SmartCmd
+          - -usr/bin/iSmart
 
     override-prime: |
       craftctl default
