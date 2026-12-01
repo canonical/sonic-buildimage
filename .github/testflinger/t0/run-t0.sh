@@ -53,6 +53,20 @@ progress "testbeds=$testbeds vcpu=$VCPU pool=$POOL"
 
 enter payload
 # GH_TOKEN is the workflow job's own token, read-only for actions and packages; it dies with that job.
+if [ -f "$T0/image.ref" ]; then
+    read -r IMAGE_REF IMAGE_FILE_SHA < "$T0/image.ref"
+    dc=$(mktemp -d -p /dev/shm)
+    printf '%s' "$GH_TOKEN" | sudo env DOCKER_CONFIG="$dc" docker login ghcr.io -u token --password-stdin >/dev/null
+    sudo env DOCKER_CONFIG="$dc" docker pull -q "$IMAGE_REF"
+    sudo rm -rf "$dc"
+    cid=$(sudo docker create "$IMAGE_REF" true)
+    sudo docker cp "$cid:/sonic-vs.img.gz" $S/sonic-vs.img.gz
+    sudo docker rm "$cid" >/dev/null
+    sudo docker rmi "$IMAGE_REF" >/dev/null
+    sudo chown ubuntu:ubuntu $S/sonic-vs.img.gz
+    echo "$IMAGE_FILE_SHA  $S/sonic-vs.img.gz" | sha256sum -c -
+    ARTIFACT_ID=$IMAGE_REF
+else
 zip=$S/sonic-vs-img.zip
 for _ in 1 2 3; do
     url=$(curl -fsS -o /dev/null -w '%{redirect_url}' -H @<(printf 'Authorization: Bearer %s\n' "$GH_TOKEN") \
@@ -64,6 +78,7 @@ done
 echo "${ARTIFACT_DIGEST#sha256:}  $zip" | sha256sum -c -
 python3 -m zipfile -e "$zip" $S
 rm -f "$zip"
+fi
 IMAGE_SHA256=$(sha256sum $S/sonic-vs.img.gz | cut -d' ' -f1)
 export IMAGE_SHA256
 gunzip -f $S/sonic-vs.img.gz
