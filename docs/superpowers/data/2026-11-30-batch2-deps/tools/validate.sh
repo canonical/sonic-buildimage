@@ -39,6 +39,10 @@ ratelimit() {
 }
 if [ "$(ratelimit 2>/dev/null | tail -1)" = SKIP ]; then echo "SKIP syslog rate-limit: CLI does not act on $c here"; else chk "syslog rate-limit via containercfgd" ratelimit; fi
 config syslog rate-limit-container "$c" -i 0 -b 0 >/dev/null 2>&1; config syslog rate-limit-feature disable "$c" >/dev/null 2>&1
+# `disable` fails on rocks (it docker-cp's its disable layer into the container's tmpfs /tmp, which pebble never
+# sees) and leaves 099-containercfgd.yaml behind; containercfgd would then start on every container restart
+# and restart rsyslogd during startup. Undo the enable by hand so later paths start clean.
+docker exec "$c" pebble stop containercfgd >/dev/null 2>&1; docker exec "$c" rm -f /var/lib/pebble/default/layers/099-containercfgd.yaml 2>/dev/null
 case $c in
 gnmi)   chk "telemetry listening" bash -c "docker exec gnmi pgrep -f /usr/sbin/telemetry && ss -ltnp | grep -q telemetry" ;;
 teamd)  chk "teamd processes" docker exec teamd pgrep -x teammgrd

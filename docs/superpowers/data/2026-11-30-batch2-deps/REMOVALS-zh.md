@@ -49,3 +49,9 @@
 |---|---|---|---|
 | `usr/bin/orchagent` | teamd、macsec、nat、sflow | 只在 docker-orchagent 运行；它是 libdashapi/libprotobuf/libsairedis 的唯一消费者（设计 6.2） | 去掉过滤，加回 libdashapi、libsairedis、libsaimetadata 和 `libprotobuf32t64` slice（还没写） |
 | `usr/bin/teamsyncd`、`usr/bin/tlm_teamd` | macsec、nat、sflow | 只在 docker-teamd 运行；是 libteam、libteamdctl 的唯一消费者 | 去掉过滤，加回 libteam5、libteamdctl0 |
+
+## 不再放入的配置文件
+
+| 文件 | rock | 依据 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|
+| `usr/share/sonic/scripts/container_startup.py`、`usr/share/sonic/templates/swss_vars.j2` | teamd、macsec、nat、sflow | 原 Dockerfile 镜像只是继承自 docker-config-engine 才带着；这四个容器的 `start.sh`、pebble layer、host 侧脚本都不调用它们，trace 里只有 gnmi 用到（gnmi 保留）。删掉后 dut2、VS 的 restart/reload/cold 验证 0 FAIL | 容器启动脚本报找不到 `/usr/share/sonic/scripts/container_startup.py`（例如将来接入 KubeSonic 时） | 在配方 `setup-<容器>` 的 `organize` 里加回 `files/container_startup.py`、`files/swss_vars.j2` |
