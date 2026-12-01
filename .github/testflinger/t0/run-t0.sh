@@ -115,6 +115,24 @@ else
         | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)["t0_checker"]))' \
         | grep -vE '^(ptftests|acstests|saitests|scripts|k8s|sai_qualify)/' > "$OUT/files.txt"
 fi
+if [ -f "$T0/shard" ] && [ "$SCOPE" != smoke ]; then
+    python3 - "$OUT/files.txt" "$T0/shard-durations.json" "$(cat "$T0/shard")" <<'EOF'
+import json, sys
+path, dur_path, spec = sys.argv[1:]
+i, n = map(int, spec.split("/"))
+files = sorted(set(open(path).read().split()))
+dur = json.load(open(dur_path))
+bins = [0.0] * n
+mine = []
+for f in sorted(files, key=lambda f: (-dur.get(f, 480), f)):
+    b = min(range(n), key=lambda k: (bins[k], k))
+    bins[b] += dur.get(f, 480)
+    if b == i:
+        mine.append(f)
+open(path, "w").write("\n".join(sorted(mine)) + "\n")
+EOF
+    progress "shard $(cat "$T0/shard") of the file list"
+fi
 progress "$(wc -l < "$OUT/files.txt") test files"
 sudo rm -rf $Q/pending $Q/claimed $Q/done $Q/finished $Q/results $Q/STOP
 mkdir -p $Q/pending $Q/finished
