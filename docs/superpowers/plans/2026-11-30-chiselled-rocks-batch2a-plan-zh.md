@@ -244,6 +244,7 @@ Expected: 四个都 pack 成功、检查 PASS。
     ```
     注释写明它替代了原来的 syslog 用户（rsyslog 不降权，日志属主 root:adm，见设计 6.5）。
   - Python：按 Task 4 的结论。需要 wheel 时照搬 radv 的 `pip-interpreter` 加 `install-python` 两个 part，去掉 `python3-venv`，wheel 列表只留 Task 4 确认的。
+    - 后续更正（2026-12-02）：2A 和 eventd 的 slices-interim 含 `python3-yaml_libs`，它依赖 `python3_standard`，已带入 pip 需要的完整标准库；`pip-interpreter` 不增加任何文件，已从这些配方删除（重建后镜像文件树不变）。没有任何 slice 带入完整标准库的配方仍需要它。
   - 删掉 `add-user` part（`overlay-script`）和所有 `stage-packages`。
   - 配方顶部加注释：`# Removed dependencies and why: see sonic-buildimage 202605_resolute_doc docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md`。
 
