@@ -115,8 +115,7 @@ parts:
         sysvinit-utils_bins \
         util-linux_logger
     stage:
-      # Debian's apport hook (apport is not in the rock); install-python ships the sitecustomize.py
-      # that adds its site-packages
+      # install-python ships the sitecustomize.py that adds its site-packages
       - -usr/lib/python3.14/sitecustomize.py
       - -etc/rsyslog.d/50-default.conf
 
@@ -229,7 +228,6 @@ parts:
       useradd -R ${CRAFT_PRIME} -M -r -u 584792 -g 584792 _daemon_
       rm -f etc/passwd- etc/group- etc/shadow- etc/gshadow- etc/.pwd.lock
 
-  # containercfgd (started by `config syslog rate-limit-feature enable`) runs sonic-cfggen
   install-python:
     plugin: python
     source: .
