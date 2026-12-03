@@ -1,0 +1,27 @@
+name: t0-lint-dev
+
+on:
+  push:
+    branches:
+      - "ci-workflow/t0-review2-*"
+
+permissions: {}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: shellcheck
+        run: find . -name '*.sh' -print0 | xargs -0 shellcheck -S warning
+
+      - name: Install actionlint
+        run: |
+          bash <(curl -Ls https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          sudo mv ./actionlint /usr/local/bin/
+
+      - name: actionlint
+        run: actionlint .github/workflows/resolute-t0.yml

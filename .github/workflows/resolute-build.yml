@@ -13,7 +13,7 @@ on:
         type: string
         default: 202605_resolute
   push:
-    branches: [ci-workflow/*, 202605_resolute]
+    branches: [ci-workflow/t0-full-*, 202605_resolute]
     tags: ["v*"]
 
 concurrency:
