@@ -194,6 +194,19 @@ def test_report_classifies_every_group(tmp_path):
     assert "## resolute-t0: Regressions" in md and "`a.py::new`" in md
 
 
+def test_known_entry_passing_only_on_rerun_is_not_now_passing(tmp_path):
+    r = tmp_path / "results" / "tb1"
+
+    def cases(known, new):
+        return [("tests.x.test_a", "test_known", known), ("tests.x.test_a", "test_new", new)]
+    junit(r / "000" / "x" / "test_a.xml", cases(fail("race"), fail("boom")))
+    junit(r / "000.rerun" / "x" / "test_a.xml", cases("", ""))
+    known = known_file(tmp_path, [{"id": "x/test_a.py::test_known", "kind": "fail", "reason": "race"}])
+    summary, _, _ = report(tmp_path, "--results", str(tmp_path / "results"), "--known", str(known))
+    assert summary["rerun_passed"] == ["x/test_a.py::test_known", "x/test_a.py::test_new"]
+    assert summary["now_passing"] == []
+
+
 def test_report_without_meta_is_infrastructure(tmp_path):
     summary, _, _ = report(tmp_path, "--results", str(tmp_path / "none"), "--known", str(known_file(tmp_path)))
     assert summary["outcome"] == "infrastructure" and summary["state"] == "error"

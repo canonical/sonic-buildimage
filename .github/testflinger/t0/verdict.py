@@ -146,7 +146,7 @@ TITLE = {"regressions": "Regressions", "incomplete": "Incomplete", "infrastructu
 MAX_ROWS = 100
 
 
-def classify(final, known, ran):
+def classify(first, final, known, ran):
     new, covered = [], []
     for cid in sorted(final):
         case = final[cid]
@@ -158,7 +158,7 @@ def classify(final, known, ran):
         if not hits:
             if any(entry["_file"].match(f) for f in ran):
                 stale.append(entry)
-        elif entry["kind"] != "flaky" and all(final[c].outcome == "passed" for c in hits):
+        elif entry["kind"] != "flaky" and all(first[c].outcome == final[c].outcome == "passed" for c in hits):
             now_passing.append(entry)
     return new, covered, now_passing, stale
 
@@ -271,7 +271,7 @@ def cmd_report(args):
     if not infra and meta.get("rc", 0) != 0:
         infra = "the harness exited with %s during %s" % (meta.get("rc"), meta.get("phase", "?"))
     first, final, ran = load_results(args.results, known.noise)
-    new, covered, now_passing, stale = classify(final, known, ran)
+    new, covered, now_passing, stale = classify(first, final, known, ran)
     not_run = sorted(set(meta.get("files", [])) - ran) if meta else []
     outcome = decide(new, not_run, infra)
     totals = {k: sum(1 for c in final.values() if c.outcome == k) for k in ("passed", "skipped", "failed", "error")}
