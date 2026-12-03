@@ -126,7 +126,14 @@ for i in $(seq 1 "$testbeds"); do
         progress "tb$i did not boot"
         continue
     fi
-    setsid nohup sudo lxc exec tb$i -- bash $S/testbed/tb-run.sh tb$i > "$OUT/tb-$i.log" 2>&1 < /dev/null &
+    (
+        rc=0
+        sudo lxc exec tb$i -- bash $S/testbed/tb-run.sh tb$i || rc=$?
+        if [ ! -e $Q/finished/tb$i ]; then
+            echo "lxc exec exited $rc before tb-run.sh finished" > $Q/finished/tb$i
+            progress "tb$i exited without finishing (lxc exec rc=$rc)"
+        fi
+    ) > "$OUT/tb-$i.log" 2>&1 < /dev/null &
     # Many lxc exec calls at once fail with "transient scope not created".
     sleep 5
 done
