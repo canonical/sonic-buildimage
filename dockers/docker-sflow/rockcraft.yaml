@@ -159,7 +159,6 @@ parts:
   #     - util-linux_block-devices
   #     - util-linux_logger
   #   stage:
-  #     - -usr/lib/python3.14/sitecustomize.py
   #     - -etc/rsyslog.d/50-default.conf
 
   sonic-debs:
