@@ -1,14 +1,32 @@
 name: resolute-t0
 
 on:
-  schedule: [{cron: "0 15 * * *"}]
-  workflow_run: {workflows: [resolute-build], types: [completed]}
-  issue_comment: {types: [created]}
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_run:
+    workflows:
+      - resolute-build
+    types:
+      - completed
+  issue_comment:
+    types:
+      - created
   workflow_dispatch:
     inputs:
-      run_id: {description: "resolute-build run id (empty: latest successful push build)", type: string, default: ""}
-      scope: {description: Test list, type: choice, options: [full, smoke], default: full}
-  push: {branches: ["ci-workflow/t0-*"]}
+      run_id:
+        description: "resolute-build run id (empty: latest successful push build)"
+        type: string
+        default: ""
+      scope:
+        description: Test list
+        type: choice
+        options:
+          - full
+          - smoke
+        default: full
+  push:
+    branches:
+      - "ci-workflow/t0-*"
 
 permissions: {}
 
@@ -23,7 +41,9 @@ jobs:
     if: github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/test-t0')
     runs-on: ubuntu-latest
     permissions: {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
-    outputs: {sha12: "${{ steps.r.outputs.sha12 }}", ctx: "${{ steps.r.outputs.ctx }}"}
+    outputs:
+      sha12: ${{ steps.r.outputs.sha12 }}
+      ctx: ${{ steps.r.outputs.ctx }}
     steps:
       - uses: actions/checkout@v4
         with: {sparse-checkout: .github}
@@ -38,7 +58,9 @@ jobs:
     timeout-minutes: 1440
     # The machine gets this job's token, so it may only read.
     permissions: {actions: read, contents: read, packages: read}
-    concurrency: {group: "resolute-t0-${{ needs.resolve.outputs.sha12 }}", cancel-in-progress: false}
+    concurrency:
+      group: resolute-t0-${{ needs.resolve.outputs.sha12 }}
+      cancel-in-progress: false
     env:
       CTX: ${{ needs.resolve.outputs.ctx }}
       ARTIFACT: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
@@ -74,12 +96,16 @@ jobs:
         run: bash "$T0/fetch.sh" "$JOB_ID" out
       - name: Judge
         if: always()
-        env: {JOB_STATUS: "${{ job.status }}"}
+        env:
+          JOB_STATUS: ${{ job.status }}
         run: python3 "$T0/verdict.py" judge --dir out --known known-failures.yaml --job-status "$JOB_STATUS"
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v4
-        with: {name: "${{ env.ARTIFACT }}", path: out/upload/, retention-days: 30}
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: out/upload/
+          retention-days: 30
 
   report:
     needs: [resolve, t0]
@@ -92,7 +118,10 @@ jobs:
       - name: Download the results
         continue-on-error: true
         uses: actions/download-artifact@v4
-        with: {name: "resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}", path: out}
+        with:
+          name: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
+          path: out
       - name: Report
-        env: {CTX: "${{ needs.resolve.outputs.ctx }}"}
+        env:
+          CTX: ${{ needs.resolve.outputs.ctx }}
         run: bash "$T0/report.sh" out
