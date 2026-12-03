@@ -1,5 +1,3 @@
-# Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
-# docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
 name: docker-teamd
 summary: SONiC teamd container
 description: A Chiselled rock for SONiC teamd container
@@ -203,7 +201,7 @@ parts:
     prime:
       # orchagent comes with the swss deb but only runs in docker-orchagent; it is the
       # sole consumer of libdashapi/libprotobuf/libsairedis here, so it is filtered out instead
-      # of pulling those in. Evidence: docs/superpowers/data/2026-11-30-batch2-deps
+      # of pulling those in.
       - -usr/bin/orchagent
 
   setup-teamd:
