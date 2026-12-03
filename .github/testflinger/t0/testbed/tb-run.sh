@@ -1,6 +1,6 @@
 #!/bin/bash
 # One vms-kvm-t0 testbed in an LXD VM, then chunks from /srv/queue; usage: tb-run.sh <label> (as root).
-# verdict.py and known-failures.yaml next to this script pick the files to rerun.
+# verdict.py next to this script and ../config/known-failures.yaml pick the files to rerun.
 set -euxo pipefail
 LABEL=$1
 HERE=$(dirname "$(readlink -f "$0")")
@@ -109,7 +109,7 @@ while [ ! -e $Q/STOP ]; do
     start=$(date +%s)
     run_files "$current" "${files[@]}"
     echo "$start $(date +%s)" > "$R/$current.time"
-    mapfile -t rerun < <(python3 "$HERE/verdict.py" rerun-files --chunk-dir "$R/$current" --known "$HERE/known-failures.yaml")
+    mapfile -t rerun < <(python3 "$HERE/verdict.py" rerun-files --chunk-dir "$R/$current" --known "$HERE/../config/known-failures.yaml")
     if [ "${#rerun[@]}" -gt 0 ]; then
         mgmt "$tbcli deploy-mg $TB veos_vtb password.txt" > "$R/$current.deploy-mg.log" 2>&1 || true
         run_files "$current.rerun" "${rerun[@]}"

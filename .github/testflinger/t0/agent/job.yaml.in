@@ -16,4 +16,4 @@ test_data:
     set -eu
     mkdir -p t0
     tar -xzf attachments/test/t0-harness.tar.gz -C t0
-    REPO='${REPO}' ARTIFACT_ID='${ARTIFACT_ID}' ARTIFACT_DIGEST='${ARTIFACT_DIGEST}' SCOPE='${SCOPE}' bash t0/agent.sh
+    REPO='${REPO}' ARTIFACT_ID='${ARTIFACT_ID}' ARTIFACT_DIGEST='${ARTIFACT_DIGEST}' SCOPE='${SCOPE}' bash t0/agent/agent.sh

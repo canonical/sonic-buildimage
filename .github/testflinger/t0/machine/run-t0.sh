@@ -2,6 +2,7 @@
 # Machine side of the resolute t0 run, started detached by agent.sh; everything lands in ~/t0-out.
 set -euo pipefail
 T0=$(dirname "$(readlink -f "$0")")
+CFG=$T0/../config
 OUT=$HOME/t0-out S=/srv/share Q=/srv/queue
 CEOS=ghcr.io/canonical/sonic-ceos:4.32.5M-1
 MGMT_IMAGE=sonicdev-microsoft.azurecr.io:443/docker-sonic-mgmt:latest
@@ -28,7 +29,7 @@ finish() {
     if [ -d $Q/results ]; then
         sudo tar -C $Q -cf - results | zstd -19 -T0 -q --force -o "$OUT/results.tar.zst"
     fi
-    RC=$rc PHASE=$failed PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard MGMT=$(cat "$T0/sonic-mgmt.ref") \
+    RC=$rc PHASE=$failed PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard MGMT=$(cat "$CFG/sonic-mgmt.ref") \
         python3 - "$OUT/files.txt" "$OUT/run-meta.json" <<'EOF'
 import json, os, socket, sys
 from pathlib import Path
@@ -83,15 +84,15 @@ sudo docker save ceosimage:4.32.5M-1 -o $S/ceos.tar
 sudo chown ubuntu:ubuntu $S/ceos.tar
 rm -rf $S/sonic-mgmt
 mkdir -p $S/sonic-mgmt
-curl -fsSL --retry 5 "https://codeload.github.com/canonical/sonic-mgmt/tar.gz/$(cat "$T0/sonic-mgmt.ref")" | tar -xz -C $S/sonic-mgmt --strip-components=1
+curl -fsSL --retry 5 "https://codeload.github.com/canonical/sonic-mgmt/tar.gz/$(cat "$CFG/sonic-mgmt.ref")" | tar -xz -C $S/sonic-mgmt --strip-components=1
 openssl rand -hex 12 > $S/tb-pass
 python3 "$T0/configure_sonic_mgmt.py" $S/sonic-mgmt tb "$(cat $S/tb-pass)"
-rm -rf $S/testbed
-cp -a "$T0/testbed" $S/testbed
+rm -rf $S/testbed $S/config
+cp -a "$T0/../testbed" "$CFG" $S/
 
 enter test-list
 if [ "$SCOPE" = smoke ]; then
-    cp "$T0/smoke.txt" "$OUT/files.txt"
+    cp "$CFG/smoke.txt" "$OUT/files.txt"
 else
     # run_tests.sh silently drops files under its SKIP_FOLDERS.
     sudo docker run --rm -v $S/sonic-mgmt:/sm:ro -w /sm/.azure-pipelines/impacted_area_testing $MGMT_IMAGE \
@@ -104,7 +105,7 @@ sudo rm -rf $Q/pending $Q/claimed $Q/done $Q/finished $Q/results $Q/STOP
 mkdir -p $Q/pending $Q/finished
 target=auto
 if [ "$SCOPE" = smoke ]; then target=1; fi
-python3 "$T0/make_chunks.py" "$OUT/files.txt" "$T0/durations.json" $Q/pending $target 480 "$testbeds"
+python3 "$T0/make_chunks.py" "$OUT/files.txt" "$CFG/durations.json" $Q/pending $target 480 "$testbeds"
 
 enter testbeds
 for i in $(seq 1 "$testbeds"); do

@@ -312,7 +312,7 @@ def cmd_judge(args):
     upload.mkdir(parents=True, exist_ok=True)
     known = Path(args.known)
     if not known.exists():
-        known = Path(__file__).with_name("known-failures.yaml")
+        known = Path(__file__).with_name("config") / "known-failures.yaml"
     cmd_report(argparse.Namespace(
         results=str(d / "results"), known=str(known), meta=str(upload / "artifacts" / "run-meta.json"),
         infra=infra_reason(args.job_status, d / "tf-results.json"), out_json=str(upload / "summary.json"),
