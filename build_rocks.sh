@@ -3,6 +3,7 @@
 # Finish `make target/sonic-vs.img.gz` first
 # Usage: ./build_rocks.sh          pack every rock and overwrite target/<container>.gz
 #        ./build_rocks.sh --list   only print the rock image names for the current platform
+#        ./build_rocks.sh [--list] <rock name>...   restrict to the named rocks, e.g. docker-database
 rocklist=(
     "dockers/docker-database"
     "dockers/docker-sonic-mgmt-framework"
@@ -30,8 +31,25 @@ if [ "$(cat .platform 2>/dev/null)" = "broadcom" ]; then
     rocklist+=("platform/broadcom/docker-syncd-brcm")
 fi
 
-# `./build_rocks.sh --list` prints the rock image names for the current platform and exits
+# Optional rock names (e.g. docker-database) restrict the run, or the --list output, to those rocks
+list_only=false
 if [ "$1" = "--list" ]; then
+    list_only=true
+    shift
+fi
+if [ "$#" -gt 0 ]; then
+    selected=()
+    for rockitem in "${rocklist[@]}"; do
+        for name in "$@"; do
+            [ "$(basename "$rockitem")" = "$name" ] && selected+=("$rockitem")
+        done
+    done
+    [ "${#selected[@]}" -eq "$#" ] || { echo "unknown rock name in: $*" >&2; exit 2; }
+    rocklist=("${selected[@]}")
+fi
+
+# `./build_rocks.sh --list` prints the rock image names for the current platform and exits
+if [ "$list_only" = true ]; then
     for rockitem in "${rocklist[@]}"; do basename "$rockitem"; done
     exit 0
 fi
@@ -94,10 +112,24 @@ sonic_labels()
         | "--label\u0000\(.key)=\(.value)\u0000"'
 }
 
+# rockcraft puts no timeout on its downloads (e.g. the pebble snap), so bound each pack and retry it from clean
+pack_rock_with_retry()
+{
+    local attempts=$1 attempt status
+    for ((attempt = 1; attempt <= attempts; attempt++)); do
+        status=0
+        timeout -k 1m "${ROCK_PACK_TIMEOUT:-30m}" rockcraft pack || status=$?
+        [ "$status" -ne 0 ] || return 0
+        echo "rockcraft pack attempt $attempt of $attempts failed with status $status (124 means it timed out)" >&2
+        rockcraft clean
+    done
+    return 1
+}
+
 for rockitem in "${rocklist[@]}"
 do
     rockname=$(basename $rockitem)
-    rockfullname="${rockname}_1.0.0_amd64.rock"
+    rockfullname="${rockname}_1.0.0_$(dpkg --print-architecture).rock"
     if [ ! -f target/${rockname}.gz ]; then
         # Container target/${rockname}.gz disabled in this build config(e.g. INCLUDE_ICCPD=n), skipping
         continue
@@ -125,9 +157,9 @@ do
 
     rockcraft clean
     if [ -n "$APT_CACHER_URL" ]; then
-        http_proxy="$APT_CACHER_URL" rockcraft pack
+        http_proxy="$APT_CACHER_URL" pack_rock_with_retry 3
     else
-        rockcraft pack
+        pack_rock_with_retry 3
     fi
     sudo rockcraft.skopeo --insecure-policy copy oci-archive:$rockfullname docker-daemon:$rockname:rock
     rockcraft clean

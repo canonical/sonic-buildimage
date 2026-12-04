@@ -9,6 +9,7 @@ license: Apache-2.0
 
 platforms:
   amd64:
+  arm64:
 
 services:
   rsyslogd:
@@ -112,6 +113,7 @@ parts:
       - libreadline8t64
       - libsnmp40t64
       - libcares2
+      - libunwind8
 
     prime:
       # Exclude unnecessary artifacts that `source: .` dumps at the rock root
