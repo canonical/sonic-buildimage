@@ -63,6 +63,7 @@ parts:
         coreutils_cat \
         coreutils_chmod \
         coreutils_cp-bin \
+        coreutils_date \
         coreutils_echo \
         coreutils_env \
         coreutils_ls-bin \
@@ -71,6 +72,7 @@ parts:
         coreutils_sleep \
         coreutils_tail \
         coreutils_touch \
+        dash_bins \
         grep_bins \
         jq_bins \
         libboost-serialization1.83.0_libs \
@@ -91,7 +93,9 @@ parts:
         mount_bins \
         openssl_config \
         procps_bins \
+        python3.14_core \
         python3-cffi-backend_libs \
+        python3-minimal_python3 \
         python3-yaml_libs \
         rsyslog_bins \
         rsyslog-relp_modules \
@@ -114,6 +118,7 @@ parts:
   #     - coreutils_cat
   #     - coreutils_chmod
   #     - coreutils_cp-bin
+  #     - coreutils_date
   #     - coreutils_echo
   #     - coreutils_env
   #     - coreutils_ls-bin
@@ -122,6 +127,7 @@ parts:
   #     - coreutils_sleep
   #     - coreutils_tail
   #     - coreutils_touch
+  #     - dash_bins
   #     - grep_bins
   #     - jq_bins
   #     - libboost-serialization1.83.0_libs
@@ -142,7 +148,9 @@ parts:
   #     - mount_bins
   #     - openssl_config
   #     - procps_bins
+  #     - python3.14_core
   #     - python3-cffi-backend_libs
+  #     - python3-minimal_python3
   #     - python3-yaml_libs
   #     - rsyslog_bins
   #     - rsyslog-relp_modules

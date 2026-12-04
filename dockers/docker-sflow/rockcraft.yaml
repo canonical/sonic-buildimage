@@ -71,6 +71,7 @@ parts:
         coreutils_sleep \
         coreutils_tail \
         coreutils_tr-bin \
+        dash_bins \
         debianutils_run-parts \
         dmidecode_bins \
         gawk_bins \
@@ -126,6 +127,7 @@ parts:
   #     - coreutils_sleep
   #     - coreutils_tail
   #     - coreutils_tr-bin
+  #     - dash_bins
   #     - debianutils_run-parts
   #     - dmidecode_bins
   #     - gawk_bins
