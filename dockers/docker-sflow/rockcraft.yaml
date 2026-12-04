@@ -213,12 +213,6 @@ parts:
       cp ${CRAFT_PROJECT_DIR}/files/rsyslog.conf etc/rsyslog.conf
       cp ${CRAFT_PROJECT_DIR}/manifest.json manifest.json
 
-      # _daemon_ (uid/gid 584792, the user rockcraft's run-user uses) replaces the syslog user the rsyslog
-      # deb would create: rsyslogd runs as root without $PrivDropToUser and logs as root:adm
-      groupadd -R ${CRAFT_PRIME} -g 584792 _daemon_
-      useradd -R ${CRAFT_PRIME} -M -r -u 584792 -g 584792 _daemon_
-      rm -f etc/passwd- etc/group- etc/shadow- etc/gshadow- etc/.pwd.lock
-
   install-python:
     plugin: python
     source: .
