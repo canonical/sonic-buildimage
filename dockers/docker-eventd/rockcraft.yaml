@@ -58,6 +58,7 @@ parts:
         base-passwd_data \
         bash_bins \
         coreutils_cat \
+        coreutils_cp-bin \
         coreutils_echo \
         coreutils_env \
         coreutils_ls-bin \
@@ -83,12 +84,16 @@ parts:
         netbase_config \
         procps_bins \
         python3.14_core \
+        python3-cffi-backend_libs \
         python3-minimal_python3 \
+        python3-yaml_libs \
         rsyslog_bins \
         rsyslog-relp_modules \
         sysvinit-utils_bins \
         util-linux_logger
     stage:
+      # install-python ships the sitecustomize.py that adds its site-packages
+      - -usr/lib/python3.14/sitecustomize.py
       - -etc/rsyslog.d/50-default.conf
 
   # ubuntu-slices:
@@ -100,6 +105,7 @@ parts:
   #     - base-passwd_data
   #     - bash_bins
   #     - coreutils_cat
+  #     - coreutils_cp-bin
   #     - coreutils_echo
   #     - coreutils_env
   #     - coreutils_ls-bin
@@ -125,7 +131,9 @@ parts:
   #     - netbase_config
   #     - procps_bins
   #     - python3.14_core
+  #     - python3-cffi-backend_libs
   #     - python3-minimal_python3
+  #     - python3-yaml_libs
   #     - rsyslog_bins
   #     - rsyslog-relp_modules
   #     - sysvinit-utils_bins
@@ -140,6 +148,7 @@ parts:
       dpkg -x libswsscommon_*.deb ${CRAFT_PART_INSTALL}
       dpkg -x sonic-supervisord-utilities-rs_*.deb ${CRAFT_PART_INSTALL}
       dpkg -x libyang3_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x python3-libyang_*.deb ${CRAFT_PART_INSTALL}
       dpkg -x sonic-eventd_*.deb ${CRAFT_PART_INSTALL}
       # sonic-mgmt runs events_publish_tool.py (imports swsscommon) in this container
       dpkg -x python3-swsscommon_*.deb ${CRAFT_PART_INSTALL}
@@ -162,10 +171,6 @@ parts:
 
       # Build-time only: jinjanator renders the rsyslog plugin confs; it is not staged
       pip install --break-system-packages jinjanator
-
-      # sonic-mgmt's syslog log generator imports sonic_py_common.logger (stdlib only); unpack the
-      # wheel without pip so its declared dependencies (natsort, pyyaml, redis-dump-load) stay out
-      python3 -m zipfile -e python-wheels/sonic_py_common-1.0-py3-none-any.whl ${CRAFT_PART_INSTALL}/usr/lib/python3/dist-packages/
 
       # Render rsyslog plugin conf files from j2 templates
       conf_dir=${CRAFT_PART_INSTALL}/etc/rsyslog.d/rsyslog_plugin_conf
@@ -190,7 +195,26 @@ parts:
       cp ${CRAFT_PROJECT_DIR}/files/rsyslog.conf etc/rsyslog.conf
       cp ${CRAFT_PROJECT_DIR}/manifest.json manifest.json
 
-      # syslog user as in the previous image (uid 999, primary group adm from base-passwd_data)
-      groupadd -R ${CRAFT_PRIME} -g 1001 syslog
-      useradd -R ${CRAFT_PRIME} -M -r -u 999 -g adm syslog
-      rm -f etc/passwd- etc/group- etc/shadow- etc/gshadow- etc/.pwd.lock
+  install-python:
+    plugin: python
+    source: .
+    # The python plugin (v2) refuses the build host's interpreter and runs pip under the staged one;
+    # slices-interim provides it, with the full stdlib pip needs (python3-yaml_libs -> python3_standard)
+    after: [slices-interim]
+    build-packages:
+      - python3-pip
+    python-packages:
+      # config-engine inherited SONiC wheels
+      - ./python-wheels/sonic_py_common-1.0-py3-none-any.whl
+      - ./python-wheels/sonic_yang_mgmt-1.0-py3-none-any.whl
+      - ./python-wheels/sonic_yang_models-1.0-py3-none-any.whl
+      - ./python-wheels/sonic_containercfgd-1.0-py3-none-any.whl
+      - ./python-wheels/sonic_config_engine-1.0-py3-none-any.whl
+      # common pip packages
+      - jinjanator
+      - click
+      - pyangbind==0.8.7
+      - lxml
+    organize:
+      yang-models: usr/local/yang-models
+      cvlyang-models: usr/local/cvlyang-models
