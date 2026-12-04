@@ -1,0 +1,127 @@
+name: resolute-t0
+
+on:
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_run:
+    workflows:
+      - resolute-build
+    types:
+      - completed
+  issue_comment:
+    types:
+      - created
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "resolute-build run id (empty: latest successful push build)"
+        type: string
+        default: ""
+      scope:
+        description: Test list
+        type: choice
+        options:
+          - full
+          - smoke
+        default: full
+  push:
+    branches:
+      - "ci-workflow/t0-*"
+
+permissions: {}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  T0: .github/testflinger/t0
+
+jobs:
+  resolve:
+    if: github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/test-t0')
+    runs-on: ubuntu-latest
+    permissions: {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
+    outputs:
+      sha12: ${{ steps.r.outputs.sha12 }}
+      ctx: ${{ steps.r.outputs.ctx }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: .github}
+      - name: Pick the build to test and mark the commit pending
+        id: r
+        run: bash "$T0/resolve.sh"
+
+  t0:
+    needs: resolve
+    if: needs.resolve.outputs.sha12 != ''
+    runs-on: [self-hosted-linux-amd64-noble-medium]
+    timeout-minutes: 1440
+    # The machine gets this job's token, so it may only read.
+    permissions: {actions: read, contents: read, packages: read}
+    concurrency:
+      group: resolute-t0-${{ needs.resolve.outputs.sha12 }}
+      cancel-in-progress: false
+    env:
+      CTX: ${{ needs.resolve.outputs.ctx }}
+      ARTIFACT: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
+      SECRET: sonic-buildimage/t0-run-${{ github.run_id }}-${{ github.run_attempt }}
+      TESTFLINGER_CLIENT_ID: ${{ secrets.TESTFLINGER_CLIENT_ID }}
+      TESTFLINGER_SECRET_KEY: ${{ secrets.TESTFLINGER_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: .github}
+      - name: Unit tests of the harness
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q python3-pytest python3-yaml zstd
+          python3 -m pytest -q "$T0/tests"
+      - name: Pack the harness and render the job
+        run: |
+          bash "$T0/pack.sh" t0-harness.tar.gz
+          python3 "$T0/render_job.py" --ctx "$CTX" --gh-run "$GITHUB_RUN_ID" --repo "$REPO" --secret "$SECRET" > job.yaml
+      - uses: canonical/testflinger/.github/actions/testflinger-setup@257ef71c8042a41925d7185d46fc3171ea2112f5 # submit/v1.6.0
+      - name: Submit to Testflinger and wait for provisioning
+        run: |
+          testflinger secret write --expire-after 86400 "$SECRET" "$GH_TOKEN"
+          bash "$T0/submit.sh" job.yaml
+      - name: Follow the test phase
+        run: |
+          testflinger poll --phase test "$JOB_ID" 2>/dev/null || true
+          until [[ "$(testflinger status "$JOB_ID")" =~ ^(complete|cancelled)$ ]]; do sleep 30; done
+      - name: Cancel the Testflinger job if unfinished, and remove the token
+        if: always()
+        run: bash "$T0/cleanup.sh"
+      - name: Fetch the Testflinger results
+        if: always() && env.JOB_ID != ''
+        run: bash "$T0/fetch.sh" "$JOB_ID" out
+      - name: Judge
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: python3 "$T0/verdict.py" judge --dir out --known known-failures.yaml --job-status "$JOB_STATUS"
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: out/upload/
+          retention-days: 30
+
+  report:
+    needs: [resolve, t0]
+    if: always() && needs.resolve.outputs.sha12 != ''
+    runs-on: ubuntu-latest
+    permissions: {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: .github}
+      - name: Download the results
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
+          path: out
+      - name: Report
+        env:
+          CTX: ${{ needs.resolve.outputs.ctx }}
+        run: bash "$T0/report.sh" out
