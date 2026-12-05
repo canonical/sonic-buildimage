@@ -1,8 +1,7 @@
 # initramfs-tools package
 #
 # resolute: not built. The image installs Ubuntu's initramfs-tools from the archive
-# (see build_debian.sh). Kept for reference; the definitions below are not registered
-# in SONIC_MAKE_DEBS, so no target is generated for them.
+# Keep this file for reference
 
 INITRAMFS_TOOLS_VERSION = 0.142
 export INITRAMFS_TOOLS_VERSION

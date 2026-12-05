@@ -140,7 +140,7 @@ fi
 sudo LANG=C chroot $FILESYSTEM_ROOT apt-get -y install pigz
 
 ## Install initramfs-tools and linux kernel
-## resolute: use Ubuntu's initramfs-tools, which handles loop=/loopflags=/loopfstype= itself;
+## resolute: use Ubuntu's initramfs-tools
 ## SONiC's source-built 0.142 is not used (no loopoffset=, so Arista Aboot secure boot is unsupported).
 ## Ubuntu's busybox ships no initramfs hook; busybox-initramfs puts a mount with loop support into the initrd.
 sudo LANG=C chroot $FILESYSTEM_ROOT apt-get -y install busybox linux-base initramfs-tools busybox-initramfs
