@@ -140,12 +140,10 @@ fi
 sudo LANG=C chroot $FILESYSTEM_ROOT apt-get -y install pigz
 
 ## Install initramfs-tools and linux kernel
-## Note: initramfs-tools recommends depending on busybox, and we really want busybox for
-## 1. commands such as touch
-## 2. mount supports squashfs
-## However, 'dpkg -i' plus 'apt-get install -f' will ignore the recommended dependency. So
-## we install busybox explicitly
-sudo LANG=C chroot $FILESYSTEM_ROOT apt-get -y install busybox linux-base
+## resolute: use Ubuntu's initramfs-tools
+## SONiC's source-built 0.142 is not used (no loopoffset=, so Arista Aboot secure boot is unsupported).
+## Ubuntu's busybox ships no initramfs hook; busybox-initramfs puts a mount with loop support into the initrd.
+sudo LANG=C chroot $FILESYSTEM_ROOT apt-get -y install busybox linux-base initramfs-tools busybox-initramfs
 ## Ubuntu's linux-base defaults link_in_boot=yes; keep the links in / like Debian so 'zip -r boot/' stores no copies.
 sudo tee $FILESYSTEM_ROOT/etc/kernel-img.conf > /dev/null <<EOF
 link_in_boot = no
@@ -153,8 +151,8 @@ EOF
 echo '[INFO] Install SONiC linux kernel image'
 ## Note: duplicate apt-get command to ensure every line return zero
 ## resolute: Ubuntu linux-sonic ships kernel modules in a separate linux-modules deb (Debian bundled them in linux-image)
-sudo cp $debs_path/initramfs-tools-core_*.deb $debs_path/initramfs-tools_*.deb $debs_path/linux-image-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb $debs_path/linux-modules-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb $FILESYSTEM_ROOT
-basename_deb_packages=$(basename -a $debs_path/initramfs-tools-core_*.deb $debs_path/initramfs-tools_*.deb $debs_path/linux-image-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb $debs_path/linux-modules-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb | sed 's,^,./,')
+sudo cp $debs_path/linux-image-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb $debs_path/linux-modules-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb $FILESYSTEM_ROOT
+basename_deb_packages=$(basename -a $debs_path/linux-image-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb $debs_path/linux-modules-${LINUX_KERNEL_VERSION}_*_${CONFIGURED_ARCH}.deb | sed 's,^,./,')
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt -y install $basename_deb_packages
 ( cd $FILESYSTEM_ROOT; sudo rm -f $basename_deb_packages )
 sudo LANG=C DEBIAN_FRONTEND=noninteractive chroot $FILESYSTEM_ROOT apt-get -y install acl
