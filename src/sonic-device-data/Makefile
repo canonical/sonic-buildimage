@@ -31,10 +31,9 @@ $(addprefix $(DEST)/, $(MAIN_TARGET)): $(DEST)/% :
 	# Uses Python for ~200x faster processing than the equivalent bash loop
 	python3 ./generate_vs_hwsku.py ../../../device
 
-	# arm64 vs installs from ONIE's qemu_armv8a platform; alias it to the vs data
-	if [ "$(CONFIGURED_PLATFORM)" = "vs" ] && [ "$(CONFIGURED_ARCH)" = "arm64" ]; then \
-		ln -s x86_64-kvm_x86_64-r0 ./device/arm64-qemu_armv8a-r0; \
-	fi;
+	# Re-link the arm64 vs alias so it carries the generated HwSKUs
+	rm -rf ./device/arm64-qemu_armv8a-r0
+	cp -al ./device/x86_64-kvm_x86_64-r0 ./device/arm64-qemu_armv8a-r0
 
 	# Build the package
 ifeq ($(CROSS_BUILD_ENVIRON), y)
