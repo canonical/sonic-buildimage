@@ -1,9 +1,11 @@
+# Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
+# docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
 name: docker-syncd-brcm
 summary: SONiC Broadcom syncd container
-description: A rock for SONiC Broadcom syncd container
+description: A Chiselled rock for SONiC Broadcom syncd container
 version: "1.0.0"
 
-base: ubuntu@26.04
+base: bare
 build-base: ubuntu@26.04
 license: Apache-2.0
 
@@ -42,33 +44,212 @@ services:
     on-failure: ignore
 
 parts:
+  # INTERIM: Ubuntu slices are cut from jy5275/chisel-releases@sonic-26.04
+  # (upstream ubuntu-26.04 + pending PRs) because these slices are not upstream yet:
+  #   rsyslog, rsyslog-relp, libestr0, libfastjson4, librelp0  <- canonical/chisel-releases#1104
+  #   util-linux_logger                                        <- canonical/chisel-releases#1525
+  #   ethtool                                                  <- canonical/chisel-releases#881
+  #   libprotobuf32t64                                         <- canonical/chisel-releases#1544
+  #   lz4                                                      <- canonical/chisel-releases#1550
+  #   kmod                                                     <- canonical/chisel-releases#1552
+  # Once ALL PRs above are merged into canonical/chisel-releases ubuntu-26.04:
+  #   1. delete this `slices-interim` part
+  #   2. uncomment the `ubuntu-slices` part below (same slice list)
+  #   3. drop `slices-interim` from any `after:` list
+  slices-interim:
+    plugin: nil
+    source: https://github.com/jy5275/chisel-releases.git
+    source-type: git
+    source-branch: sonic-26.04
+    source-depth: 1
+    override-build: |
+      chisel cut --release ./ --root ${CRAFT_PART_INSTALL} \
+        base-files_base \
+        base-files_chisel \
+        base-files_release-info \
+        base-passwd_data \
+        bash_bins \
+        coreutils_basename \
+        coreutils_cat \
+        coreutils_chmod \
+        coreutils_cp-bin \
+        coreutils_dirname \
+        coreutils_echo \
+        coreutils_env \
+        coreutils_expr \
+        coreutils_ls-bin \
+        coreutils_mkdir \
+        coreutils_mv-bin \
+        coreutils_redirection \
+        coreutils_rm-bin \
+        coreutils_sleep \
+        coreutils_special-file-types \
+        coreutils_sync \
+        coreutils_tail \
+        coreutils_test \
+        coreutils_touch \
+        coreutils_wc-bin \
+        dash_bins \
+        ethtool_bins \
+        findutils_find \
+        findutils_xargs \
+        grep_bins \
+        gzip_bins \
+        iproute2_config \
+        iproute2_ip-bin \
+        jq_bins \
+        kmod_bins \
+        libboost-serialization1.83.0_libs \
+        libc-bin_locale \
+        libc6_gconv \
+        libgcc-s1_libs \
+        libhiredis1.1.0_libs \
+        libnl-3-200_libs \
+        libnl-nf-3-200_libs \
+        libnl-route-3-200_libs \
+        libpcre2-8-0_libs \
+        libprotobuf32t64_libs \
+        libpython3.14_libs \
+        libreadline8t64_libs \
+        libssl3t64_libs \
+        libstdc++6_libs \
+        libuuid1_libs \
+        libwrap0_libs \
+        libxxhash0_libs \
+        libyaml-0-2_libs \
+        libzmq5_libs \
+        lz4_bins \
+        mount_bins \
+        openssl_config \
+        procps_bins \
+        python3-cffi-backend_libs \
+        python3-minimal_python3 \
+        python3-yaml_libs \
+        python3.14_core \
+        redis-tools_bins \
+        rsyslog-relp_modules \
+        rsyslog_bins \
+        sed_bins \
+        sysvinit-utils_bins \
+        tar_tar \
+        util-linux_logger \
+        zlib1g_libs
+    stage:
+      # install-python ships the sitecustomize.py that adds its site-packages
+      - -usr/lib/python3.14/sitecustomize.py
+      - -etc/rsyslog.d/50-default.conf
+
+  # ubuntu-slices:
+  #   plugin: nil
+  #   stage-slices:
+  #     - base-files_base
+  #     - base-files_chisel
+  #     - base-files_release-info
+  #     - base-passwd_data
+  #     - bash_bins
+  #     - coreutils_basename
+  #     - coreutils_cat
+  #     - coreutils_chmod
+  #     - coreutils_cp-bin
+  #     - coreutils_dirname
+  #     - coreutils_echo
+  #     - coreutils_env
+  #     - coreutils_expr
+  #     - coreutils_ls-bin
+  #     - coreutils_mkdir
+  #     - coreutils_mv-bin
+  #     - coreutils_redirection
+  #     - coreutils_rm-bin
+  #     - coreutils_sleep
+  #     - coreutils_special-file-types
+  #     - coreutils_sync
+  #     - coreutils_tail
+  #     - coreutils_test
+  #     - coreutils_touch
+  #     - coreutils_wc-bin
+  #     - dash_bins
+  #     - ethtool_bins
+  #     - findutils_find
+  #     - findutils_xargs
+  #     - grep_bins
+  #     - gzip_bins
+  #     - iproute2_config
+  #     - iproute2_ip-bin
+  #     - jq_bins
+  #     - kmod_bins
+  #     - libboost-serialization1.83.0_libs
+  #     - libc-bin_locale
+  #     - libc6_gconv
+  #     - libgcc-s1_libs
+  #     - libhiredis1.1.0_libs
+  #     - libnl-3-200_libs
+  #     - libnl-nf-3-200_libs
+  #     - libnl-route-3-200_libs
+  #     - libpcre2-8-0_libs
+  #     - libprotobuf32t64_libs
+  #     - libpython3.14_libs
+  #     - libreadline8t64_libs
+  #     - libssl3t64_libs
+  #     - libstdc++6_libs
+  #     - libuuid1_libs
+  #     - libwrap0_libs
+  #     - libxxhash0_libs
+  #     - libyaml-0-2_libs
+  #     - libzmq5_libs
+  #     - lz4_bins
+  #     - mount_bins
+  #     - openssl_config
+  #     - procps_bins
+  #     - python3-cffi-backend_libs
+  #     - python3-minimal_python3
+  #     - python3-yaml_libs
+  #     - python3.14_core
+  #     - redis-tools_bins
+  #     - rsyslog-relp_modules
+  #     - rsyslog_bins
+  #     - sed_bins
+  #     - sysvinit-utils_bins
+  #     - tar_tar
+  #     - util-linux_logger
+  #     - zlib1g_libs
+  #   stage:
+  #     - -etc/rsyslog.d/50-default.conf
+
+  sonic-debs:
+    plugin: nil
+    source: debs
+    override-build: |
+      dpkg -x libswsscommon_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x sonic-supervisord-utilities-rs_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x libyang3_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x python3-libyang_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x python3-swsscommon_*.deb ${CRAFT_PART_INSTALL}
+      # syncd_init_common.sh reads STATE_DB on fast reboot
+      dpkg -x sonic-db-cli_*.deb ${CRAFT_PART_INSTALL}
+      # bcmsh (the host's `bcmsh` runs it in this container) talks to the SDK shell through socat
+      dpkg -x socat_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x libsairedis_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x libsaimetadata_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x libsaibcm_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x syncd_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x sswsyncd_*.deb ${CRAFT_PART_INSTALL}
+    organize:
+      # base-files_var makes /var/run a symlink to /run; libswsscommon ships a real var/run/
+      var/run/redis: run/redis
+    stage:
+      - -var/run
+      - -usr/share/doc
+      - -usr/share/man
+
   setup-syncd-brcm:
     plugin: dump
     source: .
+    after: [slices-interim, sonic-debs]
     override-build: |
       craftctl default
 
-      # Install SONiC debs (wildcard filenames)
-      dpkg -x debs/socat_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libswsscommon_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sonic-supervisord-utilities-rs_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libyang3_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/python3-libyang_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/python3-swsscommon_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sonic-db-cli_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sonic-eventd_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libsairedis_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libsaimetadata_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libsaibcm_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/syncd_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sswsyncd_*.deb ${CRAFT_PART_INSTALL}
-
       # Dockerfile.j2: chmod +x /usr/bin/rdb-cli
       chmod +x ${CRAFT_PART_INSTALL}/files/rdb-cli
-
-      # Clean up deb/wheel source files
-      rm -rf ${CRAFT_PART_INSTALL}/debs ${CRAFT_PART_INSTALL}/python-wheels
-
     organize:
       critical_processes: etc/supervisor/critical_processes
       start.sh: usr/bin/start.sh
@@ -76,62 +257,27 @@ parts:
       bcmsh: usr/bin/bcmsh
       files/rdb-cli: usr/bin/rdb-cli
       files/syslog-layer.yaml: usr/share/sonic/templates/syslog-layer.yaml
+      # syncd_init_common.sh renders it with sonic-cfggen for asic_type and the syncd options
       files/swss_vars.j2: usr/share/sonic/templates/swss_vars.j2
       files/readiness_probe.sh: usr/bin/readiness_probe.sh
-      files/container_startup.py: usr/share/sonic/scripts/container_startup.py
-
-    stage-packages:
-      # Base runtime packages (inherited from config-engine layer)
-      - rsyslog
-      - rsyslog-relp
-      - python3
-      - redis-tools
-      - iproute2
-      - net-tools
-      - jq
-      - libzmq5
-      - libwrap0
-      - libdaemon0
-      - libdbus-1-3
-      - libjansson4
-      - python3-redis
-      - python3-yaml
-      - python3-cffi-backend
-      # SONiC deb runtime dependencies
-      - libboost-serialization1.83.0
-      - libhiredis1.1.0
-      - libxxhash0
-      # libnl-3/genl/route/nf come along as hard Depends of libnl-cli-3-200
-      - libnl-cli-3-200
-      # python3-swsscommon's _swsscommon.so links libpython3.14 (sonic-cfggen)
-      - libpython3.14
-      # libsaibcm Depends (libyaml-0-2 comes along with python3-yaml)
-      - libprotobuf32t64
-      - lz4
-      # syncd-brcm-specific runtime dependencies (Dockerfile.j2 apt-get install)
-      - kmod
-      - ethtool
-
-    prime:
-      # Exclude unnecessary artifacts that `source: .` dumps at the rock root
-      - -files
-      - -envs
-      - -python-debs
-      - -vcache
-      - -base_image_files
-      - -buildinfo
-      - -Dockerfile*
-      - -supervisord.conf
-
+    stage:
+      - etc/supervisor/
+      - usr/
     override-prime: |
       craftctl default
 
+      # Replace the rsyslog_config slice's /etc/rsyslog.conf with SONiC's; done at prime so the slice copy cannot win
       cp ${CRAFT_PROJECT_DIR}/files/rsyslog.conf etc/rsyslog.conf
       cp ${CRAFT_PROJECT_DIR}/manifest.json manifest.json
 
   install-python:
     plugin: python
     source: .
+    # The python plugin (v2) refuses the build host's interpreter and runs pip under the staged one;
+    # slices-interim provides it, with the full stdlib pip needs (python3-yaml_libs -> python3_standard)
+    after: [slices-interim]
+    build-packages:
+      - python3-pip
     python-packages:
       # config-engine inherited SONiC wheels
       - ./python-wheels/sonic_py_common-1.0-py3-none-any.whl
@@ -139,18 +285,6 @@ parts:
       - ./python-wheels/sonic_yang_models-1.0-py3-none-any.whl
       - ./python-wheels/sonic_containercfgd-1.0-py3-none-any.whl
       - ./python-wheels/sonic_config_engine-1.0-py3-none-any.whl
-    stage-packages:
-      - python3-venv
     organize:
       yang-models: usr/local/yang-models
       cvlyang-models: usr/local/cvlyang-models
-
-  add-user:
-    plugin: nil
-    after: [setup-syncd-brcm]
-    overlay-script: |
-      groupadd -R $CRAFT_OVERLAY syslog
-      useradd -R $CRAFT_OVERLAY -M -r --system -g adm syslog
-    prime:
-      - etc/passwd
-      - etc/group
