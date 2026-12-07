@@ -1,0 +1,43 @@
+INFO all enabled features running after 0s
+INFO container nat running after 0s
+INFO container sflow running after 0s
+INFO container macsec running after 0s
+INFO container dhcp_relay running after 0s
+INFO settling 60s
+eventd	Up 4 days	docker-eventd:latest
+sflow	Up 6 minutes	docker-sflow:latest
+nat	Up 4 days	docker-nat:latest
+macsec	Up 6 minutes	docker-macsec:latest
+teamd	Up 6 minutes	docker-teamd:latest
+gnmi	Up 4 days	docker-sonic-gnmi:latest
+database	Up 4 days	docker-database:latest
+radv	Up 6 minutes	docker-router-advertiser:latest
+mgmt-framework	Up 4 days	docker-sonic-mgmt-framework:latest
+snmp	Up 5 minutes	docker-snmp:latest
+pmon	Up 4 days	docker-platform-monitor:latest
+lldp	Up 7 minutes	docker-lldp:latest
+dhcp_relay	Up 6 minutes	docker-dhcp-relay:latest
+bgp	Up 6 minutes	docker-fpm-frr:latest
+syncd	Up 6 minutes	docker-syncd-brcm:latest
+sysmgr	Up 7 minutes	docker-sysmgr:latest
+swss	Up 6 minutes	docker-orchagent:latest
+PASS bgp: rock under pebble, services healthy, logs clean
+PASS database: rock under pebble, services healthy, logs clean
+PASS dhcp_relay: rock under pebble, services healthy, logs clean
+PASS eventd: rock under pebble, services healthy, logs clean
+PASS gnmi: rock under pebble, services healthy, logs clean
+PASS lldp: rock under pebble, services healthy, logs clean
+PASS macsec: rock under pebble, services healthy, logs clean
+PASS mgmt-framework: rock under pebble, services healthy, logs clean
+PASS nat: rock under pebble, services healthy, logs clean
+PASS pmon: rock under pebble, services healthy, logs clean
+PASS radv: rock under pebble, services healthy, logs clean
+PASS sflow: rock under pebble, services healthy, logs clean
+PASS snmp: rock under pebble, services healthy, logs clean
+PASS swss: rock under pebble, services healthy, logs clean
+PASS syncd: rock under pebble, services healthy, logs clean
+PASS sysmgr: rock under pebble, services healthy, logs clean
+PASS teamd: rock under pebble, services healthy, logs clean
+SKIP docker-iccpd: image not in this switch image
+pebble processes host-wide: 17
+RESULT: all checks passed

@@ -4,7 +4,7 @@
 # Usage (on the switch): sudo [ROCKDEPS_CTRS=a,b] bash hostcmds.sh  (default batch 1; ROCKDEPS_DRYRUN=1 prints the list)
 # Needs: SONiC host with those containers running.
 IFS=, read -r -a ctrs <<< "${ROCKDEPS_CTRS:-database,radv,eventd,mgmt-framework}"
-if [ -n "${ROCKDEPS_DRYRUN:-}" ]; then echo "ctrs=${ctrs[*]}"; exit 0; fi
+if [ -n "${ROCKDEPS_DRYRUN:-}" ]; then echo "ctrs=${ctrs[*]}"; grep -E "^(has|    docker|show)" "$0"; exit 0; fi
 has() { [[ " ${ctrs[*]} " == *" $1 "* ]]; }
 set -x
 
@@ -38,4 +38,21 @@ has teamd && { show interfaces portchannel; teamshow; } >/dev/null 2>&1
 has nat && { show nat config; show nat translations; show nat statistics; } >/dev/null 2>&1
 has sflow && { show sflow; show sflow interface; } >/dev/null 2>&1
 has macsec && { show macsec; } >/dev/null 2>&1
+# batch 2B: show commands and probes that reach into lldp/snmp/syncd/sysmgr
+has lldp && { show lldp table; show lldp neighbors; docker exec -i lldp lldpcli show neighbors detail
+    docker exec lldp lldpctl -f json                                       # teamd_increase_retry_count.py
+    for w in statistics configuration interfaces; do docker exec lldp lldpcli show $w; done; } >/dev/null 2>&1  # generate_dump
+if has snmp; then
+    comm=$(sonic-db-cli CONFIG_DB keys 'SNMP_COMMUNITY|*' 2>/dev/null | head -1 | cut -d'|' -f2); comm=${comm:-public}
+    snmpaddr=$(docker exec snmp cat /etc/snmp/snmpd.conf 2>/dev/null | sed -n 's/^agentAddress udp:\[\{0,1\}\([0-9.]*\)\]\{0,1\}:.*/\1/p' | head -1); snmpaddr=${snmpaddr:-127.0.0.1}
+    { show runningconfiguration snmp; show snmpagentaddress; show snmptrap; } >/dev/null 2>&1
+    docker exec snmp bash -c 'command -v supervisorctl >/dev/null; pebble services snmp-subagent' >/dev/null 2>&1  # monit_snmp
+    docker exec -i snmp snmpget -v2c -c "$comm" "$snmpaddr" 1.3.6.1.2.1.1.1.0 >/dev/null 2>&1
+    snmpget -v2c -c "$comm" "$snmpaddr" 1.3.6.1.2.1.1.5.0 >/dev/null 2>&1   # host -> snmpd in the container
+fi
+has syncd && { bcmcmd 'ps' ; bcmcmd 'bsh -c SOC'; docker exec -i syncd saidump; show platform summary  # generate_dump
+    docker exec -i syncd /bin/sync                                         # syncd.sh stop
+    docker exec syncd test -f /usr/bin/vnet_route_check.py                 # vnet_route_check.py
+    docker exec syncd bash -c 'command -v saidump.sh syncd_request_shutdown'; } >/dev/null 2>&1  # generate_dump, reboot
+has sysmgr && { docker exec -i sysmgr pebble services rebootbackend; } >/dev/null 2>&1
 exit 0

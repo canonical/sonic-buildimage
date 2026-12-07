@@ -1,0 +1,12 @@
+restart runtime-check: RESULT: all checks passed 
+restart sysmgr: RESULT: 0 FAIL 
+restart lldp: RESULT: 0 FAIL 
+restart snmp: RESULT: 0 FAIL 
+reload runtime-check: RESULT: all checks passed 
+reload sysmgr: RESULT: 0 FAIL 
+reload lldp: RESULT: 0 FAIL 
+reload snmp: RESULT: 0 FAIL 
+cold runtime-check: RESULT: all checks passed 
+cold sysmgr: RESULT: 0 FAIL 
+cold lldp: RESULT: 0 FAIL 
+cold snmp: RESULT: 0 FAIL 

@@ -1,0 +1,81 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
++ for c in "${ctrs[@]}"
++ docker exec sysmgr bash -c 'mount | grep /etc/hosts'
++ docker exec sysmgr bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i sysmgr bash -c 'pidof rsyslogd'
++ docker exec -i sysmgr bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i sysmgr bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec sysmgr bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec sysmgr bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec sysmgr bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec lldp bash -c 'mount | grep /etc/hosts'
++ docker exec lldp bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i lldp bash -c 'pidof rsyslogd'
++ docker exec -i lldp bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i lldp bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec lldp bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec lldp bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec lldp bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec snmp bash -c 'mount | grep /etc/hosts'
++ docker exec snmp bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i snmp bash -c 'pidof rsyslogd'
++ docker exec -i snmp bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i snmp bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec snmp bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec snmp bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec snmp bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec syncd bash -c 'mount | grep /etc/hosts'
++ docker exec syncd bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i syncd bash -c 'pidof rsyslogd'
++ docker exec -i syncd bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i syncd bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec syncd bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec syncd bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec syncd bash -c 'command -v pkill grep sed cut echo'
++ has lldp
++ [[  sysmgr lldp snmp syncd  == * lldp * ]]
++ docker exec -i lldp bash -c 'lldpcli show chassis | grep "SysDescr:" | sed -e "s/^\s*SysDescr:\s*//g"'
++ docker exec lldp lldpctl -f keyvalue
++ docker exec lldp cat /etc/lldpd.conf
++ has snmp
++ [[  sysmgr lldp snmp syncd  == * snmp * ]]
+++ sonic-db-cli CONFIG_DB keys 'SNMP_COMMUNITY|*'
+++ head -1
+++ cut '-d|' -f2
++ comm=public
++ comm=public
+++ docker exec snmp sed -n 's/^agentAddress udp:\[\{0,1\}\([0-9.]*\)\]\{0,1\}:.*/\1/p' /etc/snmp/snmpd.conf
+++ head -1
++ snmpaddr=10.240.254.212
++ snmpaddr=10.240.254.212
++ docker exec snmp snmpget -v 2c -c public 10.240.254.212 1.3.6.1.2.1.25.2.3.1.6.1
++ docker exec snmp snmpwalk -v 2c -c public 10.240.254.212 1.3.6.1.2.1.1
++ docker exec snmp grep sysContact /etc/snmp/snmpd.conf
++ docker exec snmp cat /etc/snmp/snmpd.conf
++ docker exec snmp pgrep -f sonic_ax_impl
++ has syncd
++ [[  sysmgr lldp snmp syncd  == * syncd * ]]
++ docker exec -i syncd bash -c 'ps aux | grep /usr/bin/syncd'
++ docker exec syncd bash -c 'cat /etc/sai.d/sai.profile | grep SAI_INIT_CONFIG_FILE; ls /tmp/sai.profile; cat /usr/share/sonic/hwsku/sai.profile'
++ docker exec syncd ip -j macsec show
++ docker exec syncd bash -c 'echo x | wc -l; command -v sync chmod rm'
++ docker exec syncd saidump
++ has teamd
++ [[  sysmgr lldp snmp syncd  == * teamd * ]]
++ has sflow
++ [[  sysmgr lldp snmp syncd  == * sflow * ]]
++ has sflow
++ [[  sysmgr lldp snmp syncd  == * sflow * ]]
++ exit 0
+sysmgr: 145 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/sysmgr/trace-mgmt.txt
+lldp: 166 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/lldp/trace-mgmt.txt
+snmp: 283 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/snmp/trace-mgmt.txt
+syncd: 195 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/syncd/trace-mgmt.txt

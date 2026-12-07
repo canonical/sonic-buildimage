@@ -1,0 +1,137 @@
+dockers/docker-snmp/base_image_files/monit_snmp:5:    if status == 3 for 10 times within 20 cycles then exec "/usr/bin/docker exec snmp bash -c 'if command -v supervisorctl >/dev/null; then supervisorctl restart snmp-subagent; else pebble restart snmp-subagent; fi'"
+files/build_templates/docker_image_ctl.j2:150:    docker exec -i ${DOCKERNAME} $SONIC_DB_CLI CHASSIS_APP_DB SET "SYSTEM_LAG_ID_START" "$lag_id_start"
+files/build_templates/docker_image_ctl.j2:151:    docker exec -i ${DOCKERNAME} $SONIC_DB_CLI CHASSIS_APP_DB SET "SYSTEM_LAG_ID_END" "$lag_id_end"
+files/build_templates/docker_image_ctl.j2:152:    docker exec -i ${DOCKERNAME} $SONIC_DB_CLI CHASSIS_APP_DB EVAL "
+files/build_templates/docker_image_ctl.j2:263:        midplane_ip=$(docker exec -i ${DOCKERNAME} ip addr show eth1-midplane | grep 'inet ' | awk '{print $2}' | cut -d'/' -f1)
+files/build_templates/docker_image_ctl.j2:344:              docker exec -i ${DOCKERNAME} $SONIC_DB_CLI CHASSIS_APP_DB HMSET "BGP_DEVICE_GLOBAL|STATE" tsa_enabled ${tsa_cfg}
+files/build_templates/docker_image_ctl.j2:357:        until [[ ($(docker exec -i ${DOCKERNAME} pgrep -x -c supervisord) -gt 0 || $(docker exec -i ${DOCKERNAME} pgrep -x -c pebble) -gt 0) &&
+files/build_templates/docker_image_ctl.j2:358:                 ($(docker exec -i ${DOCKERNAME} $SONIC_DB_CLI CHASSIS_APP_DB PING | grep -c True) -gt 0) ]]; do
+files/image_config/resolv-config/update-containers:60:    if ! docker exec -t ${container} bash -c "echo '${RESOLV_CONTENT}' > /etc/resolv.conf"; then
+files/image_config/sudoers/sudoers:26:                                 /usr/bin/docker exec snmp cat /etc/snmp/snmpd.conf, \
+files/scripts/syncd.sh:151:            /usr/bin/docker exec -i syncd$DEV /usr/share/sonic/platform/plugins/syncd_request_pre_shutdown --${TYPE}
+files/scripts/syncd.sh:154:        /usr/bin/docker exec -i syncd$DEV /usr/bin/syncd_request_shutdown --${TYPE}
+files/scripts/syncd.sh:171:        /usr/bin/docker exec -i syncd$DEV /bin/sync
+files/scripts/teamd.sh:100:        while docker exec -i ${SERVICE}$DEV pgrep -f ${TEAMD_CMD} > /dev/null; do
+files/scripts/teamd.sh:91:        docker exec -i ${SERVICE}$DEV pkill -USR1 -f ${TEAMD_CMD} > /dev/null || [ $? == 1 ]
+files/scripts/teamd.sh:96:        docker exec -i ${SERVICE}$DEV pkill -USR2 -f ${TEAMD_CMD} || [ $? == 1 ]
+src/sonic-utilities/build/lib/config/plugins/barefoot.py:23:    completed_process = subprocess.run(['docker', 'exec', '-it', 'syncd',
+src/sonic-utilities/build/lib/config/plugins/barefoot.py:41:    completed_process = subprocess.run(['docker', 'exec', '-it', 'syncd',
+src/sonic-utilities/build/lib/config/plugins/mlnx.py:107:    command = ['docker', 'exec', str(CONTAINER_NAME), 'bash', '-c', 'touch ' + str(SNIFFER_CONF_FILE)]
+src/sonic-utilities/build/lib/config/syslog.py:41:        ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'status', 'containercfgd'],
+src/sonic-utilities/build/lib/config/syslog.py:606:                ['docker', 'exec', '-i', feature_name, 'pebble', 'add', '--combine', 'containercfgd',
+src/sonic-utilities/build/lib/config/syslog.py:608:                ['docker', 'exec', '-i', feature_name, 'pebble', 'start', 'containercfgd']
+src/sonic-utilities/build/lib/config/syslog.py:614:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'reread'],
+src/sonic-utilities/build/lib/config/syslog.py:615:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'update'],
+src/sonic-utilities/build/lib/config/syslog.py:616:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'start', 'containercfgd']
+src/sonic-utilities/build/lib/config/syslog.py:655:                ['docker', 'exec', '-i', feature_name, 'pebble', 'stop', 'containercfgd'],
+src/sonic-utilities/build/lib/config/syslog.py:658:                ['docker', 'exec', '-i', feature_name, 'pebble', 'add', '--combine', 'containercfgd',
+src/sonic-utilities/build/lib/config/syslog.py:660:                ['docker', 'exec', '-i', feature_name, 'rm', '-f', CONTAINERCFGD_PEBBLE_LAYER,
+src/sonic-utilities/build/lib/config/syslog.py:665:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'stop', 'containercfgd'],
+src/sonic-utilities/build/lib/config/syslog.py:666:                ['docker', 'exec', '-i', feature_name, 'rm', '-f', '/etc/supervisor/conf.d/containercfgd.conf'],
+src/sonic-utilities/build/lib/config/syslog.py:667:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'reread'],
+src/sonic-utilities/build/lib/config/syslog.py:668:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'update']
+src/sonic-utilities/build/lib/config/syslog.py:726:            command = ['docker', 'exec', '-i', container, 'supervisorctl', 'signal', 'HUP', program]
+src/sonic-utilities/build/lib/config/syslog.py:728:            command = ['docker', 'exec', '-i', container, 'kill', '-s', 'SIGHUP', pid]
+src/sonic-utilities/build/lib/config/syslog.py:734:        command = ['docker', 'exec', '-i', container, 'pebble', 'signal', 'HUP', program]
+src/sonic-utilities/build/lib/show/main.py:2267:                cmd0 = ["sudo", "docker", "exec", line.rstrip(), "ps", "aux"]
+src/sonic-utilities/build/lib/show/plugins/barefoot.py:16:    completed_process = subprocess.run(['docker', 'exec', '-it', 'syncd',
+src/sonic-utilities/build/lib/show/plugins/barefoot.py:29:    cmd0 = ['docker', 'exec', '-it', 'syncd', 'readlink', '/opt/bfn/install']
+src/sonic-utilities/build/lib/show/plugins/barefoot.py:42:    cmd0 = ['docker', 'exec', '-it', 'syncd', 'find', '/opt/bfn', '-mindepth', '1',\
+src/sonic-utilities/build/lib/show/plugins/mlnx.py:101:    DOCKER_CAT_COMMAND = ['docker', 'exec', container_name, 'cat', sai_profile_path]
+src/sonic-utilities/build/lib/show/plugins/mlnx.py:119:    DOCKER_CAT_COMMAND = ['docker', 'exec', container_name, 'cat', sai_xml_path]
+src/sonic-utilities/build/lib/show/plugins/mlnx.py:74:    command = ["docker", "exec", CONTAINER_NAME, "bash", "-c", 'touch {}'.format(SNIFFER_CONF_FILE)]
+src/sonic-utilities/build/lib/utilities_common/cli.py:751:    output, _ = run_command(['docker', 'exec', '-i', container, 'pebble', 'services', '--format', 'json', service],
+src/sonic-utilities/build/scripts-3.14/express-reboot:404:        STATE=$(timeout 5s docker exec syncd /usr/bin/syncd_request_shutdown --pxe &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/express-reboot:407:        STATE=$(timeout 5s docker exec syncd$DEV /usr/bin/syncd_request_shutdown --pre &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/express-reboot:725:    STATE=$(timeout 1s docker exec ${container}$DEV echo "success"; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/fast-reboot:404:        STATE=$(timeout 5s docker exec syncd /usr/bin/syncd_request_shutdown --pxe &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/fast-reboot:407:        STATE=$(timeout 5s docker exec syncd$DEV /usr/bin/syncd_request_shutdown --pre &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/fast-reboot:725:    STATE=$(timeout 1s docker exec ${container}$DEV echo "success"; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/generate_dump:1214:                save_cmd "docker exec syncd saidump.sh" "saidump"
+src/sonic-utilities/build/scripts-3.14/generate_dump:1216:                save_cmd "docker exec syncd$i saidump.sh" "saidump$i"
+src/sonic-utilities/build/scripts-3.14/generate_dump:1222:                save_cmd "docker exec syncd saidump" "saidump"
+src/sonic-utilities/build/scripts-3.14/generate_dump:1224:                save_cmd "docker exec syncd$i saidump" "saidump$i"
+src/sonic-utilities/build/scripts-3.14/generate_dump:1454:            ${CMD_PREFIX}docker exec $container_name mkdir -p $sai_dump_folder
+src/sonic-utilities/build/scripts-3.14/generate_dump:1455:            ${CMD_PREFIX}docker exec $container_name saisdkdump -f $sai_dump_filename
+src/sonic-utilities/build/scripts-3.14/generate_dump:1467:            ${CMD_PREFIX}docker exec $container_name rm -rf $sai_dump_folder
+src/sonic-utilities/build/scripts-3.14/generate_dump:1620:        sdk_dump_path=`docker exec syncd cat /etc/mlnx/sai-common.profile | grep "SAI_DUMP_STORE_PATH" |cut -d = -f2`
+src/sonic-utilities/build/scripts-3.14/generate_dump:1679:    local cmd="docker exec syncd mrvlcmd -c \"$1\""
+src/sonic-utilities/build/scripts-3.14/generate_dump:1973:    array=( $(docker exec -ti syncd ls -1 | grep bf_drivers.log) )
+src/sonic-utilities/build/scripts-3.14/generate_dump:2092:    ${CMD_PREFIX}docker exec syncd mkdir -p $sai_dump_folder
+src/sonic-utilities/build/scripts-3.14/generate_dump:2093:    ${CMD_PREFIX}docker exec syncd saisdkdump -f $sai_dump_filename
+src/sonic-utilities/build/scripts-3.14/generate_dump:2106:    ${CMD_PREFIX}docker exec syncd rm -rf $sai_dump_folder
+src/sonic-utilities/build/scripts-3.14/generate_dump:2153:        echo "docker exec ${dpu_container_name} /nic/tools/collect_techsupport.sh"
+src/sonic-utilities/build/scripts-3.14/generate_dump:2155:        output=$(docker exec ${dpu_container_name} /nic/tools/collect_techsupport.sh 2>&1)
+src/sonic-utilities/build/scripts-3.14/generate_dump:2698:        save_cmd "docker exec lldp${sfx} lldpcli show statistics" "lldp${sfx}.statistics" &
+src/sonic-utilities/build/scripts-3.14/generate_dump:2699:        save_cmd "docker exec lldp${sfx} lldpcli show configuration" "lldp${sfx}.config" &
+src/sonic-utilities/build/scripts-3.14/generate_dump:2700:        save_cmd "docker exec lldp${sfx} lldpcli show interfaces" "lldp${sfx}.interfaces" &
+src/sonic-utilities/build/scripts-3.14/generate_dump:354:    local touch_cmd="sudo docker exec ${docker} touch ${filename}"
+src/sonic-utilities/build/scripts-3.14/reboot:110:                docker exec -i syncd$asic_num /usr/bin/syncd_request_shutdown --cold > /dev/null
+src/sonic-utilities/build/scripts-3.14/reboot:115:            docker exec -i syncd /usr/bin/syncd_request_shutdown --cold > /dev/null
+src/sonic-utilities/build/scripts-3.14/soft-reboot:78:        docker exec -i syncd /usr/bin/syncd_request_shutdown --cold > /dev/null
+src/sonic-utilities/build/scripts-3.14/sonic-dpu-flow-dump.py:133:    cmd = ["docker", "exec", SWSS_CONTAINER, SWSS_CONFIG_CMD, "-e", endpoint, config_path]
+src/sonic-utilities/build/scripts-3.14/teamd_increase_retry_count.py:188:    (processStdout, _) = getCmdOutput(["docker", "exec", container, "lldpctl", "-f", "json"])
+src/sonic-utilities/build/scripts-3.14/vnet_route_check.py:344:    res = subprocess.call(['docker', 'exec', 'syncd', 'test', '-f', '/usr/bin/vnet_route_check.py'])
+src/sonic-utilities/build/scripts-3.14/vnet_route_check.py:352:        res = subprocess.call(['docker', 'exec', 'syncd', "/usr/bin/vnet_route_check.py", vnet_vrf_oid, vnet_routes])
+src/sonic-utilities/build/scripts-3.14/warm-reboot:404:        STATE=$(timeout 5s docker exec syncd /usr/bin/syncd_request_shutdown --pxe &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/warm-reboot:407:        STATE=$(timeout 5s docker exec syncd$DEV /usr/bin/syncd_request_shutdown --pre &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/build/scripts-3.14/warm-reboot:725:    STATE=$(timeout 1s docker exec ${container}$DEV echo "success"; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/config/plugins/barefoot.py:23:    completed_process = subprocess.run(['docker', 'exec', '-it', 'syncd',
+src/sonic-utilities/config/plugins/barefoot.py:41:    completed_process = subprocess.run(['docker', 'exec', '-it', 'syncd',
+src/sonic-utilities/config/plugins/mlnx.py:107:    command = ['docker', 'exec', str(CONTAINER_NAME), 'bash', '-c', 'touch ' + str(SNIFFER_CONF_FILE)]
+src/sonic-utilities/config/syslog.py:41:        ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'status', 'containercfgd'],
+src/sonic-utilities/config/syslog.py:606:                ['docker', 'exec', '-i', feature_name, 'pebble', 'add', '--combine', 'containercfgd',
+src/sonic-utilities/config/syslog.py:608:                ['docker', 'exec', '-i', feature_name, 'pebble', 'start', 'containercfgd']
+src/sonic-utilities/config/syslog.py:614:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'reread'],
+src/sonic-utilities/config/syslog.py:615:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'update'],
+src/sonic-utilities/config/syslog.py:616:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'start', 'containercfgd']
+src/sonic-utilities/config/syslog.py:655:                ['docker', 'exec', '-i', feature_name, 'pebble', 'stop', 'containercfgd'],
+src/sonic-utilities/config/syslog.py:658:                ['docker', 'exec', '-i', feature_name, 'pebble', 'add', '--combine', 'containercfgd',
+src/sonic-utilities/config/syslog.py:660:                ['docker', 'exec', '-i', feature_name, 'rm', '-f', CONTAINERCFGD_PEBBLE_LAYER,
+src/sonic-utilities/config/syslog.py:665:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'stop', 'containercfgd'],
+src/sonic-utilities/config/syslog.py:666:                ['docker', 'exec', '-i', feature_name, 'rm', '-f', '/etc/supervisor/conf.d/containercfgd.conf'],
+src/sonic-utilities/config/syslog.py:667:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'reread'],
+src/sonic-utilities/config/syslog.py:668:                ['docker', 'exec', '-i', feature_name, 'supervisorctl', 'update']
+src/sonic-utilities/config/syslog.py:726:            command = ['docker', 'exec', '-i', container, 'supervisorctl', 'signal', 'HUP', program]
+src/sonic-utilities/config/syslog.py:728:            command = ['docker', 'exec', '-i', container, 'kill', '-s', 'SIGHUP', pid]
+src/sonic-utilities/config/syslog.py:734:        command = ['docker', 'exec', '-i', container, 'pebble', 'signal', 'HUP', program]
+src/sonic-utilities/scripts/fast-reboot:404:        STATE=$(timeout 5s docker exec syncd /usr/bin/syncd_request_shutdown --pxe &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/scripts/fast-reboot:407:        STATE=$(timeout 5s docker exec syncd$DEV /usr/bin/syncd_request_shutdown --pre &> /dev/null; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/scripts/fast-reboot:725:    STATE=$(timeout 1s docker exec ${container}$DEV echo "success"; if [[ $? == 124 ]]; then echo "timed out"; fi)
+src/sonic-utilities/scripts/generate_dump:1214:                save_cmd "docker exec syncd saidump.sh" "saidump"
+src/sonic-utilities/scripts/generate_dump:1216:                save_cmd "docker exec syncd$i saidump.sh" "saidump$i"
+src/sonic-utilities/scripts/generate_dump:1222:                save_cmd "docker exec syncd saidump" "saidump"
+src/sonic-utilities/scripts/generate_dump:1224:                save_cmd "docker exec syncd$i saidump" "saidump$i"
+src/sonic-utilities/scripts/generate_dump:1454:            ${CMD_PREFIX}docker exec $container_name mkdir -p $sai_dump_folder
+src/sonic-utilities/scripts/generate_dump:1455:            ${CMD_PREFIX}docker exec $container_name saisdkdump -f $sai_dump_filename
+src/sonic-utilities/scripts/generate_dump:1467:            ${CMD_PREFIX}docker exec $container_name rm -rf $sai_dump_folder
+src/sonic-utilities/scripts/generate_dump:1620:        sdk_dump_path=`docker exec syncd cat /etc/mlnx/sai-common.profile | grep "SAI_DUMP_STORE_PATH" |cut -d = -f2`
+src/sonic-utilities/scripts/generate_dump:1679:    local cmd="docker exec syncd mrvlcmd -c \"$1\""
+src/sonic-utilities/scripts/generate_dump:1973:    array=( $(docker exec -ti syncd ls -1 | grep bf_drivers.log) )
+src/sonic-utilities/scripts/generate_dump:2092:    ${CMD_PREFIX}docker exec syncd mkdir -p $sai_dump_folder
+src/sonic-utilities/scripts/generate_dump:2093:    ${CMD_PREFIX}docker exec syncd saisdkdump -f $sai_dump_filename
+src/sonic-utilities/scripts/generate_dump:2106:    ${CMD_PREFIX}docker exec syncd rm -rf $sai_dump_folder
+src/sonic-utilities/scripts/generate_dump:2153:        echo "docker exec ${dpu_container_name} /nic/tools/collect_techsupport.sh"
+src/sonic-utilities/scripts/generate_dump:2155:        output=$(docker exec ${dpu_container_name} /nic/tools/collect_techsupport.sh 2>&1)
+src/sonic-utilities/scripts/generate_dump:2698:        save_cmd "docker exec lldp${sfx} lldpcli show statistics" "lldp${sfx}.statistics" &
+src/sonic-utilities/scripts/generate_dump:2699:        save_cmd "docker exec lldp${sfx} lldpcli show configuration" "lldp${sfx}.config" &
+src/sonic-utilities/scripts/generate_dump:2700:        save_cmd "docker exec lldp${sfx} lldpcli show interfaces" "lldp${sfx}.interfaces" &
+src/sonic-utilities/scripts/generate_dump:354:    local touch_cmd="sudo docker exec ${docker} touch ${filename}"
+src/sonic-utilities/scripts/reboot:110:                docker exec -i syncd$asic_num /usr/bin/syncd_request_shutdown --cold > /dev/null
+src/sonic-utilities/scripts/reboot:115:            docker exec -i syncd /usr/bin/syncd_request_shutdown --cold > /dev/null
+src/sonic-utilities/scripts/soft-reboot:78:        docker exec -i syncd /usr/bin/syncd_request_shutdown --cold > /dev/null
+src/sonic-utilities/scripts/sonic-dpu-flow-dump.py:133:    cmd = ["docker", "exec", SWSS_CONTAINER, SWSS_CONFIG_CMD, "-e", endpoint, config_path]
+src/sonic-utilities/scripts/teamd_increase_retry_count.py:188:    (processStdout, _) = getCmdOutput(["docker", "exec", container, "lldpctl", "-f", "json"])
+src/sonic-utilities/scripts/vnet_route_check.py:344:    res = subprocess.call(['docker', 'exec', 'syncd', 'test', '-f', '/usr/bin/vnet_route_check.py'])
+src/sonic-utilities/scripts/vnet_route_check.py:352:        res = subprocess.call(['docker', 'exec', 'syncd', "/usr/bin/vnet_route_check.py", vnet_vrf_oid, vnet_routes])
+src/sonic-utilities/show/main.py:2267:                cmd0 = ["sudo", "docker", "exec", line.rstrip(), "ps", "aux"]
+src/sonic-utilities/show/plugins/barefoot.py:16:    completed_process = subprocess.run(['docker', 'exec', '-it', 'syncd',
+src/sonic-utilities/show/plugins/barefoot.py:29:    cmd0 = ['docker', 'exec', '-it', 'syncd', 'readlink', '/opt/bfn/install']
+src/sonic-utilities/show/plugins/barefoot.py:42:    cmd0 = ['docker', 'exec', '-it', 'syncd', 'find', '/opt/bfn', '-mindepth', '1',\
+src/sonic-utilities/show/plugins/mlnx.py:101:    DOCKER_CAT_COMMAND = ['docker', 'exec', container_name, 'cat', sai_profile_path]
+src/sonic-utilities/show/plugins/mlnx.py:119:    DOCKER_CAT_COMMAND = ['docker', 'exec', container_name, 'cat', sai_xml_path]
+src/sonic-utilities/show/plugins/mlnx.py:74:    command = ["docker", "exec", CONTAINER_NAME, "bash", "-c", 'touch {}'.format(SNIFFER_CONF_FILE)]
+src/sonic-utilities/sonic-utilities-data/templates/dump.sh.j2:21:    docker exec -t "${container_id}" ${dump_command} &> "${tmp_dump_dir}/${container_id}"
+src/sonic-utilities/sonic-utilities-data/templates/service_mgmt.sh.j2:100:    docker exec -t ${SERVICE}${DEV} {{ manifest.service["post-start-action"] }}
+src/sonic-utilities/sonic-utilities-data/templates/service_mgmt.sh.j2:118:    docker exec -t ${SERVICE}${DEV} {{ manifest.service["pre-shutdown-action"] }}
+src/sonic-utilities/utilities_common/cli.py:751:    output, _ = run_command(['docker', 'exec', '-i', container, 'pebble', 'services', '--format', 'json', service],

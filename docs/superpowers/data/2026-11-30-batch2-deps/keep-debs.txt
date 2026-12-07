@@ -3,3 +3,7 @@ teamd libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang pyth
 macsec libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon swss wpasupplicant
 nat libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon swss
 sflow libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon swss hsflowd sflowtool
+sysmgr libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon sysmgr
+lldp libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon lldpd
+snmp libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon
+syncd libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon sonic-db-cli socat libsairedis libsaimetadata libsaibcm syncd sswsyncd

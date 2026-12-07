@@ -1,0 +1,25 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Acquired lock on /etc/sonic/reload.lock
+Disabling container and routeCheck monitoring ...
+Running command: sudo systemctl stop aaastatsd.timer
+Running command: sudo systemctl stop featured.timer
+Running command: sudo systemctl stop hostcfgd.timer
+Running command: sudo systemctl stop tacacs-config.timer
+Stopping SONiC target ...
+Running command: /usr/local/bin/sonic-cfggen -j /etc/sonic/init_cfg.json -j /etc/sonic/config_db.json --write-to-db
+Running command: /usr/local/bin/db_migrator.py -o migrate
+Running command: /usr/local/bin/sonic-cfggen -d -y /etc/sonic/sonic_version.yml -t /usr/share/sonic/templates/sonic-environment.j2,/etc/sonic/sonic-environment
+Restarting SONiC target ...
+Enabling container and routeCheck monitoring ...
+Reloading Monit configuration ...
+Reinitializing monit daemon
+Released lock on /etc/sonic/reload.lock
+sysmgr: 175 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/sysmgr/trace-reload.txt
+lldp: 500 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/lldp/trace-reload.txt
+snmp: 763 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/snmp/trace-reload.txt
+syncd: 750 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/syncd/trace-reload.txt

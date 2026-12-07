@@ -1,0 +1,47 @@
+INFO all enabled features running after 0s
+INFO container nat running after 0s
+INFO container sflow running after 0s
+INFO container macsec running after 0s
+INFO container dhcp_relay running after 0s
+INFO settling 60s
+teamd	Up 8 minutes	docker-teamd:latest
+eventd	Up 8 minutes	docker-eventd:latest
+sflow	Up 8 minutes	docker-sflow:latest
+nat	Up 9 minutes	docker-nat:latest
+macsec	Up 8 minutes	docker-macsec:latest
+gnmi	Up 9 minutes	docker-sonic-gnmi:latest
+mgmt-framework	Up 9 minutes	docker-sonic-mgmt-framework:latest
+radv	Up 8 minutes	docker-router-advertiser:latest
+database	Up 9 minutes	docker-database:latest
+dhcp_relay	Up 8 minutes	docker-dhcp-relay:latest
+snmp	Up 8 minutes	docker-snmp:latest
+pmon	Up 9 minutes	docker-platform-monitor:latest
+lldp	Up 9 minutes	docker-lldp:latest
+gbsyncd	Up 8 minutes	docker-gbsyncd-vs:latest
+bgp	Up 8 minutes	docker-fpm-frr:latest
+syncd	Up 9 minutes	docker-syncd-vs:latest
+sysmgr	Up 9 minutes	docker-sysmgr:latest
+swss	Up 9 minutes	docker-orchagent:latest
+PASS bgp: rock under pebble, services healthy, logs clean
+PASS database: rock under pebble, services healthy, logs clean
+PASS dhcp_relay: rock under pebble, services healthy, logs clean
+PASS eventd: rock under pebble, services healthy, logs clean
+PASS gbsyncd (docker-gbsyncd-vs): supervisord
+PASS gnmi: rock under pebble, services healthy, logs clean
+PASS lldp: rock under pebble, services healthy, logs clean
+PASS macsec: rock under pebble, services healthy, logs clean
+PASS mgmt-framework: rock under pebble, services healthy, logs clean
+PASS nat: rock under pebble, services healthy, logs clean
+PASS pmon: rock under pebble, services healthy, logs clean
+PASS radv: rock under pebble, services healthy, logs clean
+PASS sflow: rock under pebble, services healthy, logs clean
+PASS snmp: rock under pebble, services healthy, logs clean
+PASS swss: rock under pebble, services healthy, logs clean
+PASS syncd (docker-syncd-vs): supervisord
+PASS sysmgr: rock under pebble, services healthy, logs clean
+PASS teamd: rock under pebble, services healthy, logs clean
+SKIP docker-iccpd: image not in this switch image
+SKIP docker-syncd-brcm: image not in this switch image
+SKIP docker-syncd-brcm: image not in this switch image
+pebble processes host-wide: 16
+RESULT: all checks passed

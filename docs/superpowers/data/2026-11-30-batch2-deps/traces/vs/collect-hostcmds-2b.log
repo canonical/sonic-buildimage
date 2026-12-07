@@ -1,0 +1,67 @@
++ show services
++ update-containers
++ for c in "${ctrs[@]}"
++ docker exec -i sysmgr ps aux
++ timeout 5s docker exec sysmgr echo success
++ docker exec -i sysmgr pebble services
++ docker exec -i sysmgr pgrep -x -c pebble
++ docker exec -i sysmgr pebble signal HUP rsyslogd
++ docker exec -t sysmgr bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec sysmgr touch /tmp/rockdeps-probe
++ docker exec sysmgr mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i sysmgr rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i sysmgr kill -0 1
++ for c in "${ctrs[@]}"
++ docker exec -i lldp ps aux
++ timeout 5s docker exec lldp echo success
++ docker exec -i lldp pebble services
++ docker exec -i lldp pgrep -x -c pebble
++ docker exec -i lldp pebble signal HUP rsyslogd
++ docker exec -t lldp bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec lldp touch /tmp/rockdeps-probe
++ docker exec lldp mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i lldp rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i lldp kill -0 1
++ for c in "${ctrs[@]}"
++ docker exec -i snmp ps aux
++ timeout 5s docker exec snmp echo success
++ docker exec -i snmp pebble services
++ docker exec -i snmp pgrep -x -c pebble
++ docker exec -i snmp pebble signal HUP rsyslogd
++ docker exec -t snmp bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec snmp touch /tmp/rockdeps-probe
++ docker exec snmp mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i snmp rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i snmp kill -0 1
++ has database
++ [[  sysmgr lldp snmp  == * database * ]]
++ has eventd
++ [[  sysmgr lldp snmp  == * eventd * ]]
++ has teamd
++ [[  sysmgr lldp snmp  == * teamd * ]]
++ has nat
++ [[  sysmgr lldp snmp  == * nat * ]]
++ has sflow
++ [[  sysmgr lldp snmp  == * sflow * ]]
++ has macsec
++ [[  sysmgr lldp snmp  == * macsec * ]]
++ has lldp
++ [[  sysmgr lldp snmp  == * lldp * ]]
++ has snmp
++ [[  sysmgr lldp snmp  == * snmp * ]]
+++ sonic-db-cli CONFIG_DB keys 'SNMP_COMMUNITY|*'
+++ cut '-d|' -f2
+++ head -1
++ comm=
++ comm=public
++ docker exec snmp bash -c 'command -v supervisorctl >/dev/null; pebble services snmp-subagent'
++ docker exec -i snmp snmpget -v2c -c public 127.0.0.1 1.3.6.1.2.1.1.1.0
++ snmpget -v2c -c public 127.0.0.1 1.3.6.1.2.1.1.5.0
++ has syncd
++ [[  sysmgr lldp snmp  == * syncd * ]]
++ has sysmgr
++ [[  sysmgr lldp snmp  == * sysmgr * ]]
++ exit 0
+sysmgr: 88 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/vs/sysmgr/trace-hostcmds.txt
+lldp: 106 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/vs/lldp/trace-hostcmds.txt
+snmp: 144 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/vs/snmp/trace-hostcmds.txt

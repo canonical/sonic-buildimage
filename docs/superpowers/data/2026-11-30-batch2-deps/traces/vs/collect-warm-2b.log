@@ -1,0 +1,3 @@
+sysmgr: 206 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/vs/sysmgr/trace-warm.txt
+lldp: 506 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/vs/lldp/trace-warm.txt
+snmp: 51 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/vs/snmp/trace-warm.txt

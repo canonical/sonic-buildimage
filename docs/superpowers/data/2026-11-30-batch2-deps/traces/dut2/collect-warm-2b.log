@@ -1,0 +1,8 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Terminated                 "${SSH[@]}" "$@" 2> /dev/null
+sysmgr: 173 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/sysmgr/trace-warm.txt
+lldp: 502 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/lldp/trace-warm.txt
+snmp: 756 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/snmp/trace-warm.txt
+syncd: 767 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b/dut2/syncd/trace-warm.txt

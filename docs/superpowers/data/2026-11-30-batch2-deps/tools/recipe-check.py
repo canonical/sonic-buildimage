@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-# Static checks of a batch-2A chiselled rockcraft.yaml (plan Task 7-11 Step 2). Prints one FAIL line per problem.
-# Usage: recipe-check.py <rockcraft.yaml> [--swss] [--team-filter]   exit 1 on any FAIL. Needs: PyYAML.
+# Static checks of a batch-2A/2B chiselled rockcraft.yaml (plan Task 7-11 / 2B Task 7 Step 2). Prints one FAIL line per problem.
+# Usage: recipe-check.py <rockcraft.yaml> [--swss] [--team-filter] [--users a,b]   exit 1 on any FAIL. Needs: PyYAML.
+# --users: the service users the recipe must create (useradd -R ${CRAFT_PRIME}); any other useradd fails.
+# --allow-socat: the rock has a socat consumer (syncd-brcm's bcmsh), so extracting the socat deb is expected.
 import re, sys, yaml
 path = sys.argv[1]; swss = "--swss" in sys.argv; team = "--team-filter" in sys.argv
+users = set(sys.argv[sys.argv.index("--users") + 1].split(",")) - {""} if "--users" in sys.argv else set()
 text = open(path).read(); y = yaml.safe_load(text); fails = []
 def fail(m): fails.append(m)
 if y.get("base") != "bare": fail(f"base is {y.get('base')}, not bare")
@@ -16,13 +19,22 @@ if not cut: fail("slices-interim has no chisel cut list")
 m = re.search(r"#   stage-slices:\n((?:  #     - .*\n)+)", text)
 com = set(re.findall(r"  #     - (\S+)", m.group(1))) if m else set()
 if cut != com: fail(f"cut list != commented ubuntu-slices: only-cut={sorted(cut-com)} only-comment={sorted(com-cut)}")
-if re.search(r"(?m)^\s*dpkg -x \S*(libdashapi|socat)_", text): fail("libdashapi or socat still extracted")
+banned = "libdashapi" if "--allow-socat" in sys.argv else "libdashapi|socat"
+if re.search(rf"(?m)^\s*dpkg -x \S*({banned})_", text): fail("libdashapi or socat still extracted")
 if re.search(r"(?m)^\s*(useradd|groupadd)\b.*\bsyslog\b", text): fail("syslog user still created")
-if "useradd -R ${CRAFT_PRIME} -M -r -u 584792 -g 584792 _daemon_" not in text: fail("_daemon_ user not created")
+made = set(re.findall(r"(?m)^\s*useradd -R \$\{CRAFT_PRIME\}.* (\S+)\s*$", text))
+groups = set(re.findall(r"(?m)^\s*groupadd -R \$\{CRAFT_PRIME\}.* (\S+)\s*$", text))
+if made != users: fail(f"users created {sorted(made)} != expected {sorted(users)}")
+if made - groups: fail(f"users without a groupadd: {sorted(made - groups)}")
+for u in made:
+    if not re.search(rf"useradd -R \$\{{CRAFT_PRIME\}}.* -u \d+ .*-g \d+ .*{re.escape(u)}\s*$", text, re.M): fail(f"{u}: uid/gid not pinned")
+if made and "rm -f etc/passwd- etc/group- etc/shadow- etc/gshadow- etc/.pwd.lock" not in text: fail("shadow backups not removed")
+if "_daemon_" in made: fail("_daemon_ created by hand (conflicts with a future run-user: _daemon_)")
 prime = parts.get("sonic-debs", {}).get("prime", []) or []
 if swss and "-usr/bin/orchagent" not in prime: fail("sonic-debs prime does not filter usr/bin/orchagent")
 if team and not {"-usr/bin/teamsyncd", "-usr/bin/tlm_teamd"} <= set(prime): fail("teamsyncd/tlm_teamd not filtered")
 if "python3-venv" in text: fail("python3-venv still referenced")
-if text.count("groupadd -R ${CRAFT_PRIME} -g 584792 _daemon_") != 1: fail("_daemon_ group not created exactly once")
+for u in made:
+    if len(re.findall(rf"(?m)^\s*useradd -R .* {re.escape(u)}\s*$", text)) != 1: fail(f"{u} created more than once")
 for f in fails: print("FAIL", f)
 print("PASS" if not fails else f"{len(fails)} FAIL"); sys.exit(1 if fails else 0)

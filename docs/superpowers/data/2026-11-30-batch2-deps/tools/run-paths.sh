@@ -1,7 +1,7 @@
 #!/bin/bash
 # Baseline + dependency collection on one switch: for each path, trace the containers in ROCKDEPS_CTRS with collect.sh,
 # then run vs_rock_runtime_check.sh as the baseline verdict. Writes <outdir>/<host>/baseline.md.
-# Usage: run-paths.sh <host-label> <outdir> [path...]   paths: hostcmds restart reload cold warm (default: all)
+# Usage: run-paths.sh <host-label> <outdir> [path...]   paths: hostcmds mgmt restart reload cold warm (default: all but mgmt)
 # Needs: collect.sh deps; env ROCKDEPS_CTRS (default batch 1), ROCKDEPS_REPO (sonic-buildimage, default ~/repos/sonic-buildimage),
 #        ROCKDEPS_SSH / ROCKDEPS_SCP for non-default ssh (e.g. the sonic-vs VM), ROCKDEPS_ROOTFS, ROCKDEPS_DRYRUN=1 (print, run nothing).
 set -uo pipefail
@@ -22,16 +22,17 @@ baseline="$outdir/$host/baseline.md"
 [ -f "$baseline" ] || printf '# Baseline on %s\n\n| path | collect | runtime check |\n|---|---|---|\n' "$host" > "$baseline"
 
 # /var/tmp, not /tmp: it must survive the warm-reboot path; re-copied before every use
-push() { "${SCP[@]}" "$repo/scripts/vs_rock_runtime_check.sh" "$here/hostcmds.sh" "$dest:/var/tmp/" 2>/dev/null; }
+push() { "${SCP[@]}" "$repo/scripts/vs_rock_runtime_check.sh" "$here/hostcmds.sh" "$here/mgmt-replay.sh" "$dest:/var/tmp/" 2>/dev/null; }
 
 declare -A trigger=(
-    [hostcmds]="sudo bash /var/tmp/hostcmds.sh"
+    [hostcmds]="sudo ROCKDEPS_CTRS=$ctrs bash /var/tmp/hostcmds.sh"
+    [mgmt]="sudo ROCKDEPS_CTRS=$ctrs bash /var/tmp/mgmt-replay.sh"
     [restart]="sudo systemctl restart ${ctrs//,/ }"
     [reload]="sudo config reload -y"
     [cold]="sudo systemctl restart database"
     [warm]="sudo warm-reboot -v"
 )
-declare -A settle=([hostcmds]=20 [restart]=240 [reload]=480 [cold]=480 [warm]=600)
+declare -A settle=([mgmt]=20 [hostcmds]=20 [restart]=240 [reload]=480 [cold]=480 [warm]=600)
 if [ -n "${ROCKDEPS_DRYRUN:-}" ]; then
     echo "ctrs=$ctrs repo=$repo"; for p in "${paths[@]}"; do echo "$p: ${trigger[$p]:-?}"; done; exit 0
 fi

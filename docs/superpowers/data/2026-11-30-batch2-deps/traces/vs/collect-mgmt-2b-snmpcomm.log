@@ -1,0 +1,33 @@
++ for c in "${ctrs[@]}"
++ docker exec snmp bash -c 'mount | grep /etc/hosts'
++ docker exec snmp bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i snmp bash -c 'pidof rsyslogd'
++ docker exec -i snmp bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i snmp bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec snmp bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec snmp bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec snmp bash -c 'command -v pkill grep sed cut echo'
++ has lldp
++ [[  snmp  == * lldp * ]]
++ has snmp
++ [[  snmp  == * snmp * ]]
+++ sonic-db-cli CONFIG_DB keys 'SNMP_COMMUNITY|*'
+++ head -1
+++ cut '-d|' -f2
++ comm=public
++ comm=public
++ docker exec snmp snmpget -v 2c -c public 127.0.0.1 1.3.6.1.2.1.25.2.3.1.6.1
++ docker exec snmp snmpwalk -v 2c -c public 127.0.0.1 1.3.6.1.2.1.1
++ docker exec snmp grep sysContact /etc/snmp/snmpd.conf
++ docker exec snmp cat /etc/snmp/snmpd.conf
++ docker exec snmp pgrep -f sonic_ax_impl
++ has syncd
++ [[  snmp  == * syncd * ]]
++ has teamd
++ [[  snmp  == * teamd * ]]
++ has sflow
++ [[  snmp  == * sflow * ]]
++ has sflow
++ [[  snmp  == * sflow * ]]
++ exit 0
+snmp: 246 paths -> /home/yan.jiang@canonical.com/.cache/rockdeps/batch2/traces-2b-comm/vs/snmp/trace-mgmt.txt

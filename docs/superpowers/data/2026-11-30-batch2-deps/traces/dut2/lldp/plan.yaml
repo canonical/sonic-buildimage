@@ -1,0 +1,33 @@
+services:
+    lldp-syncd:
+        override: replace
+        command: python3 -m lldp_syncd
+        on-success: ignore
+        on-failure: shutdown
+    lldpd:
+        override: replace
+        command: /usr/sbin/lldpd -d -I Ethernet[0-9]*,eth0 -C eth0
+        on-success: ignore
+        on-failure: shutdown
+    lldpmgrd:
+        override: replace
+        command: /usr/bin/lldpmgrd
+        on-success: ignore
+        on-failure: shutdown
+    rsyslogd:
+        startup: enabled
+        override: replace
+        command: /usr/sbin/rsyslogd -n -iNONE
+    start:
+        startup: enabled
+        override: replace
+        command: /usr/bin/start.sh
+        on-success: ignore
+        on-failure: ignore
+log-targets:
+    host-syslog:
+        type: syslog
+        location: udp://127.0.0.1:514/
+        services:
+            - all
+        override: replace

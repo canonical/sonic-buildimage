@@ -1,0 +1,15 @@
+restart runtime-check: RESULT: 2 check(s) FAILED FAIL not all enabled features reached running state within 900s FAIL docker-snmp: image is on the switch but no running container uses it 
+restart sysmgr: RESULT: 0 FAIL 
+restart lldp: RESULT: 0 FAIL 
+restart snmp: FAIL service Error is from FAIL logger reaches host syslog: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL sonic_py_common.logger reaches host syslog: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL container_hardening mount|grep, ls: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL pidof rsyslogd: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL auto_techsupport sleep/kill: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL ps aux (show services): Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL readiness probe: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL syslog rate-limit via containercfgd: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL snmpd runs as Debian-snmp: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL sonic_ax_impl running: Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL snmpget sysDescr (pass script): Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  FAIL snmpwalk ifDescr (agentx subagent): Error response from daemon: container 4eb9c04f5ccedf1ee6520d2bba80b8c7dee2f3e6f1c0d0be3632eb1521cd4ae8 is not running  RESULT: 13 FAIL 
+restart syncd: RESULT: 0 FAIL 
+reload runtime-check: RESULT: all checks passed 
+reload sysmgr: RESULT: 0 FAIL 
+reload lldp: RESULT: 0 FAIL 
+reload snmp: RESULT: 0 FAIL 
+reload syncd: RESULT: 0 FAIL 
+cold runtime-check: RESULT: all checks passed 
+cold sysmgr: RESULT: 0 FAIL 
+cold lldp: RESULT: 0 FAIL 
+cold snmp: RESULT: 0 FAIL 
+cold syncd: RESULT: 0 FAIL 

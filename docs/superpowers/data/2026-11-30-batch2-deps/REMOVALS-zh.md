@@ -55,3 +55,59 @@
 | 文件 | rock | 依据 | 判断错时的症状 | 恢复方式 |
 |---|---|---|---|---|
 | `usr/share/sonic/scripts/container_startup.py`、`usr/share/sonic/templates/swss_vars.j2` | teamd、macsec、nat、sflow | 原 Dockerfile 镜像只是继承自 docker-config-engine 才带着；这四个容器的 `start.sh`、pebble layer、host 侧脚本都不调用它们，trace 里只有 gnmi 用到（gnmi 保留）。删掉后 dut2、VS 的 restart/reload/cold 验证 0 FAIL | 容器启动脚本报找不到 `/usr/share/sonic/scripts/container_startup.py`（例如将来接入 KubeSonic 时） | 在配方 `setup-<容器>` 的 `organize` 里加回 `files/container_startup.py`、`files/swss_vars.j2` |
+
+---
+
+# 2B 四个容器的删除记录（sysmgr / lldp / snmp / syncd-brcm）
+
+**依据**：`SUMMARY-2b-zh.md`（2026-12-07 采集）；证据原文在 `reports/{sysmgr,lldp,snmp,syncd}.md`、`traces/vs/{sysmgr,lldp,snmp}/`、`host-callers-2b.txt`、`sonic-mgmt-execs.tsv`。口径同上文“证据口径”，差异：
+
+- **动态**：VS 上 `hostcmds`、`mgmt`、`restart`、`reload`、`cold`、`warm`。VS 原本没有 SNMP community，snmpd 不应答；用 `tools/features.sh`（`FEATURES=snmp`）加了 `public` RO 后，snmp 另补采了 `hostcmds`、`mgmt`、`restart`（`trace-*-comm.txt`）。dut2（broadcom）上四个容器都采了同样六条路径（snmp 也临时加了 community）；syncd-brcm 只在 dut2 上有动态证据。
+- **未覆盖的场景**：同上，另加：有 LLDP 邻居的 lldp（VS 没有邻居）、SNMP trap、gNOI reboot 触发的 rebootbackend 路径。
+
+## 删除的 archive 包（原 `stage-packages`）
+
+| 包 | 从哪些 rock 删 | 动态 | 静态 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|---|
+| iproute2 | sysmgr、lldp、snmp | 0 次 | 这三个容器的程序与脚本不调用 `ip`/`tc`/`bridge`（syncd 保留：sonic-mgmt 在 syncd 里执行 `ip -j macsec show`） | `ip: command not found` | 加 `iproute2_ip-bin`、`iproute2_config` |
+| net-tools | 全部 | 0 次 | 无调用 | `ifconfig`/`netstat` 找不到 | 加 `net-tools_bins` |
+| redis-tools | sysmgr、lldp、snmp | 0 次 | 无调用（syncd 保留：`saidump.sh` 用 `redis-cli --rdb`，`generate_dump` 在路由表大时调用它） | `redis-cli: not found` | 加 `redis-tools_bins` |
+| python3-redis | 全部 | 0 次 | 无 import | `ModuleNotFoundError: redis` | 加 `python3-redis_libs` |
+| python3-venv | 全部 | — | 26.04 的 python 插件 v2 不建 venv | — | — |
+| libdaemon0、libjansson4、libnl-cli-3-200 | 全部 | 0 次 | 没有保留的 ELF 链接它们（只有 libteam/teamd 用） | `cannot open shared object file` | 加对应 `_libs` slice |
+| libdbus-1-3 | lldp、snmp、syncd-brcm | 0 次 | 没有保留的 ELF 链接（sysmgr 的 rebootbackend 经 libdbus-c++ 保留） | `libdbus-1.so.3: cannot open ...` | 加 `libdbus-1-3_libs` |
+| libwrap0 | sysmgr | 0 次 | 只有 socat 链接（sysmgr 删了 socat）；lldp、snmp 经 libsnmp40t64、syncd 经 socat 保留 | — | 随 socat 恢复 |
+| ipmitool | snmp | 0 次 | `sonic_ax_impl`（asyncsnmp wheel）、`snmp_yml_to_configdb.py` 都不调用；sonic-mgmt、host 侧也不在 snmp 容器里调用 | `ipmitool: not found` | 加 `ipmitool_bins`（#1168） |
+
+## 删除的自建 deb（`dpkg -x`）
+
+| deb | 从哪些 rock 删 | 动态 | 静态 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|---|
+| socat | sysmgr、lldp、snmp | 0 次 | 无调用（syncd 保留：`bcmsh` 用 socat 连 SDK shell） | `socat: not found` | 加回 `dpkg -x socat_*.deb`，并加 `libwrap0_libs`、`libreadline8t64_libs` |
+| sonic-eventd | 全部 | 0 次 | 只有 eventd 容器用它 | — | 加回 `dpkg -x` |
+| sonic-db-cli | sysmgr、lldp、snmp | 0 次 | 脚本与 host 侧调用都不用（syncd 保留：`syncd_init_common.sh` 在 fast reboot 时读 STATE_DB） | `sonic-db-cli: not found` | 加回 `dpkg -x` |
+
+## 删除的 Python 包（install-python）
+
+| 包 | rock | 依据 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|
+| jinjanator、click | 全部 | 同 2A（commit `3266d0edb`）：容器里不渲染 j2 模板以外的东西、不 import click；sonic-cfggen 需要的 jinja2 由 sonic-config-engine 带入 | `ModuleNotFoundError` | 加回 `python-packages` |
+| sonic_platform_common wheel、hiredis、pyyaml（pip）、smbus | snmp | trace 中 snmp 的 Python 只 import `ax_interface`、`sonic_ax_impl`、`sonic_py_common`、`psutil`、`python_arptable`、`natsort`、`netaddr`、`jinja2`、`lxml`、`swsscommon`、`yaml`（archive 的 python3-yaml）、`libyang`；asyncsnmp 源码里没有 `sonic_platform`/`smbus`/`hiredis` 的 import | snmp-subagent 启动报 `ModuleNotFoundError` | 加回 `python-packages`（hiredis、smbus 需要再加 `python3-dev`、`gcc`、`make`） |
+
+## 不再放入的文件
+
+| 文件 | rock | 依据 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|
+| `usr/share/sonic/templates/swss_vars.j2` | sysmgr、lldp、snmp | trace 里没有打开；这三个容器的脚本不引用（syncd 保留：`syncd_init_common.sh` 用它） | 某脚本报找不到该模板 | `organize` 里加回 `files/swss_vars.j2` |
+| `usr/share/sonic/scripts/container_startup.py` | sysmgr、syncd-brcm | 这两个容器的 `start.sh` 不调用（lldp、snmp 的 `start.sh` 调用，保留） | — | `organize` 里加回 |
+| `var/sonic/config_status` | sysmgr | 只有写入方（各容器 `start.sh`），全仓库与 sonic-mgmt 都没有读取方 | — | 恢复原配方 `override-build` 里的两行 |
+| `etc/default/lldpd`（配方自带与 lldpd deb 里的）、lldpd deb 的 `etc/init.d/lldpd`、systemd unit | lldp | pebble 直接用命令行参数启动 lldpd；只有 init 脚本读 `/etc/default/lldpd`，trace 里没有打开 | — | `organize` 里加回 `lldpd: etc/default/lldpd`，去掉 `sonic-debs` 的 stage 排除 |
+| net-snmp 的 Perl 工具（`snmpcheck`、`fixproc`、`snmpconf`、`snmp-bridge-mib`）、MIB 文本、`snmp_perl.pl`、`net-snmp-create-v3-user`、snmpd 的 init 脚本 | snmp、lldp | slice 只切 ELF 工具与库（#1548）；`/etc/snmp/snmp.conf` 的 `mibs :` 关掉了 MIB 加载；SONiC 的 `snmpd.conf` 没有 `perl` 指令 | snmpd 日志出现 `Cannot find module` 或 perl 初始化错误 | 在 #1548 里加 slice |
+
+## 用户
+
+| 用户 | rock | 处理 | 依据 |
+|---|---|---|---|
+| syslog | 全部 | 删除，不建 `_daemon_` | 同 2A（commit `36c733fb8`）：rsyslogd 以 root 运行、没有 `$PrivDropToUser`，日志属主 `root:adm` |
+| Debian-snmp（998:1002） | snmp | 保留原名，钉死 uid/gid，`/var/lib/snmp` 归它 | snmpd 以 `-u Debian-snmp -g Debian-snmp` 降权运行；手工建 `_daemon_` 会与将来的 `run-user: _daemon_` 冲突（用户决定，2026-12-07） |
+| _lldpd（998:1002） | lldp | 保留原名，钉死 uid/gid | lldpd 编译期定的 privsep 用户；换名要重建 lldpd（用户决定，2026-12-07） |

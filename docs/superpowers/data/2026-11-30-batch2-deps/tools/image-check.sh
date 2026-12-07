@@ -1,10 +1,14 @@
 #!/bin/bash
-# Plan Task 7-11 Step 4: local checks of a built 2A rock image (target/<rock>.gz).
-# Usage: image-check.sh <rock> [--swss] [--team-filter]   Needs: docker, tar, readelf. Exit 1 on any FAIL.
+# Plan 2A Task 7-11 / 2B Task 7 Step 4: local checks of a built chiselled rock image (target/<rock>.gz).
+# Usage: image-check.sh <rock> [--swss] [--team-filter] [--users a,b]   Needs: docker, tar, readelf. Exit 1 on any FAIL.
+# --users: service users etc/passwd must have beyond base-passwd's; env ROCKDEPS_DRYRUN=1 prints the recipe dir and exits.
 set -uo pipefail
-rock=$1; shift; swss=0; team=0
-for a in "$@"; do [ "$a" = --swss ] && swss=1; [ "$a" = --team-filter ] && team=1; done
+rock=$1; shift; swss=0; team=0; users=""
+while [ $# -gt 0 ]; do case $1 in --swss) swss=1 ;; --team-filter) team=1 ;; --users) users=$2; shift ;; esac; shift; done
 repo=${ROCKDEPS_REPO:-$HOME/repos/sonic-buildimage}
+dir=$(ls -d "$repo/dockers/$rock" "$repo"/platform/*/"$rock" 2>/dev/null | head -1)
+[ -n "${ROCKDEPS_DRYRUN:-}" ] && { echo "recipe=$dir"; exit 0; }
+[ -f "$dir/rockcraft.yaml" ] || { echo "FAIL no recipe for $rock"; exit 1; }
 fails=0; fail() { echo "FAIL $*"; fails=$((fails+1)); }
 docker load -i "$repo/target/$rock.gz" >/dev/null
 w=$(mktemp -d); trap 'rm -rf "$w"; docker rm -f rockcheck-$rock >/dev/null 2>&1' EXIT
@@ -13,9 +17,15 @@ docker create --name rockcheck-$rock "$rock:latest" >/dev/null && docker export 
 [ "$swss" = 1 ] && [ -e "$w/usr/bin/orchagent" ] && fail "usr/bin/orchagent present"
 [ -e "$w/usr/lib/libdashapi.so" ] && fail "libdashapi.so present"
 [ "$team" = 1 ] && { [ -e "$w/usr/bin/teamsyncd" ] || [ -e "$w/usr/bin/tlm_teamd" ]; } && fail "teamsyncd/tlm_teamd present"
-grep -qE '^_daemon_:[^:]*:584792:584792:' "$w/etc/passwd" || fail "_daemon_ missing from etc/passwd"
-grep -q '^syslog:' "$w/etc/passwd" && fail "syslog user present"
-bad=$(find "$w" -xdev \( -uid 999 -o -gid 1001 \) 2>/dev/null | head -3); [ -n "$bad" ] && fail "files owned by 999/1001: $bad"
+# users beyond base-passwd's static set (uid < 100, nobody) must be exactly --users; no syslog, no hand-made _daemon_
+extra=$(awk -F: '$3>=100 && $1!="nobody"{print $1}' "$w/etc/passwd" | sort | paste -sd, -)
+[ "$extra" = "$(tr , '\n' <<<"$users" | sed '/^$/d' | sort | paste -sd, -)" ] || fail "etc/passwd service users '$extra' != '$users'"
+# every file's owner and group exist in the image (catches a dropped user that still owns files)
+ids=$(cut -d: -f3 "$w/etc/passwd" | paste -sd'|'); gids=$(cut -d: -f3 "$w/etc/group" | paste -sd'|')
+# owners from the export stream itself (extracting as non-root would make every file the extractor's)
+own=$(docker export rockcheck-$rock | tar -tv --numeric-owner -f - 2>/dev/null | awk '{split($2,o,"/"); print o[1], o[2], $6}' | grep -vE "^($ids) ($gids) ")
+bad=$(head -3 <<<"$own"); [ -n "$bad" ] && fail "files owned by unknown uid/gid: $bad"
+for u in $(tr , ' ' <<<"$users"); do id=$(awk -F: -v u="$u" '$1==u{print $3}' "$w/etc/passwd"); echo "INFO files owned by $u ($id): $(docker export rockcheck-$rock | tar -tv --numeric-owner -f - 2>/dev/null | awk -v i="$id" '{split($2,o,"/"); if (o[1]==i) print $6}' | paste -sd' ')"; done
 # every ELF resolves its DT_NEEDED inside the image (ld.so search path + RUNPATH)
 miss=$(find "$w" -xdev -type f \( -perm -u+x -o -name '*.so*' \) 2>/dev/null | while read -r f; do
     head -c4 "$f" 2>/dev/null | grep -q ELF || continue
@@ -28,16 +38,20 @@ miss=$(find "$w" -xdev -type f \( -perm -u+x -o -name '*.so*' \) 2>/dev/null | w
 [ -n "$miss" ] && fail "unresolved NEEDED: $(echo $miss | head -c 600)"
 # paths other parts of SONiC expect: the manifest's CLI plugins (sonic-package-manager extracts them), containercfgd
 # (`config syslog rate-limit-feature enable`) and sonic-cfggen it runs, and per-rock commands found in review
-for f in $(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(' '.join(v for v in d.get('cli',{}).values() if isinstance(v,str) and v))" "$repo/dockers/$rock/manifest.json"); do
+for f in $(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(' '.join(v for v in d.get('cli',{}).values() if isinstance(v,str) and v))" "$dir/manifest.json"); do
     [ -e "$w$f" ] || fail "manifest cli path $f missing"
 done
-if grep -q '"support-rate-limit": *true' "$repo/dockers/$rock/manifest.json"; then
+if grep -q '"support-rate-limit": *true' "$dir/manifest.json"; then
     for f in /usr/bin/containercfgd /usr/local/bin/sonic-cfggen; do [ -e "$w$f" ] || [ -e "$w/usr/bin/${f##*/}" ] || fail "$f missing (support-rate-limit)"; done
 fi
 case $rock in
 docker-sonic-gnmi) req="/usr/bin/nsenter" ;;        # telemetry runs host commands via nsenter (pkg/exec)
 docker-macsec) req="/etc/wpa_supplicant.conf" ;;    # macsecmgrd: wpa_cli interface_add <port> /etc/wpa_supplicant.conf
 docker-sflow) req="/usr/bin/awk" ;;                 # /etc/init.d/hsflowd pipes dmidecode/blkid into awk
+# libsai: system("/sbin/insmod ..."), "ethtool -s", "tar -I lz4" (tar and system() run /bin/sh); bcmsh -> socat; saidump.sh -> redis-cli
+docker-syncd-brcm) req="/bin/sh /sbin/insmod /usr/sbin/ethtool /usr/bin/lz4 /usr/bin/tar /usr/bin/socat /usr/bin/redis-cli /usr/bin/rdb-cli" ;;
+docker-snmp) req="/usr/share/snmp/sysDescr_pass.py /etc/snmp/snmp.conf /var/lib/snmp" ;;  # snmpd.conf pass; libnetsnmp's `mibs :`
+docker-lldp) req="/etc/lldpd.d" ;;                  # waitfor_lldp_ready.sh: lldpcli -c /etc/lldpd.d
 *) req="" ;;
 esac
 for f in $req; do [ -e "$w$f" ] || [ -L "$w$f" ] || fail "$f missing"; done
@@ -53,7 +67,8 @@ for f in "$w"/usr/bin/* "$w"/usr/sbin/* "$w"/etc/init.d/*; do
     [ -e "$w$interp" ] || [ -e "$w/usr$interp" ] || fail "${f#$w}: interpreter $interp missing"
 done
 # each pebble service binary starts far enough to print something (no loader error)
-for exe in $(sed -n 's/^ *command: *\([^ ]*\).*/\1/p' "$repo/dockers/$rock/rockcraft.yaml" | sort -u); do
+for exe in $(sed -n 's/^ *command: *\([^ ]*\).*/\1/p' "$dir/rockcraft.yaml" | sort -u); do
+    case $exe in /*) ;; *) for d in /usr/bin /usr/sbin; do [ -e "$w$d/$exe" ] && { exe=$d/$exe; break; }; done ;; esac
     [ -e "$w$exe" ] || { fail "service binary $exe missing"; continue; }
     head -c4 "$w$exe" | grep -q ELF || continue
     out=$(timeout 10 docker run --rm --entrypoint "$exe" "$rock:latest" --help 2>&1 | head -5)
