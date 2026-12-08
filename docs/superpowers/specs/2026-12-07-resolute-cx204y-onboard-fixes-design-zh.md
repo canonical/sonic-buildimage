@@ -21,7 +21,7 @@
 7. 平台不带健康配置时跳过 `system-health.service`。
 8. 让 I2C 总线卡住不再打死机器，并且能自己恢复。
 
-**范围外：**让 U-Boot 2018.03 能引导 7.0 内核的三处内核 EFI stub 补丁，暂时只留在本地；管理口 MAC 地址；厂商 SAI 的 B 镜像；LD_PRELOAD 时钟 shim，已被 XML 方案取代；平台健康与指示灯 API；缺失的 `/var/platform` 目录，那是 A/B 并存测试装法的副作用，干净安装不会出现。
+**范围外：**让 U-Boot 2018.03 能引导 7.0 内核的三处内核 EFI stub 补丁——它们现在已经以 `linux-sonic 7.0.0-1002.2+cx204y1` 发到了 `ppa:tor-networking-team/nos`，分支是通过另一条并行工作的构建提交去消费它们的，与本设计无关；管理口 MAC 地址；厂商 SAI 的 B 镜像；LD_PRELOAD 时钟 shim，已被 XML 方案取代；平台健康与指示灯 API；缺失的 `/var/platform` 目录，那是 A/B 并存测试装法的副作用，干净安装不会出现。
 
 ## 2. 决定
 
@@ -239,6 +239,8 @@ dtsi 有意不动，这样整套就是一个板级补丁。`i2c1_gpio` 那处笔
 8. `fix: skip system-health when the platform ships no health config`
 
 提交 5、6、7 都会重新构建 `sonic-platform-asterfusion`，它产出设备树二进制和平台 Python 包。提交 8 是唯一一处改到 CX204Y 自身文件之外的改动。
+
+分支上还有一个来自并行工作的第九个提交 `build(asterfusion): take the CX204Y kernel and modules from the nos PPA`，把 arm64 内核和两个平台内核模块改为从 `ppa:tor-networking-team/nos` 取。它把 `sonic-platform-asterfusion` 的 `debian/rules` 精简到只剩 Python wheel 和设备树二进制，因此提交 5、6、7 依赖的这两样产物仍然由该包产出。
 
 ## 6. 验证
 

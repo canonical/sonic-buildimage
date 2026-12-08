@@ -21,7 +21,7 @@ Since the branch was last pushed, the image has been brought up on a real CX204Y
 7. Skip `system-health.service` on platforms that ship no health configuration.
 8. Stop a stuck I2C bus from killing the machine, and let it recover.
 
-**Out of scope:** the three kernel EFI-stub patches that make U-Boot 2018.03 boot a 7.0 kernel, which are kept local for now; the management-port MAC address; the vendor-SAI "B" image; the LD_PRELOAD clock shim, superseded by the XML change; platform health/LED APIs; the missing `/var/platform` directory, which is an artefact of the side-by-side test install method and does not occur on a clean install.
+**Out of scope:** the three kernel EFI-stub patches that make U-Boot 2018.03 boot a 7.0 kernel — they are now published as `linux-sonic 7.0.0-1002.2+cx204y1` in `ppa:tor-networking-team/nos`, and the branch consumes them through a separate build commit from parallel work rather than through anything in this design; the management-port MAC address; the vendor-SAI "B" image; the LD_PRELOAD clock shim, superseded by the XML change; platform health/LED APIs; the missing `/var/platform` directory, which is an artefact of the side-by-side test install method and does not occur on a clean install.
 
 ## 2. Decisions
 
@@ -239,6 +239,8 @@ Eight commits on `feat/resolute-cx204y`, in this order, so that each is reviewab
 8. `fix: skip system-health when the platform ships no health config`
 
 Commits 5, 6 and 7 all rebuild `sonic-platform-asterfusion`, which produces the device-tree blob and the platform Python package. Commit 8 is the only change outside the CX204Y's own files.
+
+The branch also carries a ninth commit from parallel work, `build(asterfusion): take the CX204Y kernel and modules from the nos PPA`, which moves the arm64 kernel and the two platform kernel modules to `ppa:tor-networking-team/nos`. It trims `sonic-platform-asterfusion`'s `debian/rules` down to the Python wheel and the device-tree blob, so the package still produces both artefacts that commits 5, 6 and 7 depend on.
 
 ## 6. Verification
 
