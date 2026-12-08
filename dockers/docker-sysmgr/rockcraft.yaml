@@ -98,6 +98,7 @@ parts:
         python3.14_core \
         rsyslog-relp_modules \
         rsyslog_bins \
+        sed_bins \
         sysvinit-utils_bins \
         util-linux_logger
     stage:
@@ -150,6 +151,7 @@ parts:
   #     - python3.14_core
   #     - rsyslog-relp_modules
   #     - rsyslog_bins
+  #     - sed_bins
   #     - sysvinit-utils_bins
   #     - util-linux_logger
   #   stage:

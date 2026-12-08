@@ -105,6 +105,7 @@ parts:
         python3.14_core \
         rsyslog-relp_modules \
         rsyslog_bins \
+        sed_bins \
         snmp_bins \
         snmpd_bins \
         sysvinit-utils_bins \
@@ -158,6 +159,7 @@ parts:
   #     - python3.14_core
   #     - rsyslog-relp_modules
   #     - rsyslog_bins
+  #     - sed_bins
   #     - snmp_bins
   #     - snmpd_bins
   #     - sysvinit-utils_bins
