@@ -47,7 +47,9 @@ Each fact below was observed on the unit; the date is when it was last confirmed
 3. **`media_type` is not a YANG field.** It exists in no upstream `port_config.ini`; upstream carries media type in APPL_DB, written by `xcvrd`. `config-setup` aborts on it. Generating the factory configuration with the column present fails YANG validation on all 52 ports; without it, it passes. (12-07)
 4. **`autoneg on` on a 25G port means clause-73 auto-negotiation in the official SAI.** A 10G optical peer never completes it: the port manager stays in `802_3AP`, the SerDes stays powered down. With `autoneg off` all four ports come up at 25G with the expected transmitter settings. Copper ports are different — there the field drives the PHY's own negotiation and must stay `on`. (12-07)
 5. **Changing the speed does not change FEC.** Moving a 25G port to 10G preserves `fec none` through the SAI down to the ASIC, and the link comes up. No set-then-reset workaround is needed. (12-07)
-6. **The eMMC reads as zero when the DMA node is marked `dma-coherent`.** The cause is a software interaction, not a non-coherent bus: above 2 GB of RAM the controller driver disables ADMA and bounces through a 64 KiB buffer mapped via swiotlb, which clears `dma_skip_sync`; the driver's late `dma_set_mask_and_coherent()` then sets it back, after which every sync is skipped and the bounce buffer is never copied back. All four preconditions — more than 2 GB of RAM, kernel ≥ 6.12, kernel ≥ 6.10 and the `dma-coherent` property — are required, which is why the vendor's 6.1 image is unaffected. The device tree built from the board-level `/delete-property/` is byte-identical to the hand-patched blob the image has been running since bring-up. (12-07)
+6. **The eMMC reads as zero when the DMA node is marked `dma-coherent`.** The cause is a software interaction, not a non-coherent bus: above 2 GB of RAM the controller driver disables ADMA and bounces through a 64 KiB buffer mapped via swiotlb, which clears `dma_skip_sync`; the driver's late `dma_set_mask_and_coherent()` then sets it back, after which every sync is skipped and the bounce buffer is never copied back. All four preconditions — more than 2 GB of RAM, kernel ≥ 6.12, kernel ≥ 6.10 and the `dma-coherent` property — are required, which is why the vendor's 6.1 image is unaffected. The device tree built from the board-level `/delete-property/` is byte-identical to the hand-patched blob the image has been running since bring-up.
+
+   Measured on the unit with four device trees differing only in that one property, and a traced initramfs that never mounts or writes the eMMC. With `dma-coherent` the card comes up as 0 B and the sync tracepoints fire exactly zero times, while the map and bounce tracepoints fire once each — sync events can only be absent when the skip flag is set, and the late mask call is the only thing that can set it after the mapping. Removing just that call from the controller driver restores the card and reproduces the baseline checksums of both read-only partitions exactly; a rebuilt but unmodified driver fails the same way as stock, which rules out the rebuild itself. (12-07, 12-08)
 7. **`crashkernel=0` makes `config reload` fail.** `hostcfgd` writes `memory="0"` into the KDUMP table whenever it sees `crashkernel=` on the kernel command line, and `sonic-kdump.yang` requires a unit suffix. The vendor image carries no `crashkernel` at all. (12-07)
 8. **A 7.0 kernel boots through the vendor U-Boot and GRUB with `efi=noruntime`.** Without it the first EFI runtime call faults; the kernel recovers and disables runtime services, but taints and logs a firmware bug. The vendor's own 6.1 kernel is built with runtime services disabled. (12-07)
 9. **`healthd` spins when its configuration file is missing.** It initialises the chassis before checking for configuration, returns, and `Restart=always` restarts it immediately — tens of times per minute on a two-core box. 99 of 286 platform directories in this tree ship no `system_health_monitoring_config.json`. The vendor image does not run `healthd` on this platform at all. (12-07)
@@ -155,7 +157,7 @@ Insert before the existing `&sdhci` block:
 };
 ```
 
-The commit message must describe the software mechanism from fact 6 and must not claim the hardware is non-coherent; whether it is has not been established. `dma-ranges` stays, and no `mem=` or `swiotlb=` workaround is added. A proper fix belongs in the controller driver — it should set its DMA mask before mapping — and can be reported upstream separately.
+The commit message must describe the software mechanism from fact 6 and must not claim the hardware is non-coherent. What was measured is narrower and should be stated as such: with the memory capped below 2 GB the controller uses ADMA, never bounces through swiotlb, skips cache maintenance entirely — and still reads correct data with `dma-coherent` in place. The fault appears only on the path that more than 2 GB of RAM forces through a bounce buffer. That makes this a timing interaction between the DMA mapping layer and when the driver sets its mask, not a property of the bus. The write path and the bounced path above 2 GB were not tested, and do not need to be. `dma-ranges` stays, and no `mem=` or `swiotlb=` workaround is added. A proper fix belongs in the controller driver — it should set its DMA mask before mapping — and can be reported upstream separately.
 
 ### 4.6 `get_port_or_cage_type()`
 
@@ -249,13 +251,13 @@ Already done on the unit, with the changes applied by hand:
 - 25G to 10G speed change preserves FEC and the link comes up.
 - The device tree built from the `/delete-property/` change is byte-identical to the blob the image runs.
 - `efi=noruntime` boot through U-Boot and GRUB, twice.
+- The eMMC mechanism, across five runs on four device trees, including the control for the rebuilt driver.
 - The I2C changes, against four device trees built for the purpose (stock, and the three changes applied cumulatively), with the fault induced by a read-only I2C load loop plus `sysrq` hard resets: the stock tree died as before, the bridge change survived 548 lock events, and the pinctrl fix healed the bus in both events seen, including one 8 seconds into boot.
 
 Still to do, after the branch is rebuilt:
 
 - A clean ONIE install of a build from the branch, with no manual repair, reaching a working switch: all 52 ports configured, copper and optical links up, `config reload` succeeding.
 - Confirm `DEVICE_METADATA.mac` picks up the EEPROM address on a clean install.
-- The eMMC experiments that confirm the mechanism in fact 6 directly. These are blocked on an unrelated intermittent I2C hang on warm reset, under separate investigation.
 
 ## 7. Open Questions
 
