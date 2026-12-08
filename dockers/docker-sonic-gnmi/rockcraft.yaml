@@ -68,6 +68,7 @@ parts:
         coreutils_env \
         coreutils_ls-bin \
         coreutils_mkdir \
+        coreutils_modified-command-invocation \
         coreutils_rm-bin \
         coreutils_sleep \
         coreutils_tail \
@@ -99,6 +100,7 @@ parts:
         python3-yaml_libs \
         rsyslog_bins \
         rsyslog-relp_modules \
+        sed_bins \
         sysvinit-utils_bins \
         util-linux_logger \
         util-linux_namespace
@@ -123,6 +125,7 @@ parts:
   #     - coreutils_env
   #     - coreutils_ls-bin
   #     - coreutils_mkdir
+  #     - coreutils_modified-command-invocation
   #     - coreutils_rm-bin
   #     - coreutils_sleep
   #     - coreutils_tail
@@ -154,6 +157,7 @@ parts:
   #     - python3-yaml_libs
   #     - rsyslog_bins
   #     - rsyslog-relp_modules
+  #     - sed_bins
   #     - sysvinit-utils_bins
   #     - util-linux_logger
   #     - util-linux_namespace
