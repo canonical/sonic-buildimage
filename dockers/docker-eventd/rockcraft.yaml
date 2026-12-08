@@ -180,10 +180,6 @@ parts:
       for ev in host bgp dhcp_relay swss syncd; do
         j2 -f json files/rsyslog_plugin.conf.j2 ${ev}_events_info.json > ${conf_dir}/${ev}_events.conf
       done
-
-      # What python-is-python3 ships in the Dockerfile images: sonic-mgmt runs `python` in this container
-      mkdir -p ${CRAFT_PART_INSTALL}/usr/bin
-      ln -sf python3 ${CRAFT_PART_INSTALL}/usr/bin/python
     organize:
       critical_processes: etc/supervisor/critical_processes
       start.sh: usr/bin/start.sh
