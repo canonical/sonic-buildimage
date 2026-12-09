@@ -861,17 +861,33 @@ if [[ $TARGET_BOOTLOADER == uboot ]]; then
 fi
 
 ## ONIE's GRUB 2.04 rejects an EFI zboot kernel ("invalid magic number"); ship the plain Image, gzipped like pensando's.
-ZBOOT_KERNEL=$FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}
-if [[ $CONFIGURED_PLATFORM == vs && $CONFIGURED_ARCH == arm64 && $SECURE_UPGRADE_MODE != dev && $SECURE_UPGRADE_MODE != prod ]] &&
-   sudo dd if=$ZBOOT_KERNEL bs=1 skip=4 count=4 status=none | grep -qx zimg; then
-    ZBOOT_OFFSET=$(sudo od -An -tu4 -j8 -N4 $ZBOOT_KERNEL | tr -d ' ')
-    ZBOOT_SIZE=$(sudo od -An -tu4 -j12 -N4 $ZBOOT_KERNEL | tr -d ' ')
-    ZBOOT_COMP=$(sudo dd if=$ZBOOT_KERNEL bs=1 skip=24 count=8 status=none | tr -d '\0')
-    [[ $ZBOOT_COMP == zstd || $ZBOOT_COMP == gzip ]] || { echo "Error: unsupported zboot compression '$ZBOOT_COMP'"; exit 1; }
-    (set -o pipefail; sudo dd if=$ZBOOT_KERNEL iflag=skip_bytes,count_bytes skip=$ZBOOT_OFFSET count=$ZBOOT_SIZE bs=1M status=none |
-        $ZBOOT_COMP -dc | gzip -9n | sudo tee $ZBOOT_KERNEL.gz > /dev/null)
-    sudo chmod --reference=$ZBOOT_KERNEL $ZBOOT_KERNEL.gz
-    sudo mv $ZBOOT_KERNEL.gz $ZBOOT_KERNEL
+## Secure Boot builds (dev/prod) keep the PE kernel signed above.
+if [[ $CONFIGURED_PLATFORM == vs && $CONFIGURED_ARCH == arm64 &&
+      $SECURE_UPGRADE_MODE != dev && $SECURE_UPGRADE_MODE != prod ]]; then
+    ZBOOT_KERNEL=$FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}
+    # zboot header: "zimg" at 4, payload offset (u32 LE) at 8, payload size (u32 LE) at 12, compression name at 24
+    ZBOOT_MAGIC=$(sudo dd if=$ZBOOT_KERNEL bs=1 skip=4 count=4 status=none | tr -d '\0')
+    if [[ $ZBOOT_MAGIC == zimg ]]; then
+        ZBOOT_OFFSET=$(sudo od -An -tu4 -j8 -N4 $ZBOOT_KERNEL | tr -d ' ')
+        ZBOOT_SIZE=$(sudo od -An -tu4 -j12 -N4 $ZBOOT_KERNEL | tr -d ' ')
+        ZBOOT_COMP=$(sudo dd if=$ZBOOT_KERNEL bs=1 skip=24 count=8 status=none | tr -d '\0')
+
+        if [[ $ZBOOT_COMP != zstd && $ZBOOT_COMP != gzip ]]; then
+            echo "Error: unsupported zboot compression '$ZBOOT_COMP'"
+            exit 1
+        fi
+
+        # pipefail in a subshell, so a failure anywhere in the pipe stops the build under set -e
+        (
+            set -o pipefail
+            sudo dd if=$ZBOOT_KERNEL iflag=skip_bytes,count_bytes skip=$ZBOOT_OFFSET count=$ZBOOT_SIZE bs=1M status=none \
+                | $ZBOOT_COMP -dc \
+                | gzip -9n \
+                | sudo tee $ZBOOT_KERNEL.gz > /dev/null
+        )
+        sudo chmod --reference=$ZBOOT_KERNEL $ZBOOT_KERNEL.gz
+        sudo mv $ZBOOT_KERNEL.gz $ZBOOT_KERNEL
+    fi
 fi
 
 # Collect host image version files before cleanup
