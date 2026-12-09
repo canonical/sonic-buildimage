@@ -1,6 +1,7 @@
 #!/bin/bash
 # Pack agent/, machine/, testbed/ and config/ into the Testflinger attachment, with the known-failures.yaml of the commit
 # under test (also left in the working directory for the verdict) and chunk durations overridden by the newest earlier run that measured any.
+# It also snapshots the GitHub issues the sonic-mgmt mark conditions name into config/; sonic-mgmt asks GitHub for any it lacks.
 # usage: pack.sh <tarball>, with CTX from resolve.sh.
 set -euo pipefail
 T0=$(dirname "$(readlink -f "$0")")
@@ -10,6 +11,21 @@ rm -rf pack
 mkdir pack
 cp -a "$T0/agent" "$T0/machine" "$T0/testbed" "$T0/config" pack/
 find pack -name __pycache__ -type d -prune -exec rm -rf {} +
+
+snapshot_issues() {
+    local mgmt d f
+    mgmt=$(cat "$T0/config/sonic-mgmt.ref") d=tests/common/plugins/conditional_mark
+    rm -rf conds
+    mkdir conds
+    for f in $(gh api "repos/canonical/sonic-mgmt/contents/$d?ref=$mgmt" --jq '.[].name | select(test("^tests_mark_conditions.*[.]yaml$"))'); do
+        gh api -H 'Accept: application/vnd.github.raw' "repos/canonical/sonic-mgmt/contents/$d/$f?ref=$mgmt" > "conds/$f"
+    done
+    python3 "$T0/issue_states.py" snapshot --out pack/config/issue-states.json conds/*.yaml
+}
+if ! snapshot_issues; then
+    echo "::warning::the issue snapshot is incomplete; sonic-mgmt asks GitHub itself for the missing issues"
+fi
+cp "$T0/issue_states.py" pack/machine/
 
 if kf=$(gh api "repos/$REPO/contents/.github/testflinger/t0/config/known-failures.yaml?ref=$ref" --jq .content 2>/dev/null); then
     base64 -d <<< "$kf" > known-failures.yaml
