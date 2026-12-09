@@ -78,7 +78,11 @@ if ! ip link show br1 >/dev/null 2>&1; then
     (cd $H/sonic-mgmt/ansible; ./setup-management-network.sh >/dev/null)
 fi
 docker rm -f sonic-mgmt >/dev/null 2>&1 || true
-su - $U -c "cd $H/sonic-mgmt && ./setup-container.sh -n sonic-mgmt -i sonicdev-microsoft.azurecr.io:443/docker-sonic-mgmt:latest -d /data" | tail -3
+proxy=""
+if [ -s $S/issue-proxy ]; then
+    proxy="-e SONIC_AUTOMATION_PROXY_GITHUB_ISSUES_URL=$(cat $S/issue-proxy)"
+fi
+su - $U -c "cd $H/sonic-mgmt && ./setup-container.sh -n sonic-mgmt -i sonicdev-microsoft.azurecr.io:443/docker-sonic-mgmt:latest -d /data $proxy" | tail -3
 mgmt() { docker exec --user $U sonic-mgmt bash -c "$1"; }
 tbcli="cd /data/sonic-mgmt/ansible && ./testbed-cli.sh -t vtestbed.yaml -m veos_vtb"
 mgmt "$tbcli add-topo $TB password.txt" > "$R/add-topo.log" 2>&1
