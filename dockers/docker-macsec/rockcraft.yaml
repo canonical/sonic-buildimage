@@ -98,6 +98,7 @@ parts:
         python3-yaml_libs \
         rsyslog_bins \
         rsyslog-relp_modules \
+        sed_bins \
         sysvinit-utils_bins \
         util-linux_logger
     stage:
@@ -154,6 +155,7 @@ parts:
   #     - python3-yaml_libs
   #     - rsyslog_bins
   #     - rsyslog-relp_modules
+  #     - sed_bins
   #     - sysvinit-utils_bins
   #     - util-linux_logger
   #   stage:
