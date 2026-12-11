@@ -2,12 +2,12 @@
 Description=Asterfusion x204y-48gt Platform initialization service
 Before=network.target
 Before=config-setup.service
+After=local-fs.target
 DefaultDependencies=no
 
 [Service]
-Type=simple
-ExecStart=/usr/local/bin/asterProcess/main.py install
-ExecStop=/usr/local/bin/asterfusion_x204y_48gt_util.py uninstall
+Type=oneshot
+ExecStart=/usr/local/sbin/cx204y-init 48
 RemainAfterExit=yes
 
 [Install]

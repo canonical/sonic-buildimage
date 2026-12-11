@@ -1,0 +1,5 @@
+cx204y-init                                      usr/local/sbin
+x204y-24gt/scripts/sensors                        usr/local/bin
+x204y-24gt/utils/asterfusion_x204y_24gt_sensors.py usr/local/bin
+x204y-24gt/service/x204y_24gt-platform-init.service usr/lib/systemd/system
+build/wheel-24gt/sonic_platform-1.0-py3-none-any.whl usr/share/sonic/device/arm64-asterfusion_cx204y_24gt_c-r0
