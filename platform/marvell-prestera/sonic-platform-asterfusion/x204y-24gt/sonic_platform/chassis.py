@@ -11,6 +11,7 @@ try:
     import sys
     import glob
     from sonic_platform_base.chassis_base import ChassisBase
+    from sonic_platform_base.sfp_base import SfpBase
     from sonic_platform.eeprom import Eeprom
     from sonic_platform.fan import Fan
     from sonic_platform.sfp import Sfp
@@ -300,3 +301,12 @@ class Chassis(ChassisBase):
 
     def get_num_fan(self):
         return self.__num_of_fans
+
+    def get_port_or_cage_type(self, index):
+        if index in range(0, 24):
+            return SfpBase.SFP_PORT_TYPE_BIT_RJ45
+        elif index in range(24, 28):
+            return (SfpBase.SFP_PORT_TYPE_BIT_SFP | SfpBase.SFP_PORT_TYPE_BIT_SFP_PLUS |
+                    SfpBase.SFP_PORT_TYPE_BIT_SFP28)
+        else:
+            raise NotImplementedError
