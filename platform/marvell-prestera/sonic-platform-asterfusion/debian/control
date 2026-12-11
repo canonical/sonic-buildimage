@@ -8,13 +8,13 @@ Standards-Version: 4.7.2
 
 Package: sonic-platform-asterfusion-x204y-48gt
 Architecture: arm64
-Depends: ${misc:Depends}, linux-image-7.0.0-1002-sonic
+Depends: ${misc:Depends}, asterfusion-cx204y-modules-7.0.0-1002-sonic
 Description: Platform support for the Asterfusion CX204Y-48GT
  The sonic_platform API wheel and the CX204Y platform-init service.
 
 Package: sonic-platform-asterfusion-x204y-24gt
 Architecture: arm64
-Depends: ${misc:Depends}, linux-image-7.0.0-1002-sonic
+Depends: ${misc:Depends}, asterfusion-cx204y-modules-7.0.0-1002-sonic (>= 1.0.2)
 Description: Platform support for the Asterfusion CX204Y-24GT
  The sonic_platform API wheel and the CX204Y platform-init service.
 

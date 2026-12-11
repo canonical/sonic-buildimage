@@ -860,7 +860,7 @@ fi
 
 ## ONIE's GRUB 2.04 rejects an EFI zboot kernel ("invalid magic number"); ship the plain Image, gzipped like pensando's.
 ## Secure Boot builds (dev/prod) keep the PE kernel signed above.
-if [[ $CONFIGURED_PLATFORM == vs && $CONFIGURED_ARCH == arm64 &&
+if [[ ($CONFIGURED_PLATFORM == vs || $CONFIGURED_PLATFORM == marvell-prestera) && $CONFIGURED_ARCH == arm64 &&
       $SECURE_UPGRADE_MODE != dev && $SECURE_UPGRADE_MODE != prod ]]; then
     ZBOOT_KERNEL=$FILESYSTEM_ROOT/boot/vmlinuz-${LINUX_KERNEL_VERSION}
     # zboot header: "zimg" at 4, payload offset (u32 LE) at 8, payload size (u32 LE) at 12, compression name at 24
