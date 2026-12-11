@@ -941,84 +941,21 @@
         <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
       </ASKL1plt:port-list>
       <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">24</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">COMPHY</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">25</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">26</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">27</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">28</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">29</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">30</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">31</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">1000MR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_copper</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
         <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">48</ASKL1plt:portNumber>
         <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
         <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
         <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
         <ASKL1plt:ifModeName ASKL1plt:type="string">25GR1</ASKL1plt:ifModeName>
         <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
+        <ASKL1plt:laneList-list>
+          <ASKL1plt:laneNumber ASKL1plt:type="uint32">0</ASKL1plt:laneNumber>
+          <ASKL1plt:txParams-C28G>
+            <ASKL1plt:enableTxParams ASKL1plt:type="boolean-type">true</ASKL1plt:enableTxParams>
+            <ASKL1plt:pre ASKL1plt:type="uint32">2</ASKL1plt:pre>
+            <ASKL1plt:peak ASKL1plt:type="uint32">3</ASKL1plt:peak>
+            <ASKL1plt:post ASKL1plt:type="uint32">2</ASKL1plt:post>
+          </ASKL1plt:txParams-C28G>
+        </ASKL1plt:laneList-list>
         <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_unknown</ASKL1plt:supportedMediaType>
       </ASKL1plt:port-list>
       <ASKL1plt:port-list>
@@ -1028,6 +965,15 @@
         <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
         <ASKL1plt:ifModeName ASKL1plt:type="string">25GR1</ASKL1plt:ifModeName>
         <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
+        <ASKL1plt:laneList-list>
+          <ASKL1plt:laneNumber ASKL1plt:type="uint32">0</ASKL1plt:laneNumber>
+          <ASKL1plt:txParams-C28G>
+            <ASKL1plt:enableTxParams ASKL1plt:type="boolean-type">true</ASKL1plt:enableTxParams>
+            <ASKL1plt:pre ASKL1plt:type="uint32">2</ASKL1plt:pre>
+            <ASKL1plt:peak ASKL1plt:type="uint32">3</ASKL1plt:peak>
+            <ASKL1plt:post ASKL1plt:type="uint32">2</ASKL1plt:post>
+          </ASKL1plt:txParams-C28G>
+        </ASKL1plt:laneList-list>
         <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_unknown</ASKL1plt:supportedMediaType>
       </ASKL1plt:port-list>
       <ASKL1plt:port-list>
@@ -1037,6 +983,15 @@
         <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
         <ASKL1plt:ifModeName ASKL1plt:type="string">25GR1</ASKL1plt:ifModeName>
         <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
+        <ASKL1plt:laneList-list>
+          <ASKL1plt:laneNumber ASKL1plt:type="uint32">0</ASKL1plt:laneNumber>
+          <ASKL1plt:txParams-C28G>
+            <ASKL1plt:enableTxParams ASKL1plt:type="boolean-type">true</ASKL1plt:enableTxParams>
+            <ASKL1plt:pre ASKL1plt:type="uint32">2</ASKL1plt:pre>
+            <ASKL1plt:peak ASKL1plt:type="uint32">3</ASKL1plt:peak>
+            <ASKL1plt:post ASKL1plt:type="uint32">2</ASKL1plt:post>
+          </ASKL1plt:txParams-C28G>
+        </ASKL1plt:laneList-list>
         <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_unknown</ASKL1plt:supportedMediaType>
       </ASKL1plt:port-list>
       <ASKL1plt:port-list>
@@ -1046,24 +1001,15 @@
         <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
         <ASKL1plt:ifModeName ASKL1plt:type="string">25GR1</ASKL1plt:ifModeName>
         <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_unknown</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">52</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">25GR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
-        <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_unknown</ASKL1plt:supportedMediaType>
-      </ASKL1plt:port-list>
-      <ASKL1plt:port-list>
-        <ASKL1plt:portNumber ASKL1plt:type="physical-port-num-type">53</ASKL1plt:portNumber>
-        <ASKL1plt:Serdes ASKL1plt:type="serdes-type">COMPHY_C28G</ASKL1plt:Serdes>
-        <ASKL1plt:phySysSideSerdes ASKL1plt:type="phy-serdes-type">NA</ASKL1plt:phySysSideSerdes>
-        <ASKL1plt:interconnectProfile ASKL1plt:type="port-interconnect-profile-type">profile_default</ASKL1plt:interconnectProfile>
-        <ASKL1plt:ifModeName ASKL1plt:type="string">25GR1</ASKL1plt:ifModeName>
-        <ASKL1plt:supportDynamicPortBrkout ASKL1plt:type="boolean-type">false</ASKL1plt:supportDynamicPortBrkout>
+        <ASKL1plt:laneList-list>
+          <ASKL1plt:laneNumber ASKL1plt:type="uint32">0</ASKL1plt:laneNumber>
+          <ASKL1plt:txParams-C28G>
+            <ASKL1plt:enableTxParams ASKL1plt:type="boolean-type">true</ASKL1plt:enableTxParams>
+            <ASKL1plt:pre ASKL1plt:type="uint32">2</ASKL1plt:pre>
+            <ASKL1plt:peak ASKL1plt:type="uint32">3</ASKL1plt:peak>
+            <ASKL1plt:post ASKL1plt:type="uint32">2</ASKL1plt:post>
+          </ASKL1plt:txParams-C28G>
+        </ASKL1plt:laneList-list>
         <ASKL1plt:supportedMediaType ASKL1plt:type="port-media-type">media_unknown</ASKL1plt:supportedMediaType>
       </ASKL1plt:port-list>
     </ASKL1plt:Port>

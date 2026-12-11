@@ -550,7 +550,7 @@
       <askppplt:PP-name askppplt:type="std-string">AC5X-RD</askppplt:PP-name>
       <askppplt:Phase1>
         <askppplt:coreClock askppplt:type="uint32">4294967295</askppplt:coreClock>
-        <askppplt:serdesRefClock askppplt:type="serdes-ref-clock-type">external_25_single_ended</askppplt:serdesRefClock>
+        <askppplt:serdesRefClock askppplt:type="serdes-ref-clock-type">external_156_25_diff</askppplt:serdesRefClock>
         <askppplt:isrAddrCompletionRegionsBmp askppplt:type="uint32">2</askppplt:isrAddrCompletionRegionsBmp>
         <askppplt:appAddrCompletionRegionsBmp askppplt:type="uint32">60</askppplt:appAddrCompletionRegionsBmp>
         <askppplt:maxNumOfPhyPortsToUse askppplt:type="number-physical-port-type">128-ports</askppplt:maxNumOfPhyPortsToUse>
