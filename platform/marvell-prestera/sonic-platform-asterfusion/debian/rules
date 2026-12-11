@@ -2,19 +2,22 @@
 
 MOD_SRC_DIR := $(shell pwd)
 BUILD_DIR   := $(MOD_SRC_DIR)/build
-
-X204Y_DIR   := $(MOD_SRC_DIR)/x204y-48gt
-X204Y_24GT_DIR := $(MOD_SRC_DIR)/x204y-24gt
 DTBS        := ac5-98dx35xx-asterfusion-cx204y-48gt
 
 %:
 	dh $@
 
 override_dh_auto_build:
-	mkdir -p $(BUILD_DIR)/wheel
-	python3 -m build --no-isolation --wheel --outdir $(BUILD_DIR)/wheel $(X204Y_DIR)
-	mkdir -p $(BUILD_DIR)/wheel-24gt
-	python3 -m build --no-isolation --wheel --outdir $(BUILD_DIR)/wheel-24gt $(X204Y_24GT_DIR)
+	set -e; for n in 24 48; do \
+		dir=$(BUILD_DIR)/$$n; mkdir -p $$dir; \
+		cp -r cx204y/setup.py cx204y/sonic_platform $$dir/; \
+		sed "s/@PORTS@/$$n/g" cx204y/board.py.in > $$dir/sonic_platform/board.py; \
+		python3 -m build --no-isolation --wheel --outdir $$dir/wheel $$dir; \
+		sed "s/@PORTS@/$$n/g" cx204y/service/platform-init.service.in > $$dir/x204y_$${n}gt-platform-init.service; \
+		sed "s/@PORTS@/$$n/g" cx204y/scripts/sensors.in > $$dir/sensors; \
+		sed "s/@PORTS@/$$n/g" cx204y/utils/sensors.py.in > $$dir/asterfusion_x204y_$${n}gt_sensors.py; \
+		chmod 755 $$dir/sensors $$dir/asterfusion_x204y_$${n}gt_sensors.py; \
+	done
 	set -e; for dtb in $(DTBS); do \
 		cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I dts -I dts/include \
 			-o $(BUILD_DIR)/$$dtb.pp.dts dts/$$dtb.dts; \
@@ -28,6 +31,5 @@ override_dh_auto_test:
 override_dh_usrlocal:
 
 override_dh_auto_clean:
-	rm -rf $(BUILD_DIR) $(X204Y_DIR)/build $(X204Y_DIR)/*.egg-info
-	rm -rf $(X204Y_24GT_DIR)/build $(X204Y_24GT_DIR)/*.egg-info
+	rm -rf $(BUILD_DIR)
 	dh_auto_clean

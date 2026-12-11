@@ -1,5 +1,6 @@
 try:
     import os
+    from sonic_platform.board import COPPER_PORTS
     from sonic_platform_base.sonic_xcvr.sfp_optoe_base import SfpOptoeBase
     from sonic_py_common.logger import Logger
     from sonic_py_common import device_info
@@ -11,7 +12,6 @@ except ImportError as e:
 COPPER_TYPE = "COPPER"
 SFP_TYPE = "SFP"
 QSFP_TYPE = "QSFP"
-PORT_START = 24
 
 logger = Logger()
 
@@ -63,7 +63,7 @@ class Sfp(SfpOptoeBase):
         """
         if self.sfp_type == COPPER_TYPE:
             return False
-        line = self.index - PORT_START
+        line = self.index - COPPER_PORTS
         try:
           reg_file = open(self.present_path, 'r')
         except IOError as e:

@@ -1,5 +1,5 @@
 [Unit]
-Description=Asterfusion x204y-48gt Platform initialization service
+Description=Asterfusion x204y-@PORTS@gt Platform initialization service
 Before=network.target
 Before=config-setup.service
 After=local-fs.target
@@ -7,7 +7,7 @@ DefaultDependencies=no
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/cx204y-init 48
+ExecStart=/usr/local/sbin/cx204y-init @PORTS@
 RemainAfterExit=yes
 
 [Install]

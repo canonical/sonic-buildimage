@@ -1,0 +1,2 @@
+COPPER_PORTS = @PORTS@
+CPLD = f"/sys/bus/i2c/devices/6-0040/X204Y_{COPPER_PORTS}GT"
