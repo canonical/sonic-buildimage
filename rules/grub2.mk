@@ -13,6 +13,12 @@ export GRUB2_UNSIGNED_VERSION
 GRUB2_POOL_URL := http://archive.ubuntu.com/ubuntu/pool/main/g/grub2
 GRUB2_UNSIGNED_POOL_URL := http://archive.ubuntu.com/ubuntu/pool/main/g/grub2-unsigned
 
+# arm64: net.mod NULL fix for U-Boot bootefi (CX204Y)
+ifeq ($(CONFIGURED_ARCH),arm64)
+GRUB2_UNSIGNED_VERSION := 2.14-2ubuntu1+cx204y1
+GRUB2_UNSIGNED_POOL_URL := https://ppa.launchpadcontent.net/tor-networking-team/nos/ubuntu/pool/main/g/grub2-unsigned
+endif
+
 GRUB2_COMMON = grub2-common_$(GRUB2_VERSION)_$(CONFIGURED_ARCH).deb
 $(GRUB2_COMMON)_URL = $(GRUB2_POOL_URL)/$(GRUB2_COMMON)
 
