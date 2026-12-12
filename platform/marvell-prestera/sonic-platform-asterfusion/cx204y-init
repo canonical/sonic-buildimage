@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+
+ports=$1
+i2c=/sys/bus/i2c/devices
+cpld=$i2c/6-0040/X204Y_${ports}GT
+
+wait_for_device() {
+    for attempt in $(seq 1 50); do
+        [ ! -e "$1" ] || return 0
+        sleep 0.1
+    done
+    echo "Timed out waiting for $1" >&2
+    return 1
+}
+
+init_sfp_eeproms() {
+    mux=$i2c/1-0076
+    [ -d "$mux" ] || return 1
+    for attempt in 1 2 3; do
+        [ ! -L "$mux/driver" ] || break
+        if echo 1-0076 > /sys/bus/i2c/drivers/pca954x/bind && [ -L "$mux/driver" ]; then
+            break
+        fi
+        [ "$attempt" = 3 ] || sleep 1
+    done
+    [ -L "$mux/driver" ] || return 1
+
+    for bus in 10 11 12 13; do
+        wait_for_device "$i2c/i2c-$bus/new_device" || return 1
+        if [ ! -d "$i2c/$bus-0050" ]; then
+            echo 'optoe2 0x50' > "$i2c/i2c-$bus/new_device" || return 1
+        fi
+        wait_for_device "$i2c/$bus-0050/eeprom" || return 1
+    done
+}
+
+for module in i2c-dev i2c-mv64xxx i2c-mux-pca954x at24 optoe mvcpss mpls-router mpls-iptunnel; do
+    modprobe "$module"
+done
+wait_for_device "$i2c/i2c-6"
+modprobe "x204y_${ports}gt"
+wait_for_device "$i2c/7-0050/eeprom"
+chmod 0444 "$i2c/7-0050/eeprom"
+
+init_sfp_eeproms || echo "CX204Y: SFP EEPROM initialization failed (mux 1-0076); continuing platform initialization" >&2
+
+# Both CPLD drivers number the four TX controls 49 through 52.
+for port in 49 50 51 52; do
+    echo 0 > "${cpld}_SFP/SFP_tx_ctrl_$port"
+done
+echo 1 > "${cpld}_Led/led_sys"
+sysctl -w net.mpls.platform_labels=1048575
+
+platform=$(sonic-cfggen -H -v DEVICE_METADATA.localhost.platform)
+pip3 install --no-index --no-deps "/usr/share/sonic/device/$platform/sonic_platform-1.0-py3-none-any.whl"

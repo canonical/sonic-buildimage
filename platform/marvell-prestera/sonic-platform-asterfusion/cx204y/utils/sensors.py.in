@@ -20,9 +20,9 @@ MAX_TEMP_NUM = 1
 FAN_LIST = ['fan1_outlet_rpm', 'fan2_outlet_rpm', 'fan3_outlet_rpm']
 TEMP_LIST = ['ac5x_lm75']
 
-TEMP_PATH        = '/sys/bus/i2c/devices/6-0040/X204Y_48GT_Sensor/'
-FAN_PATH         = '/sys/bus/i2c/devices/6-0040/X204Y_48GT_FAN/'
-SYS_PATH         = '/sys/bus/i2c/devices/6-0040/X204Y_48GT_SYS/'
+TEMP_PATH        = '/sys/bus/i2c/devices/6-0040/X204Y_@PORTS@GT_Sensor/'
+FAN_PATH         = '/sys/bus/i2c/devices/6-0040/X204Y_@PORTS@GT_FAN/'
+SYS_PATH         = '/sys/bus/i2c/devices/6-0040/X204Y_@PORTS@GT_SYS/'
 
 
 
