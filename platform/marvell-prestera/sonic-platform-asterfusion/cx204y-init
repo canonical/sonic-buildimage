@@ -14,6 +14,27 @@ wait_for_device() {
     return 1
 }
 
+init_sfp_eeproms() {
+    mux=$i2c/1-0076
+    [ -d "$mux" ] || return 1
+    for attempt in 1 2 3; do
+        [ ! -L "$mux/driver" ] || break
+        if echo 1-0076 > /sys/bus/i2c/drivers/pca954x/bind && [ -L "$mux/driver" ]; then
+            break
+        fi
+        [ "$attempt" = 3 ] || sleep 1
+    done
+    [ -L "$mux/driver" ] || return 1
+
+    for bus in 10 11 12 13; do
+        wait_for_device "$i2c/i2c-$bus/new_device" || return 1
+        if [ ! -d "$i2c/$bus-0050" ]; then
+            echo 'optoe2 0x50' > "$i2c/i2c-$bus/new_device" || return 1
+        fi
+        wait_for_device "$i2c/$bus-0050/eeprom" || return 1
+    done
+}
+
 for module in i2c-dev i2c-mv64xxx i2c-mux-pca954x at24 optoe mvcpss mpls-router mpls-iptunnel; do
     modprobe "$module"
 done
@@ -22,13 +43,7 @@ modprobe "x204y_${ports}gt"
 wait_for_device "$i2c/7-0050/eeprom"
 chmod 0444 "$i2c/7-0050/eeprom"
 
-for bus in 10 11 12 13; do
-    wait_for_device "$i2c/i2c-$bus/new_device"
-    if [ ! -d "$i2c/$bus-0050" ]; then
-        echo 'optoe2 0x50' > "$i2c/i2c-$bus/new_device"
-    fi
-    wait_for_device "$i2c/$bus-0050/eeprom"
-done
+init_sfp_eeproms || echo "CX204Y: SFP EEPROM initialization failed (mux 1-0076); continuing platform initialization" >&2
 
 # Both CPLD drivers number the four TX controls 49 through 52.
 for port in 49 50 51 52; do
