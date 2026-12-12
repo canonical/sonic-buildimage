@@ -679,7 +679,7 @@ Ethernet Transceiver</askboardplt:description>
       </askboardplt:typedef>
     </askboardplt:typedefs>
     <askboardplt:ASIC_Type askboardplt:type="asic-type">ASIC_AC5X</askboardplt:ASIC_Type>
-    <askboardplt:boardName askboardplt:type="std-string">AC5X-RD-32x1G-6x25G</askboardplt:boardName>
+    <askboardplt:boardName askboardplt:type="std-string">AC5X-CX204Y-24x1G-4x25G</askboardplt:boardName>
     <askboardplt:osCallType askboardplt:type="board-callback-type">linux-static</askboardplt:osCallType>
     <askboardplt:extDrvCallType askboardplt:type="board-callback-type">linux-static</askboardplt:extDrvCallType>
     <askboardplt:mapType askboardplt:type="board-pp-map-type">autoscan</askboardplt:mapType>
@@ -689,21 +689,21 @@ Ethernet Transceiver</askboardplt:description>
     <askboardplt:device-list>
       <askboardplt:devNum askboardplt:type="device-id-type">0</askboardplt:devNum>
       <askboardplt:deviceId askboardplt:type="device-id-type">0</askboardplt:deviceId>
-      <askboardplt:pp-profile-name askboardplt:type="std-string">ASK-PP-AC5X-RD.xml</askboardplt:pp-profile-name>
-      <askboardplt:L1-profile-name askboardplt:type="std-string">ASK-L1-AC5X-RD-32x1G-6x25G.xml</askboardplt:L1-profile-name>
+      <askboardplt:pp-profile-name askboardplt:type="std-string">ASK-PP-AC5X-CX204Y.xml</askboardplt:pp-profile-name>
+      <askboardplt:L1-profile-name askboardplt:type="std-string">ASK-L1-AC5X-CX204Y-24x1G-4x25G.xml</askboardplt:L1-profile-name>
       <askboardplt:ledStreamType askboardplt:type="led-sip-type">sip6</askboardplt:ledStreamType>
       <askboardplt:portMap-list>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">0</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">1</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">0</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">1</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">8</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -714,14 +714,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">1</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">0</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">1</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">0</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">9</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -732,14 +732,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">2</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">3</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">2</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">3</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">10</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -750,14 +750,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">3</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">2</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">3</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">2</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">11</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -768,14 +768,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">4</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">5</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">4</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">5</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">12</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -786,14 +786,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">5</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">4</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">5</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">4</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">13</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -804,14 +804,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">6</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">7</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">6</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">7</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">14</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -822,14 +822,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">7</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">6</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">7</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">0</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">6</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">15</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -838,24 +838,6 @@ Ethernet Transceiver</askboardplt:description>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">8</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">9</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">1</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">9</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">9</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
           <askboardplt:interfaceNum askboardplt:type="interface-num-type">8</askboardplt:interfaceNum>
@@ -873,16 +855,16 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">10</askboardplt:portNumber>
+        <askboardplt:portNumber askboardplt:type="physical-port-num-type">9</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">11</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">9</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">1</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">11</askboardplt:phyAddr>
+          <askboardplt:phyAddr askboardplt:type="uint32">9</askboardplt:phyAddr>
           <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
@@ -891,7 +873,7 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">11</askboardplt:portNumber>
+        <askboardplt:portNumber askboardplt:type="physical-port-num-type">10</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
           <askboardplt:interfaceNum askboardplt:type="interface-num-type">10</askboardplt:interfaceNum>
@@ -909,16 +891,16 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">12</askboardplt:portNumber>
+        <askboardplt:portNumber askboardplt:type="physical-port-num-type">11</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">13</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">11</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">1</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">13</askboardplt:phyAddr>
+          <askboardplt:phyAddr askboardplt:type="uint32">11</askboardplt:phyAddr>
           <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
@@ -927,7 +909,7 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">13</askboardplt:portNumber>
+        <askboardplt:portNumber askboardplt:type="physical-port-num-type">12</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
           <askboardplt:interfaceNum askboardplt:type="interface-num-type">12</askboardplt:interfaceNum>
@@ -945,16 +927,16 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">14</askboardplt:portNumber>
+        <askboardplt:portNumber askboardplt:type="physical-port-num-type">13</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">15</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">13</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">1</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">15</askboardplt:phyAddr>
+          <askboardplt:phyAddr askboardplt:type="uint32">13</askboardplt:phyAddr>
           <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
@@ -963,7 +945,7 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">15</askboardplt:portNumber>
+        <askboardplt:portNumber askboardplt:type="physical-port-num-type">14</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
           <askboardplt:interfaceNum askboardplt:type="interface-num-type">14</askboardplt:interfaceNum>
@@ -981,17 +963,35 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
+        <askboardplt:portNumber askboardplt:type="physical-port-num-type">15</askboardplt:portNumber>
+        <askboardplt:TXQueue>
+          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">15</askboardplt:interfaceNum>
+          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
+        </askboardplt:TXQueue>
+        <askboardplt:phy>
+          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
+          <askboardplt:phyNumber askboardplt:type="uint32">1</askboardplt:phyNumber>
+          <askboardplt:phyAddr askboardplt:type="uint32">15</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+        </askboardplt:phy>
+        <askboardplt:ledstream-port>
+          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
+          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
+        </askboardplt:ledstream-port>
+      </askboardplt:portMap-list>
+      <askboardplt:portMap-list>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">16</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">17</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">16</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">17</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">16</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1002,14 +1002,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">17</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">16</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">17</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">16</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">17</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1020,14 +1020,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">18</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">19</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">18</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">19</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">18</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1038,14 +1038,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">19</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">18</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">19</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">18</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">19</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1056,14 +1056,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">20</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">21</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">20</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">21</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">20</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1074,14 +1074,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">21</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">20</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">21</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">20</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">21</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1092,14 +1092,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">22</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">23</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">22</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">23</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">22</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1110,158 +1110,14 @@ Ethernet Transceiver</askboardplt:description>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">23</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">22</askboardplt:interfaceNum>
+          <askboardplt:interfaceNum askboardplt:type="interface-num-type">23</askboardplt:interfaceNum>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
         <askboardplt:phy>
           <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
           <askboardplt:phyNumber askboardplt:type="uint32">2</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">22</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">24</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">25</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">25</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">25</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">24</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">24</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">26</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">27</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">27</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">27</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">26</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">26</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">28</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">29</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">29</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">29</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">28</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">28</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">30</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">31</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">31</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">31</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">30</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">alaska-88E1780</askboardplt:phyType>
-          <askboardplt:phyNumber askboardplt:type="uint32">3</askboardplt:phyNumber>
-          <askboardplt:phyAddr askboardplt:type="uint32">30</askboardplt:phyAddr>
-          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">1</askboardplt:smiItf>
+          <askboardplt:phyAddr askboardplt:type="uint32">23</askboardplt:phyAddr>
+          <askboardplt:smiItf askboardplt:type="phy-smi-interface-type">0</askboardplt:smiItf>
         </askboardplt:phy>
         <askboardplt:ledstream-port>
           <askboardplt:ledPosition askboardplt:type="led-position-type">63</askboardplt:ledPosition>
@@ -1345,44 +1201,6 @@ Ethernet Transceiver</askboardplt:description>
         </askboardplt:ledstream-port>
       </askboardplt:portMap-list>
       <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">52</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">52</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">NA</askboardplt:phyType>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">2</askboardplt:ledPosition>
-          <askboardplt:polarityInvertList-list>
-            <askboardplt:polarityClassNum askboardplt:type="led-class-num-type">2</askboardplt:polarityClassNum>
-            <askboardplt:invertEnable askboardplt:type="boolean-type">true</askboardplt:invertEnable>
-          </askboardplt:polarityInvertList-list>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
-        <askboardplt:portNumber askboardplt:type="physical-port-num-type">53</askboardplt:portNumber>
-        <askboardplt:TXQueue>
-          <askboardplt:mappingType askboardplt:type="port-mapping-type">ethernet_mac</askboardplt:mappingType>
-          <askboardplt:interfaceNum askboardplt:type="interface-num-type">53</askboardplt:interfaceNum>
-          <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
-        </askboardplt:TXQueue>
-        <askboardplt:phy>
-          <askboardplt:phyType askboardplt:type="phy-type">NA</askboardplt:phyType>
-        </askboardplt:phy>
-        <askboardplt:ledstream-port>
-          <askboardplt:ledPosition askboardplt:type="led-position-type">3</askboardplt:ledPosition>
-          <askboardplt:polarityInvertList-list>
-            <askboardplt:polarityClassNum askboardplt:type="led-class-num-type">2</askboardplt:polarityClassNum>
-            <askboardplt:invertEnable askboardplt:type="boolean-type">true</askboardplt:invertEnable>
-          </askboardplt:polarityInvertList-list>
-          <askboardplt:portForceDataSupported askboardplt:type="boolean-type">false</askboardplt:portForceDataSupported>
-        </askboardplt:ledstream-port>
-      </askboardplt:portMap-list>
-      <askboardplt:portMap-list>
         <askboardplt:portNumber askboardplt:type="physical-port-num-type">63</askboardplt:portNumber>
         <askboardplt:TXQueue>
           <askboardplt:mappingType askboardplt:type="port-mapping-type">cpu_sdma</askboardplt:mappingType>
@@ -1398,26 +1216,6 @@ Ethernet Transceiver</askboardplt:description>
           <askboardplt:reservePreemptiveChannel askboardplt:type="boolean-type">false</askboardplt:reservePreemptiveChannel>
         </askboardplt:TXQueue>
       </askboardplt:portMap-list>
-      <askboardplt:MppSelect-list>
-        <askboardplt:mppNum askboardplt:type="mpp-num-type">19</askboardplt:mppNum>
-        <askboardplt:mppSelValue askboardplt:type="mpp-select-type">0</askboardplt:mppSelValue>
-      </askboardplt:MppSelect-list>
-      <askboardplt:MppSelect-list>
-        <askboardplt:mppNum askboardplt:type="mpp-num-type">28</askboardplt:mppNum>
-        <askboardplt:mppSelValue askboardplt:type="mpp-select-type">1</askboardplt:mppSelValue>
-      </askboardplt:MppSelect-list>
-      <askboardplt:MppSelect-list>
-        <askboardplt:mppNum askboardplt:type="mpp-num-type">29</askboardplt:mppNum>
-        <askboardplt:mppSelValue askboardplt:type="mpp-select-type">1</askboardplt:mppSelValue>
-      </askboardplt:MppSelect-list>
-      <askboardplt:MppSelect-list>
-        <askboardplt:mppNum askboardplt:type="mpp-num-type">30</askboardplt:mppNum>
-        <askboardplt:mppSelValue askboardplt:type="mpp-select-type">2</askboardplt:mppSelValue>
-      </askboardplt:MppSelect-list>
-      <askboardplt:MppSelect-list>
-        <askboardplt:mppNum askboardplt:type="mpp-num-type">31</askboardplt:mppNum>
-        <askboardplt:mppSelValue askboardplt:type="mpp-select-type">2</askboardplt:mppSelValue>
-      </askboardplt:MppSelect-list>
       <askboardplt:Ledstream-interface-list>
         <askboardplt:ledstream-interface-number askboardplt:type="led-interface-type">0</askboardplt:ledstream-interface-number>
         <askboardplt:ledstream-configSet>
@@ -1473,13 +1271,19 @@ Ethernet Transceiver</askboardplt:description>
           <askboardplt:reg-addr askboardplt:type="uint16">16</askboardplt:reg-addr>
           <askboardplt:page-num askboardplt:type="uint16">3</askboardplt:page-num>
           <askboardplt:reg-value askboardplt:type="uint16">23</askboardplt:reg-value>
-          <askboardplt:reg-value-mask askboardplt:type="uint16">65280</askboardplt:reg-value-mask>
+          <askboardplt:reg-value-mask askboardplt:type="uint16">0</askboardplt:reg-value-mask>
         </askboardplt:phy-led-regs-list>
         <askboardplt:phy-led-regs-list>
           <askboardplt:reg-addr askboardplt:type="uint16">1</askboardplt:reg-addr>
           <askboardplt:page-num askboardplt:type="uint16">28</askboardplt:page-num>
           <askboardplt:reg-value askboardplt:type="uint16">1024</askboardplt:reg-value>
           <askboardplt:reg-value-mask askboardplt:type="uint16">64511</askboardplt:reg-value-mask>
+        </askboardplt:phy-led-regs-list>
+        <askboardplt:phy-led-regs-list>
+          <askboardplt:reg-addr askboardplt:type="uint16">0</askboardplt:reg-addr>
+          <askboardplt:page-num askboardplt:type="uint16">28</askboardplt:page-num>
+          <askboardplt:reg-value askboardplt:type="uint16">256</askboardplt:reg-value>
+          <askboardplt:reg-value-mask askboardplt:type="uint16">65279</askboardplt:reg-value-mask>
         </askboardplt:phy-led-regs-list>
       </askboardplt:phy-type-list>
     </askboardplt:phyLedControl>

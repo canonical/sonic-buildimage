@@ -212,7 +212,7 @@ to the MacAddress textual convention of the SMIv2.</SAIplt:description>
       </SAIplt:typedef>
     </SAIplt:typedefs>
     <SAIplt:ASIC_Type SAIplt:type="asic-type">ASIC_AC5X</SAIplt:ASIC_Type>
-    <SAIplt:ASK-BOARD-Profile-Name SAIplt:type="string">ASK-Board-ac5x-rd-32x1G-6x25G.xml</SAIplt:ASK-BOARD-Profile-Name>
+    <SAIplt:ASK-BOARD-Profile-Name SAIplt:type="string">ASK-Board-ac5x-cx204y-24x1G-4x25G.xml</SAIplt:ASK-BOARD-Profile-Name>
     <SAIplt:Ports>
       <SAIplt:port-list>
         <SAIplt:sai_port_id SAIplt:type="port-id-type">0</SAIplt:sai_port_id>
@@ -335,46 +335,6 @@ to the MacAddress textual convention of the SMIv2.</SAIplt:description>
         <SAIplt:sdk_port_id SAIplt:type="port-id-type">23</SAIplt:sdk_port_id>
       </SAIplt:port-list>
       <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">24</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">24</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">25</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">25</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">26</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">26</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">27</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">27</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">28</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">28</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">29</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">29</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">30</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">30</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">31</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">31</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
         <SAIplt:sai_port_id SAIplt:type="port-id-type">48</SAIplt:sai_port_id>
         <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
         <SAIplt:sdk_port_id SAIplt:type="port-id-type">48</SAIplt:sdk_port_id>
@@ -393,16 +353,6 @@ to the MacAddress textual convention of the SMIv2.</SAIplt:description>
         <SAIplt:sai_port_id SAIplt:type="port-id-type">51</SAIplt:sai_port_id>
         <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
         <SAIplt:sdk_port_id SAIplt:type="port-id-type">51</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">52</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">52</SAIplt:sdk_port_id>
-      </SAIplt:port-list>
-      <SAIplt:port-list>
-        <SAIplt:sai_port_id SAIplt:type="port-id-type">53</SAIplt:sai_port_id>
-        <SAIplt:sdk_device_id SAIplt:type="device-id-type">0</SAIplt:sdk_device_id>
-        <SAIplt:sdk_port_id SAIplt:type="port-id-type">53</SAIplt:sdk_port_id>
       </SAIplt:port-list>
     </SAIplt:Ports>
     <SAIplt:scalingAC5>
