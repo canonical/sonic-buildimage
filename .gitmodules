@@ -83,7 +83,7 @@
 [submodule "platform/broadcom/saibcm-modules-dnx"]
 	path = platform/broadcom/saibcm-modules-dnx
 	url = https://github.com/sonic-net/saibcm-modules.git
-	branch =  sdk-6.5.22-gpl-dnx
+	branch = sdk-6.5.35-dnx
 [submodule "platform/broadcom/sonic-platform-modules-nokia"]
 	path = platform/broadcom/sonic-platform-modules-nokia
 	url = https://github.com/nokia/sonic-platform.git
@@ -156,5 +156,10 @@
 
 [submodule "platform/broadcom/saibcm-modules"]
 	path = platform/broadcom/saibcm-modules
+<<<<<<< HEAD
 	url = https://github.com/canonical/saibcm-modules.git
 	branch = 202605_resolute
+=======
+	url = https://github.com/sonic-net/saibcm-modules.git
+	branch = sdk-6.5.35-xgs-202605
+>>>>>>> sonic-net/202605
