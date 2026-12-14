@@ -1,6 +1,7 @@
 #!/bin/bash
-# Pack agent/, machine/, testbed/ and config/ into the Testflinger attachment, with the known-failures.yaml of the commit
-# under test (also left in the working directory for the verdict) and chunk durations overridden by the newest earlier run that measured any.
+# Pack agent/, machine/, testbed/ and config/ into the Testflinger attachment, with the known-failures.yaml and
+# sonic-mgmt.ref of the commit under test (known-failures.yaml is also left in the working directory for the verdict)
+# and chunk durations overridden by the newest earlier run that measured any.
 # It also snapshots the GitHub issues the sonic-mgmt mark conditions name into config/; sonic-mgmt asks GitHub for any it lacks.
 # usage: pack.sh <tarball>, with CTX from resolve.sh.
 set -euo pipefail
@@ -12,9 +13,17 @@ mkdir pack
 cp -a "$T0/agent" "$T0/machine" "$T0/testbed" "$T0/config" pack/
 find pack -name __pycache__ -type d -prune -exec rm -rf {} +
 
+if ! mgmt=$(gh api "repos/$REPO/contents/.github/testflinger/t0/config/sonic-mgmt.ref?ref=$ref" --jq '.content | @base64d' 2>/dev/null); then
+    mgmt=$(cat "$T0/config/sonic-mgmt.ref")
+fi
+[[ "$mgmt" =~ ^[0-9a-f]{40}$ ]] || { echo "invalid sonic-mgmt.ref: $mgmt" >&2; exit 1; }
+status=$(gh api "repos/canonical/sonic-mgmt/compare/202605_resolute...$mgmt" --jq .status 2>/dev/null) || status="not found"
+[[ "$status" == identical || "$status" == behind ]] || { echo "sonic-mgmt.ref $mgmt not on canonical/sonic-mgmt:202605_resolute ($status)" >&2; exit 1; }
+printf '%s\n' "$mgmt" > pack/config/sonic-mgmt.ref
+
 snapshot_issues() {
     local mgmt d f
-    mgmt=$(cat "$T0/config/sonic-mgmt.ref") d=tests/common/plugins/conditional_mark
+    mgmt=$(cat pack/config/sonic-mgmt.ref) d=tests/common/plugins/conditional_mark
     rm -rf conds
     mkdir conds
     for f in $(gh api "repos/canonical/sonic-mgmt/contents/$d?ref=$mgmt" --jq '.[].name | select(test("^tests_mark_conditions.*[.]yaml$"))'); do
