@@ -11,7 +11,7 @@ ASTERFUSION_CX204Y_24GT_PLATFORM = sonic-platform-asterfusion-x204y-24gt_$(ASTER
 $(ASTERFUSION_CX204Y_24GT_PLATFORM)_PLATFORM = arm64-asterfusion_cx204y_24gt_c-r0
 $(eval $(call add_extra_package,$(ASTERFUSION_CX204Y_48GT_PLATFORM),$(ASTERFUSION_CX204Y_24GT_PLATFORM)))
 
-ASTERFUSION_CX204Y_MODULES = asterfusion-cx204y-modules-$(KVERSION)_1.0.2_$(CONFIGURED_ARCH).deb
+ASTERFUSION_CX204Y_MODULES = asterfusion-cx204y-modules-$(KVERSION)_1.0.3_$(CONFIGURED_ARCH).deb
 $(ASTERFUSION_CX204Y_MODULES)_URL = https://ppa.launchpadcontent.net/tor-networking-team/nos/ubuntu/pool/main/a/asterfusion-cx204y-modules/$(ASTERFUSION_CX204Y_MODULES)
 $(ASTERFUSION_CX204Y_MODULES)_CURL_OPTIONS = --connect-timeout 30 --speed-limit 1024 --speed-time 60 --remove-on-error
 $(ASTERFUSION_CX204Y_MODULES)_SKIP_VERSION = y
