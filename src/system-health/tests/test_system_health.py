@@ -60,12 +60,10 @@ mock_supervisorctl_output = """
 snmpd                       RUNNING   pid 67, uptime 1:03:56
 snmp-subagent               EXITED    Oct 19 01:53 AM
 """
-<<<<<<< HEAD
 mock_pebble_services = ('{"services":{'
                         '"rsyslogd":{"name":"rsyslogd","startup":"enabled","current":"active","current-since":"2026-10-06T10:40:00Z"},'
                         '"snmpd":{"name":"snmpd","startup":"disabled","current":"active","current-since":"2026-10-06T10:40:01Z"},'
                         '"snmp-subagent":{"name":"snmp-subagent","startup":"disabled","current":"inactive"}}}')
-=======
 
 mock_dhcp_relay_supervisorctl_output = """
 dhcp-relay:dhcprelayd        RUNNING   pid 100, uptime 1:00:00
@@ -81,7 +79,6 @@ mock_dhcp_relay_supervisorctl_output_no_group_members = """
 rsyslogd                     RUNNING   pid 50, uptime 0:00:01
 supervisor-proc-exit-listener RUNNING   pid 51, uptime 0:00:01
 """
->>>>>>> sonic-net/202605
 device_info.get_platform = MagicMock(return_value='unittest')
 
 device_runtime_metadata = {"DEVICE_RUNTIME_METADATA": {"ETHERNET_PORTS_PRESENT":True}}
