@@ -8,15 +8,16 @@
 
 ```mermaid
 flowchart TD
-    A["sync_upstream.py start: 选点 / 归档 public GHCR / 子模块分流 / 建 -raw PR / 静默扫描"]
+    A0["(推荐) start --dry-run + AI 预审冲突子模块, 确定 --defork 清单"]
+    A["sync_upstream.py start [--defork ...]: 选点 / 归档 public GHCR / 子模块分流 / 建 -raw PR / 静默扫描"]
     B["产出 sync-state.json + handoff.md + 本地 worktree"]
     C{"有冲突 / 去分叉 / 静默适配?"}
-    D["可选 AI Skill: 解冲突 / 确认去分叉 / 补 Resolute 和 rock 适配 / 开 -review PR"]
+    D["AI Skill: 解冲突 / 去分叉 / 补 Resolute 和 rock 适配 / 开 -review PR / 勾选 checklist"]
     E["人工评审并合入子模块与 sonic-mgmt PR"]
-    F["sync_upstream.py refresh --commit + verify: 对齐 gitlink 与 sonic-mgmt.ref"]
+    F["sync_upstream.py refresh --commit + verify + AI 更新 checklist"]
     G["评审合入主仓 -review -> -raw -> 202605_resolute"]
 
-    A --> B --> C
+    A0 --> A --> B --> C
     C -- "是" --> D --> E
     C -- "否" --> E
     E --> F --> G
@@ -95,6 +96,7 @@ sync_upstream.py start \
   [--workdir PATH] \
   [--oci-repo ghcr.io/canonical/sonic-vs-upstream] \
   [--git-protocol ssh|https] \
+  [--defork SUBMODULE_PATH]... \
   [--skip-archive] \
   [--dry-run]
 ```
@@ -103,7 +105,8 @@ sync_upstream.py start \
 - `--mgmt-repo`：默认探测 `<sbi-repo-parent>/sonic-mgmt`；若未找到且未显式传入则报错退出，避免静默漏掉 `sonic-mgmt`。
 - `--workdir`：默认 `<sbi-repo-parent>/scratch/sync-<YYYYMM>`（若目录已有状态文件则自动进入幂等续跑）。
 - `--git-protocol`：默认 `ssh`，用于构造向 `canonical/<repo>` 推送时的 push URL（`git@github.com:canonical/<repo>.git`），同时 `.gitmodules` 内仍保持 `https://`。
-- `--dry-run`：完整执行前置检查、选点、public GHCR 匿名存在性查询、全部本地试合并与静默适配扫描，输出完整报告与 `sync-state.json`（标记 `dry_run: true`），**零下载、零 push、零 `gh pr create`**。
+- `--defork SUBMODULE_PATH`（可重复）：跳过该子模块 fork 的远端推送与建 PR，直接标记为 `defork_candidate`（`selected_by_flag: true`），留待主仓 `-review` 分支改回上游 `.gitmodules` URL 与 gitlink。典型用法是先跑 `--dry-run`，由 AI 检查冲突子模块的历史提交与 diff 后，在正式执行 `start` 时对确认可去分叉的子模块（例如仅剩上游已覆盖依赖升级的 `src/sonic-gnmi`）显式传入。
+- `--dry-run`：完整执行前置检查、选点、public GHCR 匿名存在性查询、全部本地试合并与静默适配扫描，输出完整报告与 `sync-state.json`（标记 `dry_run: true`）。所有临时试合并均在 detached worktree 中完成并在 `finally` 清理，**零下载、零 push、零 `gh pr create`、零分支与 worktree 残留**；同时保留 `<workdir>/sub-cache/*.git` 与冲突子模块的 `prior_canonical_commits`，便于 AI 预审去分叉。
 
 ### `archive`（独立归档 / 补归档）
 ```bash
@@ -136,7 +139,7 @@ sync_upstream.py refresh --workdir PATH [--commit]
 sync_upstream.py verify --workdir PATH [--local-only]
 ```
 在 `<workdir>/sbi-review` 中依次执行 5 项检查：
-1. 运行主仓 `scripts/submodule-ff-audit.sh <target_sha>`（在刷新子模块远端后），要求退出码为 0（传入 `--local-only` 时对尚有未合入冲突 PR 的子模块仅做告警不阻断）。
+1. 运行主仓 `scripts/submodule-ff-audit.sh <target_sha>`，并直接借助 `<workdir>/sub-cache` 校验全部变更子模块 gitlink 的祖先关系与远端 `canonical/202605_resolute` 可达性（避免干净 worktree 中未初始化子模块被跳过），要求退出码为 0（传入 `--local-only` 时对尚有未合入冲突 PR 的子模块仅做告警不阻断）。
 2. 扫描 `raw..HEAD` 改动文件及当前工作树，确认不存在未清理的 git 冲突标记（`^<<<<<<< `, `^=======$`, `^>>>>>>> `）。
 3. 校验 `.gitmodules` 所有 `*.url` 均以 `https://` 开头。
 4. 若 `.github/testflinger/t0/config/sonic-mgmt.ref` 存在，校验其为合法 40 位 SHA 且在 `canonical/sonic-mgmt:202605_resolute` 上可达并包含本次目标 `<mgmt_upstream_sha>`（`--local-only` 且 `sonic-mgmt` PR 尚未合入时仅做告警）。
@@ -190,15 +193,17 @@ sync_upstream.py verify --workdir PATH [--local-only]
 
 ```mermaid
 flowchart TD
-    S["子模块 ours_sha != up_sha"] --> Q1{"up_sha 已是 ours_sha 祖先?"}
-    Q1 -- "是" --> C1["upstream_ancestor: 跳过"]
+    S["子模块路径"] --> Q0{"显式传入 --defork?"}
+    Q0 -- "是" --> C4["defork_candidate: 不推送, 交主仓去分叉"]
+    Q0 -- "否" --> Q1{"ours_sha == up_sha 或 up_sha 已是 ours_sha 祖先?"}
+    Q1 -- "是" --> C1["跳过 / upstream_ancestor"]
     Q1 -- "否" --> Q2{"非 Canonical fork 或零私有提交?"}
     Q2 -- "是" --> C2["behind_ff: 仅记录 up_sha 待主仓前进"]
-    Q2 -- "否" --> M["在 worktree 基于 canonical/202605_resolute 试合并 up_sha"]
+    Q2 -- "否" --> M["在 detached worktree 基于 canonical/202605_resolute 试合并 up_sha"]
     M --> Q3{"合并是否零冲突?"}
-    Q3 -- "否" --> C5["conflict: 走 4.1 叠栈原语"]
+    Q3 -- "否" --> C5["conflict: 记录历史提交并走 4.1 叠栈原语"]
     Q3 -- "是" --> Q4{"git diff up_sha..HEAD 为空?"}
-    Q4 -- "是" --> C4["defork_candidate: 不推送, 交 AI 确认去分叉"]
+    Q4 -- "是" --> C4
     Q4 -- "否" --> C3["clean_merge: 直推 canonical/202605_resolute"]
 ```
 
@@ -207,8 +212,8 @@ flowchart TD
 | `upstream_ancestor` | `merge-base --is-ancestor <up_sha> <ours_sha>` 成立 | 跳过 |
 | `behind_ff` | 非 Canonical fork；或零私有提交（`ours_sha` 是 `up_sha` 祖先，如 `sonic-host-services`） | 不推子模块仓，记录 `new_sha = <up_sha>` 供主仓前进 gitlink |
 | `clean_merge` | Canonical fork；基于远端 `canonical/<sub>:202605_resolute` 最新 HEAD（已含 `up_sha` 则复用）试合并零冲突且 `git diff <up_sha> HEAD` **非空** | 走 4.1 直合，直接推送 `canonical/<sub>:202605_resolute`（已包含则跳过 push），记录 `new_sha` |
-| `defork_candidate` | Canonical fork；合并零冲突但 `git diff <up_sha> HEAD` **为空**（上游已吸收我方全部差异，如 `sonic-gnmi`） | **不推送**；记录原提交列表与 `<up_sha>` 交由 AI skill 确认是否去分叉回上游 URL |
-| `conflict` | Canonical fork；合并存在冲突（如 `sonic-mgmt-framework`、`sonic-sairedis`） | 走 4.1 叠栈原语（worktree 放 `<workdir>/sub-{raw,review}/<name>`） |
+| `defork_candidate` | ① 命令行显式传入 `--defork <path>`（例如 dry-run 审查后确认上游已覆盖依赖升级的 `src/sonic-gnmi`）；或 ② 合并零冲突但 `git diff <up_sha> HEAD` **为空** | **不推送、不建子模块 PR**；记录 `<up_sha>`、上游 URL 与原提交列表，交由主仓 `-review` 去分叉回上游 URL |
+| `conflict` | Canonical fork；合并存在冲突且未被 `--defork` 选中（如 `sonic-mgmt-framework`、`sonic-sairedis`） | 记录 `cache_repo` 与 `prior_canonical_commits`（便于 `--dry-run` 预审去分叉），并走 4.1 叠栈原语（worktree 放 `<workdir>/sub-{raw,review}/<name>`） |
 
 ### 4.4 阶段 3：`sonic-mgmt` 同步（`sonic_mgmt.py`）
 1. Fetch `--mgmt-repo` 的 Canonical 与上游 remote，确定 `target_mgmt_sha`（`--mgmt-sha` 或上游 `202605` HEAD）；若已是 `canonical/202605_resolute` 祖先则标记 `up_to_date` 跳过。
@@ -223,13 +228,15 @@ flowchart TD
 
 ## 5. 静默适配扫描（`mirror_scan.py`）
 
-针对「上游改动未触发 git 文本冲突，但 Resolute / rock 侧需要同步跟进」的历史高频回归，`start` 对 `old_merge_base..target_sha` 运行两层扫描：
+针对「上游改动未触发 git 文本冲突，但 Resolute / rock / pebble 侧需要同步跟进」的历史高频回归，`start` 对 `old_merge_base..target_sha` 运行两层共 6 条规则扫描：
 
-1. **规则映射层（跨文件对应关系）**：
-   - **Trixie → Resolute 镜像**：任意变更路径匹配 `(?P<prefix>.+)-trixie/(?P<rest>.+)`，且主仓 `canonical/202605_resolute` 存在 `<prefix>-resolute/<rest>` 或目录 `<prefix>-resolute/`（自动覆盖 `sonic-slave-resolute`、`docker-base-resolute`、`docker-config-engine-resolute` 等）。
-   - **Docker → Rock 镜像**：任意变更路径位于 `dockers/<name>/` 下（且不是 `rockcraft.yaml` 本身），且主仓存在 `dockers/<name>/rockcraft.yaml`（自动捕捉 `Dockerfile.j2` 新增依赖包或启动脚本新增工具依赖，如 `libyaml-cpp0.8`、`coreutils_mv-bin`）。
-   - **Supervisord-utilities-rs → Pebble 适配**：`src/sonic-supervisord-utilities-rs/` 下非 `pebble_mode.rs` 文件有变更 → 标出 `src/sonic-supervisord-utilities-rs/src/pebble_mode.rs`。
-2. **双边同改无冲突层（语义冲突预警）**：
+1. **规则映射层（跨文件对应关系，5 条规则）**：
+   - **`trixie_to_resolute`**：任意路径（目录名**或文件名**）包含 `-trixie` 时，检查主仓 `canonical/202605_resolute` 是否存在对应 `-resolute` 文件或目录（覆盖 `sonic-slave-resolute/*`、`dockers/docker-*-resolute/*`、`rules/docker-*-resolute.{mk,dep}` 以及 `platform/template/docker-{syncd,gbsyncd}-resolute.mk`）。
+   - **`docker_to_rock`**：扫描主仓 `canonical/202605_resolute` 中所有包含 `rockcraft.yaml` 的目录（同时覆盖 `dockers/*` 与 `platform/*/*`，如 `platform/broadcom/docker-syncd-brcm/rockcraft.yaml`）；目录内除 `rockcraft.yaml`、`pebble-layer.j2`、`*-layer.yaml` 外的任意上游变更均标出该 `rockcraft.yaml`（捕捉 `Dockerfile.j2` 新增依赖包或启动脚本新增工具依赖，如 `libyaml-cpp0.8`、`coreutils_mv-bin`）。
+   - **`rules_to_rock`**：`rules/docker-<name>.{mk,dep}` 有上游变更且主仓存在同名 `docker-<name>` 的 `rockcraft.yaml` → 标出对应 `rockcraft.yaml`（捕捉规则层新增 deb 依赖或产物打包变动）。
+   - **`supervisord_to_pebble_layer`**：上游修改 `supervisord.conf` / `supervisord.conf.j2` / `start.sh` / `critical_processes` 且同目录存在 `pebble-layer.j2` 或 `*-layer.yaml` → 标出对应 Pebble layer 配置（捕捉进程启动命令、参数或关键进程清单变化）。
+   - **`supervisord_rs_to_pebble`**：`src/sonic-supervisord-utilities-rs/` 下非 `pebble_mode.rs` 文件有变更 → 标出 `src/sonic-supervisord-utilities-rs/src/pebble_mode.rs`。
+2. **双边同改无冲突层（`both_touched_clean` 语义冲突预警）**：
    - 取 `diff(old_merge_base..canonical/202605_resolute)` 与 `diff(old_merge_base..target_sha)` 的文件路径交集，排除已在主仓 `conflicts` 中的路径及子模块 gitlink（如 `build_debian.sh`、`files/build_templates/sonic_debian_extension.j2`、`rules/*.mk` 等双边均有改动但 git 静默合并成功的路径）。
 
 每条候选记录输出 `{upstream_path, target_path, rule, commits: ["<sha10> <subject>", ...]}`，写入 `sync-state.json` 并按规则分组渲染进 `handoff.md`。
@@ -281,6 +288,8 @@ flowchart TD
       "raw_pr_url": "https://github.com/canonical/sonic-sairedis/pull/3",
       "worktree_raw": ".../sub-raw/sonic-sairedis",
       "worktree_review": ".../sub-review/sonic-sairedis",
+      "cache_repo": ".../sub-cache/src__sonic-sairedis.git",
+      "prior_canonical_commits": ["1234567 build(resolute): ..."],
       "conflicts": [{"path": "pyext/py3/Makefile.am", "kind": "UU"}]
     }
   },
@@ -333,9 +342,12 @@ flowchart TD
 
 `~/.claude/skills/sonic-upstream-sync/SKILL.md` 作为可选的 AI 接力层，面向「需要解冲突、判断是否去分叉或补 Resolute/rock 适配 PR」的场景：
 
-1. **入口判断**：
-   - 若用户传入已有 `<workdir>`，直接读取 `sync-state.json` 与 `handoff.md` 并运行 `sync_upstream.py status --workdir <workdir>`；
-   - 若用户尚未跑机械阶段，先确认参数（或直接运行 `sync_upstream.py start`），再展示本轮待办摘要。
+1. **dry-run 预审与机械 `start`（或加载既有状态）**：
+   - 若用户传入已执行过正式 `start` 的 `<workdir>`，直接读取 `sync-state.json` 与 `handoff.md` 并运行 `sync_upstream.py status --workdir <workdir>`，汇总待办；
+   - 若尚未运行机械阶段（推荐流程）：
+     1. 确认 `--sbi-repo`、`--mgmt-repo`、`--label` 等参数后，先执行 `sync_upstream.py start ... --dry-run`（零远端推送、零 PR、零 worktree 残留）；
+     2. 逐个检查 `handoff.md` 中 `### Conflicting Submodules` 列出的 `prior_canonical_commits` 与 `<cache_repo>` 内的真实提交 diff，判断上游是否已实质覆盖我方改动从而可直接去分叉（不必为可去分叉子模块开 PR）；对非显然的去分叉向用户确认；
+     3. 正式运行 `sync_upstream.py start ... --defork <path> ...`，跳过已确认去分叉子模块的推仓与建 PR。
 2. **优先处理有冲突的子模块**：
    - 逐个进入 `<workdir>/sub-review/<name>`，阅读冲突上下文与 Resolute 侧既有提交历史，保留双方意图解冲突；
    - 跑该子模块最窄本地校验（语法/单测），提交 `sync: resolve <label> merge conflicts`，推送 `sync/<label>-review` 并开叠栈 PR（`sync/<label>-review` → `sync/<label>-raw`）。
@@ -343,16 +355,17 @@ flowchart TD
    - 在 `<workdir>/mgmt-review` 解冲突、跑受影响 pytest、推送 `sync/<label>-review` 并开叠栈 PR。
 4. **处理主仓冲突、去分叉与 gitlink 更新**：
    - 在 `<workdir>/sbi-review` 逐条解 `superrepo.conflicts`，严格遵守 `AGENTS.md`（保留 Resolute pinned 依赖、`.gitmodules` 全 `https://` 且原地修改 section）；
-   - 对每个 `defork_candidate` 核查 `git log <old_up>..<ours>` 确认上游确实已完整吸收功能改动，确认后在 `.gitmodules` 改回 `upstream_url` 并将 gitlink 更新为 `<upstream_sha>`；
+   - 对每个 `defork_candidate` 核查历史提交确认上游确实已完整吸收功能改动后，在 `.gitmodules` 改回 `upstream_url` 并将 gitlink 更新为 `<upstream_sha>`；
    - 将所有 `clean_merge`、`behind_ff` 与已去分叉子模块的 gitlink 一并纳入第 1 笔 `sync: resolve merge conflicts and bump synced submodule gitlinks` 提交。
 5. **逐项核查 `mirror_candidates`**：
-   - 按 `handoff.md` 清单查看每条上游 commit diff，判断 Resolute/rock 侧是否需要同步跟进；
+   - 按 `handoff.md` 分组清单逐条检查 6 类规则（`trixie_to_resolute`、`docker_to_rock`、`rules_to_rock`、`supervisord_to_pebble_layer`、`supervisord_rs_to_pebble`、`both_touched_clean`）对应的上游 commit diff，判断 Resolute/rock/pebble 侧是否需要同步跟进；
    - 需要修改的按独立主题拆分提交（`build(resolute):` / `build(rock):` / `fix(rock):`），无需修改的在汇报中说明跳过理由。
-6. **局部验证并开主仓 `-review` PR**：
+6. **局部验证、开主仓 `-review` PR 并更新 Landing PR checklist**：
    - 对受影响组件运行最窄本地检查（如 `cargo test`、`pytest`、`bash -n`）并运行 `sync_upstream.py verify --workdir <workdir> --local-only`；
-   - 推送主仓 `sync/<label>-review` 并开叠栈 PR（`sync/<label>-review` → `sync/<label>-raw`），正文按「Conflict Resolutions」「Resolute & Rock Mirror Fixes」「Local Verification」三段生成。
+   - 推送主仓 `sync/<label>-review` 并开叠栈 PR（`sync/<label>-review` → `sync/<label>-raw`），正文按「Conflict Resolutions」「Resolute & Rock Mirror Fixes」「Local Verification」三段生成；
+   - 通过 `gh pr view <url> --json body -q .body` + `gh pr edit <url> --body-file -` 更新主仓 Draft Landing PR 正文，补充新开的 `-review` PR 链接并勾选已完成项（`[x]`）。
 7. **合后收口**：
-   - 冲突子模块 PR 与 `sonic-mgmt` PR 合入后，再次调用 skill 执行 `sync_upstream.py refresh --workdir <workdir> --commit` + `sync_upstream.py verify --workdir <workdir>`，确认全绿后推送更新主仓 `-review` PR。
+   - 冲突子模块 PR 与 `sonic-mgmt` PR 合入后，再次调用 skill 执行 `sync_upstream.py refresh --workdir <workdir> --commit` + `sync_upstream.py verify --workdir <workdir>`，确认全绿后推送更新主仓 `-review` PR，并再次通过 `gh pr edit` 勾选 Landing PR 中已合入的依赖 PR、`refresh` 与 `verify` 条目。
 
 ---
 
@@ -360,14 +373,16 @@ flowchart TD
 
 1. **单元测试（`scripts/tests/`）**：
    - `test_archive_upstream_vs.py`：覆盖 AzDO `official.vs` 构建查询、URL 派生、ORAS raw OCI 推送命令组装、可达 commit 选点（跳过不可达/过旧构建）、public GHCR 匿名已存在跳过、`oras` 缺失回退 `docker` 命令行组装、public 可见性核验（`public` 通过与非 `public` 告警）、以及非法 SHA/build-id 校验。
-   - `test_mirror_scan.py`：覆盖 `*-trixie -> *-resolute`、`dockers/<dir> -> rockcraft.yaml`、`sonic-supervisord-utilities-rs -> pebble_mode.rs` 以及双边同改无冲突交集（确认排除冲突文件和 gitlink）。
+   - `test_mirror_scan.py`：覆盖全部 6 类规则（目录及文件名 `*-trixie -> *-resolute`、`dockers/*` 与 `platform/*/*` 下的 `rockcraft.yaml`、`rules/docker-*.{mk,dep} -> rockcraft.yaml`、`supervisord.conf*/start.sh/critical_processes -> pebble-layer.j2 / *-layer.yaml`、`sonic-supervisord-utilities-rs -> pebble_mode.rs` 以及双边同改无冲突交集，并确认排除冲突文件和 gitlink）。
    - `test_state_and_pr_body.py`：覆盖 `sync-state.json` 原子读写、`handoff.md` 渲染、主仓 Landing PR checklist 组装（含五类子模块与 `sonic-mgmt` 链接）。
 2. **本地裸仓全链路集成测试（`test_sync_integration.py`）**：
-   - 在 `tempfile.TemporaryDirectory` 内构建全套真实本地裸仓库（模拟 `sonic-net` 与 `canonical` 的主仓、`sonic-mgmt` 以及 5 个分别对应 `same`、`behind_ff`、`clean_merge`、`defork_candidate`、`conflict` 的子模块），并在临时 `PATH` 中注入记录调用参数的 mock `gh` 与 mock `oras` stub：
-     - 验证 `start --dry-run`：零远端引用变化、零 PR 创建、五分类与静默适配清单完全准确；
+   - 在 `tempfile.TemporaryDirectory` 内构建全套真实本地裸仓库（模拟 `sonic-net` 与 `canonical` 的主仓、`sonic-mgmt` 以及 5 个分别对应 `same`、`behind_ff`、`clean_merge`、`defork_candidate`、`conflict` 的子模块），并在临时 `PATH` 中注入记录调用参数的 mock `gh`：
+     - 验证 `start --dry-run`：零远端引用变化、零 PR 创建、零分支/worktree 残留、五分类与静默适配清单准确、且冲突子模块包含 `prior_canonical_commits` 与 `cache_repo`；
      - 验证 `start` 完整执行：零冲突子模块已推上假 `canonical/<sub>:202605_resolute`；`defork_candidate` 未被盲推；冲突子模块与主仓 `-raw` 提交中文本保留冲突标记、`UD`/`DU` 冲突保留内容并记录类型、冲突 gitlink 保持 `ours`；`sonic-mgmt` 零冲突 PR 与主仓 Draft Landing PR 均按预期创建；
+     - 验证 `start --defork <path>`：跳过被显式指定去分叉的冲突子模块推仓与建 PR，记录 `selected_by_flag: true` 并在 `handoff.md` 标明；
+     - 验证全零冲突场景的 `single` 模式分支与 Draft PR 创建；
      - 验证二次重跑 `start` 幂等：零重复 push、零重复 `gh pr create`；
      - 模拟冲突子模块 PR 与 `sonic-mgmt` PR 合入假远端 `202605_resolute`、并在主仓 `-review` 解完冲突且手工去分叉 `defork_candidate` 后，验证 `refresh --commit` 准确更新冲突子模块 gitlink 与 `sonic-mgmt.ref`、同时不覆盖已被去分叉的子模块；
      - 验证 `verify`：在残留冲突标记、非 https URL、子模块未对齐时各返回 1 并指出具体原因，全部修正后返回 0。
 3. **真实仓库只读冒烟验证**：
-   - 实现完成并通过全部单测/集成测试后，对本机 `/home/sheldon-qi/sonic-buildimage-resolute` 与 `/home/sheldon-qi/sonic-mgmt` 运行一次 `sync_upstream.py start --dry-run`（使用 `b67580123d8af1b24b1ea4bf7fa5a464104316e2` 或最新 `202605` 构建），核对分类结果、静默适配清单与 12 月真实同步结果一致，且不触碰任何远端状态。
+   - 对本机 `/home/sheldon-qi/sonic-buildimage-resolute` 与 `/home/sheldon-qi/sonic-mgmt` 运行 `sync_upstream.py start --dry-run`（含 `--defork` 验证），核对五分类、冲突子模块 `prior_canonical_commits` 与静默适配清单，确认与 12 月真实同步结果一致且零远端修改、零 worktree 残留。

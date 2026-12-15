@@ -8,15 +8,16 @@ Picking an upstream commit with a succeeded `official.vs` build, archiving `soni
 
 ```mermaid
 flowchart TD
-    A["sync_upstream.py start: pick SHA / archive public GHCR / triage submodules / open -raw PRs / mirror scan"]
+    A0["(Recommended) start --dry-run + AI inspects conflicting submodules to decide --defork"]
+    A["sync_upstream.py start [--defork ...]: pick SHA / archive public GHCR / triage submodules / open -raw PRs / mirror scan"]
     B["Write sync-state.json + handoff.md + isolated worktrees"]
     C{"Conflicts, de-forks, or mirror fixes?"}
-    D["Optional AI Skill: resolve conflicts / confirm de-forks / add Resolute and rock fixes / open -review PRs"]
+    D["AI Skill: resolve conflicts / de-fork / add Resolute and rock fixes / open -review PRs / update checklist"]
     E["Review and merge submodule and sonic-mgmt PRs"]
-    F["sync_upstream.py refresh --commit + verify: align gitlinks and sonic-mgmt.ref"]
+    F["sync_upstream.py refresh --commit + verify + AI updates checklist"]
     G["Review and merge super-repo -review -> -raw -> 202605_resolute"]
 
-    A --> B --> C
+    A0 --> A --> B --> C
     C -- "Yes" --> D --> E
     C -- "No" --> E
     E --> F --> G
@@ -95,6 +96,7 @@ sync_upstream.py start \
   [--workdir PATH] \
   [--oci-repo ghcr.io/canonical/sonic-vs-upstream] \
   [--git-protocol ssh|https] \
+  [--defork SUBMODULE_PATH]... \
   [--skip-archive] \
   [--dry-run]
 ```
@@ -103,7 +105,8 @@ sync_upstream.py start \
 - `--mgmt-repo`: defaults to sibling `<sbi-repo-parent>/sonic-mgmt`; fails fast if not found and not explicitly provided so `sonic-mgmt` is never silently skipped.
 - `--workdir`: defaults to `<sbi-repo-parent>/scratch/sync-<YYYYMM>` (re-running against an existing workdir resumes idempotently).
 - `--git-protocol`: defaults to `ssh` for Canonical push URLs (`git@github.com:canonical/<repo>.git`) while keeping `.gitmodules` entries `https://`.
-- `--dry-run`: runs preflight checks, target selection, anonymous public GHCR existence probe, all local trial merges, and silent-mirror scanning; writes the report and `sync-state.json` (`dry_run: true`) with **zero downloads, zero pushes, and zero `gh pr create` calls**.
+- `--defork SUBMODULE_PATH` (repeatable): skips remote push and PR creation for that submodule fork and records it as `defork_candidate` (`selected_by_flag: true`) so `.gitmodules` and its gitlink can be repointed back to upstream on the super-repo `-review` branch. Typically used after an initial `--dry-run` where the AI inspects conflicting submodules' commit history and diffs to identify forks whose delta upstream has already superseded (such as `src/sonic-gnmi`).
+- `--dry-run`: runs preflight checks, target selection, anonymous public GHCR existence probe, all local trial merges, and silent-mirror scanning; writes the report and `sync-state.json` (`dry_run: true`). All trial merges execute in temporary detached worktrees cleaned up in `finally`, leaving **zero downloads, zero pushes, zero `gh pr create` calls, and zero leftover branches or worktrees**, while retaining `<workdir>/sub-cache/*.git` and conflicting submodules' `prior_canonical_commits` for AI de-fork review.
 
 ### `archive` (Standalone Archive / Re-archive)
 ```bash
@@ -136,7 +139,7 @@ Run after conflicting submodule PRs and/or the `sonic-mgmt` PR merge into their 
 sync_upstream.py verify --workdir PATH [--local-only]
 ```
 Runs 5 checks against `<workdir>/sbi-review`:
-1. Runs `scripts/submodule-ff-audit.sh <target_sha>` (after refreshing submodule remotes) and requires exit code 0 (with `--local-only`, submodules whose conflict PR is still open emit a warning instead of failing).
+1. Runs `scripts/submodule-ff-audit.sh <target_sha>` and directly audits every changed submodule gitlink's ancestry and remote `canonical/202605_resolute` reachability via `<workdir>/sub-cache` (avoiding uninitialized-submodule skips in fresh worktrees), requiring exit code 0 (with `--local-only`, submodules whose conflict PR is still open emit a warning instead of failing).
 2. Scans files changed in `raw..HEAD` and the working tree for leftover git conflict markers (`^<<<<<<< `, `^=======$`, `^>>>>>>> `).
 3. Verifies every `*.url` in `.gitmodules` starts with `https://`.
 4. If `.github/testflinger/t0/config/sonic-mgmt.ref` exists, verifies it holds a valid 40-char SHA reachable on `canonical/sonic-mgmt:202605_resolute` that contains `<mgmt_upstream_sha>` (with `--local-only` while the `sonic-mgmt` PR is still open, warns instead of failing).
@@ -190,15 +193,17 @@ Submodules, `sonic-mgmt`, and the super-repo share one merge and stacked-PR prim
 
 ```mermaid
 flowchart TD
-    S["Submodule ours_sha != up_sha"] --> Q1{"Is up_sha an ancestor of ours_sha?"}
-    Q1 -- "Yes" --> C1["upstream_ancestor: skip"]
+    S["Submodule path"] --> Q0{"Explicitly passed via --defork?"}
+    Q0 -- "Yes" --> C4["defork_candidate: do not push; de-fork in super-repo"]
+    Q0 -- "No" --> Q1{"ours_sha == up_sha or up_sha is ancestor of ours_sha?"}
+    Q1 -- "Yes" --> C1["skip / upstream_ancestor"]
     Q1 -- "No" --> Q2{"Not a Canonical fork or 0 Canonical commits?"}
     Q2 -- "Yes" --> C2["behind_ff: record up_sha for gitlink bump"]
-    Q2 -- "No" --> M["Trial merge up_sha onto canonical/202605_resolute in worktree"]
+    Q2 -- "No" --> M["Trial merge up_sha onto canonical/202605_resolute in detached worktree"]
     M --> Q3{"Zero merge conflicts?"}
-    Q3 -- "No" --> C5["conflict: run 4.1 stacked primitive"]
+    Q3 -- "No" --> C5["conflict: record prior commits and run 4.1 stacked primitive"]
     Q3 -- "Yes" --> Q4{"git diff up_sha..HEAD empty?"}
-    Q4 -- "Yes" --> C4["defork_candidate: do not push; hand to AI"]
+    Q4 -- "Yes" --> C4
     Q4 -- "No" --> C3["clean_merge: push directly to canonical/202605_resolute"]
 ```
 
@@ -207,8 +212,8 @@ flowchart TD
 | `upstream_ancestor` | `merge-base --is-ancestor <up_sha> <ours_sha>` | Skip |
 | `behind_ff` | Not a Canonical fork, or 0 Canonical commits ahead (`ours_sha` is an ancestor of `up_sha`, e.g. `sonic-host-services`) | No submodule push; record `new_sha = <up_sha>` for super-repo gitlink fast-forward |
 | `clean_merge` | Canonical fork; starts from latest remote `canonical/<sub>:202605_resolute` HEAD (reused if already containing `up_sha`), merges cleanly AND `git diff <up_sha> HEAD` is **non-empty** | Run 4.1 direct merge and push directly to `canonical/<sub>:202605_resolute` (skip push if already present); record `new_sha` |
-| `defork_candidate` | Canonical fork; merges cleanly AND `git diff <up_sha> HEAD` is **empty** (upstream superseded all Canonical delta, e.g. `sonic-gnmi`) | Do **not** push; record prior Canonical commits and `<up_sha>` for AI confirmation to de-fork `.gitmodules` back to upstream |
-| `conflict` | Canonical fork; merge produces conflicts (e.g. `sonic-mgmt-framework`, `sonic-sairedis`) | Run 4.1 stacked primitive (worktrees at `<workdir>/sub-{raw,review}/<name>`) |
+| `defork_candidate` | (a) Explicitly passed via `--defork <path>` (e.g. `src/sonic-gnmi` after dry-run review confirms upstream superseded Canonical's delta); or (b) merges cleanly AND `git diff <up_sha> HEAD` is **empty** | Do **not** push or open a submodule PR; record `<up_sha>`, upstream URL, and prior Canonical commits for de-forking in super-repo `-review` |
+| `conflict` | Canonical fork; merge produces conflicts and is not selected via `--defork` (e.g. `sonic-mgmt-framework`, `sonic-sairedis`) | Record `cache_repo` and `prior_canonical_commits` (for dry-run de-fork inspection) and run 4.1 stacked primitive (worktrees at `<workdir>/sub-{raw,review}/<name>`) |
 
 ### 4.4 Stage 3: `sonic-mgmt` Sync (`sonic_mgmt.py`)
 1. Fetches Canonical and upstream remotes in `--mgmt-repo` and resolves `target_mgmt_sha` (`--mgmt-sha` or upstream `202605` HEAD); if already an ancestor of `canonical/202605_resolute`, marks `up_to_date` and skips.
@@ -223,13 +228,15 @@ Merges `<target_sha>` inside `<workdir>/sbi-raw` from `canonical/202605_resolute
 
 ## 5. Silent-Mirror Scanner (`mirror_scan.py`)
 
-To catch upstream updates that merge cleanly without textual conflicts yet require follow-up in Resolute or rock files, `start` runs a two-layer scan across `old_merge_base..target_sha`:
+To catch upstream updates that merge cleanly without textual conflicts yet require follow-up in Resolute, rock, or Pebble files, `start` runs a two-layer scan with 6 rules across `old_merge_base..target_sha`:
 
-1. **Rule-based cross-file mirror layer**:
-   - **Trixie → Resolute pairs**: any changed path matching `(?P<prefix>.+)-trixie/(?P<rest>.+)` where `<prefix>-resolute/<rest>` or directory `<prefix>-resolute/` exists in `canonical/202605_resolute` (covers `sonic-slave-resolute`, `docker-base-resolute`, `docker-config-engine-resolute`, etc.).
-   - **Docker → Rock pairs**: any changed path under `dockers/<name>/` (excluding `rockcraft.yaml` itself) where `dockers/<name>/rockcraft.yaml` exists in `canonical/202605_resolute` (catches new runtime packages or script tools such as `libyaml-cpp0.8` and `coreutils_mv-bin`).
-   - **Supervisord-utilities-rs → Pebble listener**: any change under `src/sonic-supervisord-utilities-rs/` outside `pebble_mode.rs` flags `src/sonic-supervisord-utilities-rs/src/pebble_mode.rs`.
-2. **Both-touched clean-merge layer**:
+1. **Rule-based cross-file mirror layer (5 rules)**:
+   - **`trixie_to_resolute`**: any changed path containing `-trixie` (directory **or filename**) where the matching `-resolute` file or directory exists in `canonical/202605_resolute` (covers `sonic-slave-resolute/*`, `dockers/docker-*-resolute/*`, `rules/docker-*-resolute.{mk,dep}`, and `platform/template/docker-{syncd,gbsyncd}-resolute.mk`).
+   - **`docker_to_rock`**: indexes every directory owning a `rockcraft.yaml` in `canonical/202605_resolute` (both `dockers/*` and `platform/*/*`, e.g. `platform/broadcom/docker-syncd-brcm/rockcraft.yaml`); any changed path under that directory other than `rockcraft.yaml`, `pebble-layer.j2`, or `*-layer.yaml` flags its `rockcraft.yaml` (catches new runtime packages or script tools such as `libyaml-cpp0.8` and `coreutils_mv-bin`).
+   - **`rules_to_rock`**: any changed `rules/docker-<name>.{mk,dep}` whose matching `docker-<name>` owns a `rockcraft.yaml` flags that `rockcraft.yaml` (catches newly added deb dependencies or staged build outputs).
+   - **`supervisord_to_pebble_layer`**: any changed `supervisord.conf`, `supervisord.conf.j2`, `start.sh`, or `critical_processes` flags sibling `pebble-layer.j2` and `*-layer.yaml` files in the same directory (catches service command, argument, or critical-process changes).
+   - **`supervisord_rs_to_pebble`**: any change under `src/sonic-supervisord-utilities-rs/` outside `pebble_mode.rs` flags `src/sonic-supervisord-utilities-rs/src/pebble_mode.rs`.
+2. **Both-touched clean-merge layer (`both_touched_clean`)**:
    - Intersection of file paths changed in `old_merge_base..canonical/202605_resolute` and `old_merge_base..target_sha`, excluding super-repo `conflicts` and submodule gitlinks (flags files like `build_debian.sh`, `sonic_debian_extension.j2`, and `rules/*.mk` where git merged hunks cleanly but semantic conflicts may exist).
 
 Each finding records `{upstream_path, target_path, rule, commits: ["<sha10> <subject>", ...]}` in `sync-state.json` and renders grouped checklists into `handoff.md`.
@@ -281,6 +288,8 @@ Every update to `sync-state.json` writes a sibling temp file and calls `os.repla
       "raw_pr_url": "https://github.com/canonical/sonic-sairedis/pull/3",
       "worktree_raw": ".../sub-raw/sonic-sairedis",
       "worktree_review": ".../sub-review/sonic-sairedis",
+      "cache_repo": ".../sub-cache/src__sonic-sairedis.git",
+      "prior_canonical_commits": ["1234567 build(resolute): ..."],
       "conflicts": [{"path": "pyext/py3/Makefile.am", "kind": "UU"}]
     }
   },
@@ -333,13 +342,18 @@ Every update to `sync-state.json` writes a sibling temp file and calls `os.repla
 
 `~/.claude/skills/sonic-upstream-sync/SKILL.md` provides the optional AI layer for conflict resolution, de-fork confirmation, and Resolute/rock follow-up fixes:
 
-1. **Load context**: if given a `<workdir>`, read `sync-state.json` and `handoff.md` and run `sync_upstream.py status --workdir <workdir>`; if mechanical scaffolding has not run yet, confirm arguments (or invoke `sync_upstream.py start`) and summarize remaining work.
+1. **Dry-run triage & mechanical `start` (or load existing context)**:
+   - If given a `<workdir>` with an existing live `sync-state.json`, read `sync-state.json` and `handoff.md` and run `sync_upstream.py status --workdir <workdir>` to summarize remaining work.
+   - If mechanical scaffolding has not run yet (recommended flow):
+     1. Confirm `--sbi-repo`, `--mgmt-repo`, `--label`, etc., and run `sync_upstream.py start ... --dry-run` first (zero pushes, zero PRs, zero leftover worktrees).
+     2. Inspect `prior_canonical_commits` and actual diffs inside `<cache_repo>` for every submodule under `### Conflicting Submodules` to decide whether upstream has already superseded Canonical's delta so the fork can be dropped instead of opening a submodule PR; confirm non-obvious de-forks with the user.
+     3. Run the live `sync_upstream.py start ... --defork <path> ...` so confirmed de-forks skip remote push and PR creation.
 2. **Resolve conflicting submodules first**: work inside each `<workdir>/sub-review/<name>`, inspect Resolute-side commits alongside upstream changes, resolve conflicts preserving both intents, run the narrowest local test/lint, commit `sync: resolve <label> merge conflicts`, push `sync/<label>-review`, and open a stacked PR (`sync/<label>-review` → `sync/<label>-raw`).
 3. **Resolve `sonic-mgmt` conflicts (if any)**: resolve inside `<workdir>/mgmt-review`, run affected pytest targets, push `sync/<label>-review`, and open the stacked PR.
-4. **Resolve super-repo conflicts, de-forks, and gitlink bumps**: work inside `<workdir>/sbi-review` following `AGENTS.md` (keep Resolute pins, keep `.gitmodules` URLs `https://`, edit sections in place); inspect each `defork_candidate`'s commit history to confirm zero remaining functional delta before repointing `.gitmodules` to `upstream_url` and bumping its gitlink to `<upstream_sha>`; stage all `clean_merge`, `behind_ff`, and de-forked gitlinks together into the first commit `sync: resolve merge conflicts and bump synced submodule gitlinks`.
-5. **Audit `mirror_candidates`**: inspect upstream diffs for each candidate in `handoff.md`; author separate scoped commits (`build(resolute):`, `build(rock):`, `fix(rock):`) for required adaptations and explain why skipped items need no action.
-6. **Verify and open super-repo `-review` PR**: run the narrowest local checks (`cargo test`, `pytest`, `bash -n`) plus `sync_upstream.py verify --workdir <workdir> --local-only`, push `sync/<label>-review`, and open the stacked PR (`sync/<label>-review` → `sync/<label>-raw`) structured into Conflict Resolutions, Resolute & Rock Mirror Fixes, and Local Verification.
-7. **Post-merge wrap-up**: after submodule and `sonic-mgmt` PRs merge, invoke the skill again to run `sync_upstream.py refresh --workdir <workdir> --commit` and `sync_upstream.py verify --workdir <workdir>`, then push the updated `-review` branch.
+4. **Resolve super-repo conflicts, de-forks, and gitlink bumps**: work inside `<workdir>/sbi-review` following `AGENTS.md` (keep Resolute pins, keep `.gitmodules` URLs `https://`, edit sections in place); confirm each `defork_candidate` has zero remaining functional delta before repointing `.gitmodules` to `upstream_url` and bumping its gitlink to `<upstream_sha>`; stage all `clean_merge`, `behind_ff`, and de-forked gitlinks together into the first commit `sync: resolve merge conflicts and bump synced submodule gitlinks`.
+5. **Audit `mirror_candidates`**: walk through all 6 rule groups (`trixie_to_resolute`, `docker_to_rock`, `rules_to_rock`, `supervisord_to_pebble_layer`, `supervisord_rs_to_pebble`, `both_touched_clean`) in `handoff.md`; author separate scoped commits (`build(resolute):`, `build(rock):`, `fix(rock):`) for required adaptations and explain why skipped items need no action.
+6. **Verify, open super-repo `-review` PR & update Landing PR checklist**: run the narrowest local checks (`cargo test`, `pytest`, `bash -n`) plus `sync_upstream.py verify --workdir <workdir> --local-only`, push `sync/<label>-review`, open the stacked PR (`sync/<label>-review` → `sync/<label>-raw`) structured into Conflict Resolutions, Resolute & Rock Mirror Fixes, and Local Verification, and update the super-repo Draft Landing PR body (`gh pr view <url> --json body -q .body` + `gh pr edit <url> --body-file -`) to link the `-review` PRs and check off completed items (`[x]`).
+7. **Post-merge wrap-up**: after submodule and `sonic-mgmt` PRs merge, invoke the skill again to run `sync_upstream.py refresh --workdir <workdir> --commit` and `sync_upstream.py verify --workdir <workdir>`, push the updated `-review` branch, and update the super-repo Draft Landing PR checklist via `gh pr edit` to check off merged dependency PRs, `refresh`, and `verify`.
 
 ---
 
@@ -347,14 +361,16 @@ Every update to `sync-state.json` writes a sibling temp file and calls `os.repla
 
 1. **Unit tests (`scripts/tests/`)**:
    - `test_archive_upstream_vs.py`: covers AzDO `official.vs` build queries, artifact URL derivation, ORAS raw OCI push command construction, git-reachable build selection (skipping unreachable/stale builds), anonymous public GHCR already-archived skip, `docker` fallback command construction when `oras` is absent, public visibility verification (both `public` pass and non-`public` warning), and invalid SHA / build-id rejection.
-   - `test_mirror_scan.py`: tests `*-trixie -> *-resolute`, `dockers/<dir> -> rockcraft.yaml`, `sonic-supervisord-utilities-rs -> pebble_mode.rs`, and the both-touched clean-merge intersection (verifying conflicts and gitlinks are excluded).
+   - `test_mirror_scan.py`: tests all 6 rules (directory and filename `*-trixie -> *-resolute`, `dockers/*` and `platform/*/*` `rockcraft.yaml`, `rules/docker-*.{mk,dep} -> rockcraft.yaml`, `supervisord.conf*/start.sh/critical_processes -> pebble-layer.j2 / *-layer.yaml`, `sonic-supervisord-utilities-rs -> pebble_mode.rs`, and the both-touched clean-merge intersection excluding conflicts and gitlinks).
    - `test_state_and_pr_body.py`: tests atomic `sync-state.json` I/O, `handoff.md` rendering, and Landing PR checklist generation across all five submodule categories plus `sonic-mgmt`.
 2. **Local bare-repo integration tests (`test_sync_integration.py`)**:
-   - Builds real local bare repositories inside `tempfile.TemporaryDirectory` simulating `sonic-net` and `canonical` for the super-repo, `sonic-mgmt`, and five submodules covering `same`, `behind_ff`, `clean_merge`, `defork_candidate`, and `conflict`, paired with mock `gh` and `oras` stubs on `PATH`:
-     - `start --dry-run`: asserts zero remote ref mutations, zero PR creations, accurate five-way triage, and expected `mirror_candidates`;
+   - Builds real local bare repositories inside `tempfile.TemporaryDirectory` simulating `sonic-net` and `canonical` for the super-repo, `sonic-mgmt`, and five submodules covering `same`, `behind_ff`, `clean_merge`, `defork_candidate`, and `conflict`, paired with a mock `gh` stub on `PATH`:
+     - `start --dry-run`: asserts zero remote ref mutations, zero PR creations, zero leftover branches/worktrees, accurate five-way triage, expected `mirror_candidates`, and `prior_canonical_commits` + `cache_repo` on conflicting submodules;
      - `start`: asserts clean fork pushed to fake `canonical/<sub>:202605_resolute`, `defork_candidate` untouched remotely, `-raw` commits preserve text conflict markers, `UD`/`DU` content preserved and recorded, conflicting gitlinks kept at `ours`, `sonic-mgmt` PR and super-repo Draft Landing PR created with full checklist;
+     - `start --defork <path>`: asserts explicitly de-forked conflicting submodule skips push and PR creation, records `selected_by_flag: true`, and renders accordingly in `handoff.md`;
+     - `single` mode: asserts fully clean sync creates single `sync/<label>` branch and Draft PR;
      - Re-running `start`: asserts idempotency (zero duplicate pushes or PRs);
      - Post-merge `refresh --commit`: after merging conflicting submodule and `sonic-mgmt` PRs in the fake remotes and resolving/de-forking in `-review`, asserts gitlink and `sonic-mgmt.ref` updates while preserving the manual de-fork;
      - `verify`: asserts exit 1 on leftover conflict markers, non-https `.gitmodules`, or unmerged submodules, and exit 0 once resolved.
 3. **Read-only live smoke test**:
-   - After unit and integration suites pass, run `sync_upstream.py start --dry-run` against the real local `/home/sheldon-qi/sonic-buildimage-resolute` and `/home/sheldon-qi/sonic-mgmt` repos (against `b67580123d8af1b24b1ea4bf7fa5a464104316e2` or latest `202605`) to confirm classification and silent-mirror output match the December 2026 sync without mutating any remote state.
+   - Runs `sync_upstream.py start --dry-run` (including `--defork`) against the real local `/home/sheldon-qi/sonic-buildimage-resolute` and `/home/sheldon-qi/sonic-mgmt` repos to confirm five-way classification, conflicting submodule `prior_canonical_commits`, and silent-mirror output match the December 2026 sync with zero remote mutations and zero leftover worktrees.
