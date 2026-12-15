@@ -250,4 +250,4 @@ Other packages currently mirrored/built from individual repos:
    - `ppa:tor-networking-team/nos` 页面顶部已展示完整的源码仓库索引表。
 3. **不越界范围**：
    - 不迁移 `henrymao-zz/*` 下已有个人仓库与个人 Recipe（先在 PPA Description 中如实登记，后续与维护者协商后再按本规范迁入团队名下）。
-   - 不在本次变更中删除 `canonical/sonic-buildimage` 内的 `x204y-*/modules` 遗留源码目录（留待新仓就绪后另提 PR 清理）。
+   - `canonical/sonic-buildimage` 现有 CX204Y PR 栈（#49–#51）已不再包含 `x204y-*/modules` 源码目录，本工作流不改动 `sonic-buildimage` 代码分支。

@@ -250,4 +250,4 @@ Other packages currently mirrored/built from individual repos:
    - `ppa:tor-networking-team/nos` displays the source repository index in its Launchpad description.
 3. **Out of scope**:
    - Migrating existing personal repos under `henrymao-zz/*` or `~henrymao` recipes into `canonical/` / `~tor-networking-team` (recorded as-is in the PPA description; migration can follow separately once coordinated with the maintainer).
-   - Removing duplicate `x204y-*/modules` source files from `canonical/sonic-buildimage` (separate follow-up PR once `canonical/asterfusion-platform-modules` is live).
+   - The current `canonical/sonic-buildimage` CX204Y PR stack (#49–#51) no longer contains any `x204y-*/modules` source directories; this effort does not modify `sonic-buildimage` code branches.
