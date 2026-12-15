@@ -218,7 +218,9 @@ def bullets(items):
 
 def render(summary):
     s, t, meta = summary, summary["totals"], summary["meta"]
-    out = ["## resolute-t0: %s" % s["title"], ""]
+    arch = meta.get("arch")
+    label = "resolute-t0 (%s)" % arch if arch and arch != "amd64" else "resolute-t0"
+    out = ["## %s: %s" % (label, s["title"]), ""]
     if s["infra"]:
         out += ["**Infrastructure problem:** %s" % s["infra"], ""]
     out += [table([[t["passed"], t["skipped"], t["failed"], t["error"], t["not_run_files"]]],

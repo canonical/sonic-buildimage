@@ -5,3 +5,4 @@ self-hosted-runner:
     - amd64
     - large
     - self-hosted-linux-amd64-noble-medium
+    - self-hosted-linux-arm64-resolute-large

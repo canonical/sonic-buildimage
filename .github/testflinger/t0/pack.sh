@@ -8,6 +8,7 @@ set -euo pipefail
 T0=$(dirname "$(readlink -f "$0")")
 tarball=$1
 ref=$(jq -r .ref <<< "$CTX")
+arch=$(jq -r '.arch // "amd64"' <<< "$CTX")
 rm -rf pack
 mkdir pack
 cp -a "$T0/agent" "$T0/machine" "$T0/testbed" "$T0/config" pack/
@@ -55,8 +56,10 @@ cp "$T0/verdict.py" pack/testbed/
 
 for id in $(gh run list -R "$REPO" -w resolute-t0.yml -s completed -L 10 --json databaseId --jq '.[].databaseId'); do
     rm -rf prev
-    if ! gh run download "$id" -R "$REPO" -p 'resolute-t0-*' -D prev 2>/dev/null; then
-        continue
+    if ! gh run download "$id" -R "$REPO" -p "resolute-t0-${arch}-*" -D prev 2>/dev/null; then
+        if [ "$arch" != amd64 ] || ! gh run download "$id" -R "$REPO" -p 'resolute-t0-[0-9a-f][0-9a-f]*' -D prev 2>/dev/null; then
+            continue
+        fi
     fi
     measured=$(find prev -name durations.json -size +2c -print -quit)
     if [ -z "$measured" ]; then

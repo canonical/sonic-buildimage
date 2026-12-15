@@ -1,8 +1,9 @@
-job_queue: sonic-ci
+job_queue: ${QUEUE}
 global_timeout: 43200
 output_timeout: 7200
 tags:
   - sonic-buildimage-t0
+  - "arch:${ARCH}"
   - "sha:${SHA12}"
   - "gh-run:${GH_RUN}"
 provision_data:
@@ -16,4 +17,4 @@ test_data:
     set -eu
     mkdir -p t0
     tar -xzf attachments/test/t0-harness.tar.gz -C t0
-    REPO='${REPO}' ARTIFACT_ID='${ARTIFACT_ID}' ARTIFACT_DIGEST='${ARTIFACT_DIGEST}' SCOPE='${SCOPE}' bash t0/agent/agent.sh
+    ARCH='${ARCH}' REPO='${REPO}' ARTIFACT_ID='${ARTIFACT_ID}' ARTIFACT_DIGEST='${ARTIFACT_DIGEST}' MGMT_TAG='${MGMT_TAG}' PTF_TAG='${PTF_TAG}' SCOPE='${SCOPE}' bash t0/agent/agent.sh

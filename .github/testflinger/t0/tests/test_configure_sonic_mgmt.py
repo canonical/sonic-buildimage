@@ -51,6 +51,26 @@ def test_set_server_appends_interpreter_once():
     assert cfg.set_server(out) == out
 
 
+def test_set_server_arm64_appends_overrides_once():
+    out = cfg.set_server("internal_mgmt_port: True\n", arch="arm64")
+    for line in (PY, "vm_seclabel: false", "ptf_modified: true",
+                 "vm_aarch64_uefi_code: /opt/aavmf/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd"):
+        assert line in out
+    assert cfg.set_server(out, arch="arm64") == out
+
+
+def test_set_ceos_updates_arm64_fields():
+    ceos = ("ceos_image_filename: cEOS-lab-4.32.5M.tar\n"
+            "ceos_image_orig: ceosimage:4.32.5M\n"
+            "ceos_image: ceosimage:4.32.5M-1\n")
+    out = cfg.set_ceos(ceos, "4.34.9.2M")
+    assert "ceos_image_filename: cEOSarm-lab-4.34.9.2M.tar\n" in out
+    assert "ceos_image_orig: ceosimage:4.34.9.2M\n" in out
+    assert "ceos_image: ceosimage:4.34.9.2M-1\n" in out
+    with pytest.raises(ValueError):
+        cfg.set_ceos("ceos_image: x\n", "4.34.9.2M")
+
+
 def test_main_edits_the_tree(tmp_path):
     a = tmp_path / "ansible"
     (a / "group_vars" / "all").mkdir(parents=True)
@@ -64,3 +84,20 @@ def test_main_edits_the_tree(tmp_path):
     assert (a / "password.txt").read_text() == "abc\n"
     assert "vm_host_user: tb" in (a / "group_vars" / "vm_host" / "creds.yml").read_text()
     assert PY in (a / "host_vars" / "STR-ACS-VSERV-01.yml").read_text()
+
+
+def test_main_arm64_edits_server_and_ceos(tmp_path):
+    a = tmp_path / "ansible"
+    (a / "group_vars" / "all").mkdir(parents=True)
+    (a / "group_vars" / "vm_host").mkdir(parents=True)
+    (a / "host_vars").mkdir()
+    (a / "group_vars" / "all" / "creds.yml").write_text(CREDS)
+    (a / "group_vars" / "vm_host" / "creds.yml").write_text(CREDS)
+    (a / "group_vars" / "vm_host" / "ceos.yml").write_text(
+        "ceos_image_filename: cEOS-lab.tar\nceos_image_orig: ceosimage:old\nceos_image: ceosimage:old-1\n"
+    )
+    (a / "veos_vtb").write_text(VEOS)
+    (a / "host_vars" / "STR-ACS-VSERV-01.yml").write_text("internal_mgmt_port: True\n")
+    cfg.main(str(tmp_path), "tb", "pw", arch="arm64", ceos_ver="4.34.9.2M")
+    assert "vm_seclabel: false" in (a / "host_vars" / "STR-ACS-VSERV-01.yml").read_text()
+    assert "ceos_image: ceosimage:4.34.9.2M-1" in (a / "group_vars" / "vm_host" / "ceos.yml").read_text()

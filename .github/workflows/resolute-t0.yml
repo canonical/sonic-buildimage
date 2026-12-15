@@ -24,6 +24,14 @@ on:
           - full
           - smoke
         default: full
+      arch:
+        description: Target architecture
+        type: choice
+        options:
+          - all
+          - amd64
+          - arm64
+        default: all
   push:
     branches:
       - "ci-workflow/t0-*"
@@ -40,10 +48,14 @@ jobs:
   resolve:
     if: github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/test-t0')
     runs-on: ubuntu-latest
-    permissions: {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
+    permissions: {actions: read, contents: read, packages: read, issues: write, pull-requests: write, statuses: write}
     outputs:
       sha12: ${{ steps.r.outputs.sha12 }}
-      ctx: ${{ steps.r.outputs.ctx }}
+      matrix: ${{ steps.r.outputs.matrix }}
+      arm64_run_id: ${{ steps.r.outputs.arm64_run_id }}
+      arm64_sha: ${{ steps.r.outputs.arm64_sha }}
+      arm64_mgmt_tag: ${{ steps.r.outputs.arm64_mgmt_tag }}
+      arm64_ptf_tag: ${{ steps.r.outputs.arm64_ptf_tag }}
     steps:
       - uses: actions/checkout@v4
         with: {sparse-checkout: .github}
@@ -51,20 +63,108 @@ jobs:
         id: r
         run: bash "$T0/resolve.sh"
 
-  t0:
+  prepare-t0-images-arm64:
     needs: resolve
-    if: needs.resolve.outputs.sha12 != ''
+    if: needs.resolve.outputs.arm64_mgmt_tag != '' || needs.resolve.outputs.arm64_ptf_tag != ''
+    runs-on: [self-hosted-linux-arm64-resolute-large]
+    timeout-minutes: 120
+    permissions: {actions: read, contents: read, packages: write}
+    concurrency:
+      group: resolute-t0-images-arm64-${{ needs.resolve.outputs.arm64_mgmt_tag }}-${{ needs.resolve.outputs.arm64_ptf_tag }}
+      cancel-in-progress: false
+    env:
+      ARM64_MGMT_TAG: ${{ needs.resolve.outputs.arm64_mgmt_tag }}
+      ARM64_PTF_TAG: ${{ needs.resolve.outputs.arm64_ptf_tag }}
+      ARM64_SHA: ${{ needs.resolve.outputs.arm64_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: .github}
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q docker.io j2cli patch
+          sudo systemctl enable --now docker
+          sudo usermod -aG docker "$USER" || true
+          sudo chmod a+rw /var/run/docker.sock
+      - name: Check GHCR cache
+        id: cache
+        run: |
+          missing=$(bash "$T0/build-arm64-images.sh" missing "$REPO" "${ARM64_MGMT_TAG:--}" "${ARM64_PTF_TAG:--}")
+          read -r need_mgmt need_ptf <<< "$missing"
+          printf 'need_mgmt=%s\nneed_ptf=%s\n' "$need_mgmt" "$need_ptf" >> "$GITHUB_OUTPUT"
+      - name: Checkout target commit
+        if: steps.cache.outputs.need_mgmt == 'true' || steps.cache.outputs.need_ptf == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.arm64_sha }}
+          path: target-repo
+          submodules: false
+      - name: Download arm64 t0 image build deps
+        if: steps.cache.outputs.need_mgmt == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: sonic-t0-arm64-deps
+          path: t0-deps
+          run-id: ${{ needs.resolve.outputs.arm64_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build missing arm64 t0 images
+        if: steps.cache.outputs.need_mgmt == 'true' || steps.cache.outputs.need_ptf == 'true'
+        env:
+          GH_TOKEN: ""
+          NEED_MGMT: ${{ steps.cache.outputs.need_mgmt }}
+          NEED_PTF: ${{ steps.cache.outputs.need_ptf }}
+        run: |
+          repo_lc=${REPO,,}
+          mgmt_img=- ptf_img=-
+          if [ "$NEED_MGMT" = true ]; then mgmt_img="ghcr.io/$repo_lc/docker-sonic-mgmt:$ARM64_MGMT_TAG"; fi
+          if [ "$NEED_PTF" = true ]; then
+            git -C target-repo submodule update --init src/ptf-py3
+            ptf_img="ghcr.io/$repo_lc/docker-ptf:$ARM64_PTF_TAG"
+          fi
+          bash "$T0/build-arm64-images.sh" build target-repo t0-deps t0-images "$mgmt_img" "$ptf_img" "$REPO" "$ARM64_SHA"
+      - name: Push arm64 t0 images to GHCR
+        if: steps.cache.outputs.need_mgmt == 'true' || steps.cache.outputs.need_ptf == 'true'
+        env:
+          NEED_MGMT: ${{ steps.cache.outputs.need_mgmt }}
+          NEED_PTF: ${{ steps.cache.outputs.need_ptf }}
+        run: |
+          repo_lc=${REPO,,}
+          dc=$(mktemp -d)
+          trap 'rm -rf "$dc"' EXIT
+          printf '%s' "$GH_TOKEN" | DOCKER_CONFIG="$dc" docker login ghcr.io -u token --password-stdin >/dev/null
+          if [ "$NEED_MGMT" = true ]; then DOCKER_CONFIG="$dc" docker push "ghcr.io/$repo_lc/docker-sonic-mgmt:$ARM64_MGMT_TAG"; fi
+          if [ "$NEED_PTF" = true ]; then DOCKER_CONFIG="$dc" docker push "ghcr.io/$repo_lc/docker-ptf:$ARM64_PTF_TAG"; fi
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepare-t0-images-arm64-failure-logs
+          path: t0-images/*.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  t0:
+    name: t0 (${{ matrix.target.arch }})
+    needs: [resolve, prepare-t0-images-arm64]
+    if: >-
+      needs.resolve.outputs.sha12 != ''
+      && needs.resolve.result == 'success'
+      && (needs.prepare-t0-images-arm64.result == 'success' || needs.prepare-t0-images-arm64.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.resolve.outputs.matrix || '[]') }}
     runs-on: [self-hosted-linux-amd64-noble-medium]
     timeout-minutes: 1440
     # The machine gets this job's token, so it may only read.
     permissions: {actions: read, contents: read, packages: read}
     concurrency:
-      group: resolute-t0-${{ needs.resolve.outputs.sha12 }}
+      group: resolute-t0-${{ matrix.target.arch }}-${{ matrix.target.sha12 }}
       cancel-in-progress: false
     env:
-      CTX: ${{ needs.resolve.outputs.ctx }}
-      ARTIFACT: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
-      SECRET: sonic-buildimage/t0-run-${{ github.run_id }}-${{ github.run_attempt }}
+      CTX: ${{ toJSON(matrix.target) }}
+      ARTIFACT: resolute-t0-${{ matrix.target.arch }}-${{ matrix.target.sha12 }}-${{ github.run_attempt }}
+      SECRET: sonic-buildimage/t0-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target.arch }}
       TESTFLINGER_CLIENT_ID: ${{ secrets.TESTFLINGER_CLIENT_ID }}
       TESTFLINGER_SECRET_KEY: ${{ secrets.TESTFLINGER_SECRET_KEY }}
     steps:
@@ -108,8 +208,13 @@ jobs:
           retention-days: 30
 
   report:
-    needs: [resolve, t0]
+    name: report (${{ matrix.target.arch }})
+    needs: [resolve, prepare-t0-images-arm64, t0]
     if: always() && needs.resolve.outputs.sha12 != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.resolve.outputs.matrix || '[]') }}
     runs-on: ubuntu-latest
     permissions: {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
     steps:
@@ -119,9 +224,9 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
+          name: resolute-t0-${{ matrix.target.arch }}-${{ matrix.target.sha12 }}-${{ github.run_attempt }}
           path: out
       - name: Report
         env:
-          CTX: ${{ needs.resolve.outputs.ctx }}
+          CTX: ${{ toJSON(matrix.target) }}
         run: bash "$T0/report.sh" out

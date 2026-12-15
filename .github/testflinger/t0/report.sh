@@ -6,8 +6,13 @@ set -uo pipefail
 dir=$1
 ref=$(jq -r .ref <<< "$CTX")
 pr=$(jq -r .pr <<< "$CTX")
+arch=$(jq -r '.arch // "amd64"' <<< "$CTX")
+ctx_name=resolute-t0
+if [ "$arch" != amd64 ]; then
+    ctx_name="resolute-t0-$arch"
+fi
 state=error
-desc="resolute-t0 did not finish (cancelled or timed out)"
+desc="$ctx_name did not finish (cancelled or timed out)"
 report=$desc
 if [ -f "$dir/summary.json" ]; then
     state=$(jq -r .state "$dir/summary.json")
@@ -17,12 +22,13 @@ if [ -f "$dir/report.md" ]; then
     report=$(cat "$dir/report.md")
     printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
 fi
-gh api -X POST "repos/$REPO/statuses/$ref" -f state="$state" -f context=resolute-t0 \
+gh api -X POST "repos/$REPO/statuses/$ref" -f state="$state" -f context="$ctx_name" \
     -f target_url="$RUN_URL" -f description="${desc:0:140}" >/dev/null
 if [ -n "$pr" ]; then
-    body="<!-- resolute-t0 -->"$'\n'"$report"$'\n\n'"[Workflow run]($RUN_URL)"
+    marker="<!-- $ctx_name -->"
+    body="$marker"$'\n'"$report"$'\n\n'"[Workflow run]($RUN_URL)"
     cid=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
-        --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- resolute-t0 -->"))) | .id' | tail -1)
+        --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | tail -1)
     if [ -n "$cid" ]; then
         gh api -X PATCH "repos/$REPO/issues/comments/$cid" -f body="${body:0:65000}" >/dev/null
     else
