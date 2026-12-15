@@ -16,9 +16,17 @@ find pack -name __pycache__ -type d -prune -exec rm -rf {} +
 if ! mgmt=$(gh api "repos/$REPO/contents/.github/testflinger/t0/config/sonic-mgmt.ref?ref=$ref" --jq '.content | @base64d' 2>/dev/null); then
     mgmt=$(cat "$T0/config/sonic-mgmt.ref")
 fi
-[[ "$mgmt" =~ ^[0-9a-f]{40}$ ]] || { echo "invalid sonic-mgmt.ref: $mgmt" >&2; exit 1; }
-status=$(gh api "repos/canonical/sonic-mgmt/compare/202605_resolute...$mgmt" --jq .status 2>/dev/null) || status="not found"
-[[ "$status" == identical || "$status" == behind ]] || { echo "sonic-mgmt.ref $mgmt not on canonical/sonic-mgmt:202605_resolute ($status)" >&2; exit 1; }
+if [[ ! "$mgmt" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "invalid sonic-mgmt.ref: $mgmt" >&2
+    exit 1
+fi
+if ! status=$(gh api "repos/canonical/sonic-mgmt/compare/202605_resolute...$mgmt" --jq .status 2>/dev/null); then
+    status="not found"
+fi
+if [[ "$status" != identical && "$status" != behind ]]; then
+    echo "sonic-mgmt.ref $mgmt not on canonical/sonic-mgmt:202605_resolute ($status)" >&2
+    exit 1
+fi
 printf '%s\n' "$mgmt" > pack/config/sonic-mgmt.ref
 
 snapshot_issues() {
