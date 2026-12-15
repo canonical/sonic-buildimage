@@ -1,0 +1,12 @@
+restart runtime-check: RESULT: all checks passed 
+restart swss: RESULT: 0 FAIL 
+restart bgp: RESULT: 0 FAIL 
+restart dhcp_relay: RESULT: 0 FAIL 
+reload runtime-check: RESULT: all checks passed 
+reload swss: RESULT: 0 FAIL 
+reload bgp: RESULT: 0 FAIL 
+reload dhcp_relay: RESULT: 0 FAIL 
+cold runtime-check: RESULT: all checks passed 
+cold swss: RESULT: 0 FAIL 
+cold bgp: RESULT: 0 FAIL 
+cold dhcp_relay: RESULT: 0 FAIL 

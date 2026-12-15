@@ -8,7 +8,8 @@ cd "${ROCKDEPS_REPO:-$HOME/repos/sonic-buildimage}"
 
 ctr=${1:-database|radv|eventd|mgmt-framework}
 dirs=(files dockers src/sonic-utilities src/sonic-host-services src/sonic-py-common src/sonic-config-engine
-      src/sonic-platform-daemons src/sonic-mgmt-framework src/sonic-gnmi src/sonic-sysmgr)
+      src/sonic-platform-daemons src/sonic-mgmt-framework src/sonic-gnmi src/sonic-sysmgr
+      src/sonic-bgpcfgd src/sonic-frr-mgmt-framework src/dhcprelay src/dhcpmon src/sonic-dhcp-utilities src/sonic-swss)
 existing=()
 for d in "${dirs[@]}"; do [ -d "$d" ] && existing+=("$d"); done
 

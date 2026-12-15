@@ -1,0 +1,71 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
++ for c in "${ctrs[@]}"
++ docker exec swss bash -c 'mount | grep /etc/hosts'
++ docker exec swss bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i swss bash -c 'pidof rsyslogd'
++ docker exec -i swss bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i swss bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec swss bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec swss bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec swss bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec bgp bash -c 'mount | grep /etc/hosts'
++ docker exec bgp bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i bgp bash -c 'pidof rsyslogd'
++ docker exec -i bgp bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i bgp bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec bgp bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec bgp bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec bgp bash -c 'command -v pkill grep sed cut echo'
++ for c in "${ctrs[@]}"
++ docker exec dhcp_relay bash -c 'mount | grep /etc/hosts'
++ docker exec dhcp_relay bash -c 'ls /dev/sda /dev/vda /dev/nvme0n1'
++ docker exec -i dhcp_relay bash -c 'pidof rsyslogd'
++ docker exec -i dhcp_relay bash -c 'echo test | logger -t rate-limit-test'
++ docker exec -i dhcp_relay bash -c 'python3 -c "from sonic_py_common import logger; logger.Logger(\"rockdeps\").log_notice(\"rockdeps\")"'
++ docker exec dhcp_relay bash -c 'sleep 1 & kill -0 $!; test -d /tmp && [ -d /tmp ]; cat /etc/hostname; ps aux; pgrep -x pebble'
++ docker exec dhcp_relay bash -c 'cp /etc/hostname /tmp/rd && touch /tmp/rd && tail -1 /tmp/rd && chmod 644 /tmp/rd && rm -f /tmp/rd'
++ docker exec dhcp_relay bash -c 'command -v pkill grep sed cut echo'
++ has lldp
++ [[  swss bgp dhcp_relay  == * lldp * ]]
++ has snmp
++ [[  swss bgp dhcp_relay  == * snmp * ]]
++ has syncd
++ [[  swss bgp dhcp_relay  == * syncd * ]]
++ has teamd
++ [[  swss bgp dhcp_relay  == * teamd * ]]
++ has sflow
++ [[  swss bgp dhcp_relay  == * sflow * ]]
++ has sflow
++ [[  swss bgp dhcp_relay  == * sflow * ]]
++ has swss
++ [[  swss bgp dhcp_relay  == * swss * ]]
++ docker exec swss redis-cli -n 0 keys 'PORT_TABLE:*'
++ docker exec -i swss ping -c 1 127.0.0.1
++ docker exec swss bash -c 'time wc -l /proc/net/ipv6_route'
++ docker exec swss cat /etc/hostname
++ docker exec swss sh -c 'command -v swssconfig arping pkill kill rm cp echo countersyncd orchagent_restart_check'
++ docker exec swss bash -c 'grep -c . /usr/bin/arp_update; pgrep -x pebble; pidof rsyslogd; ps aux; true'
++ has bgp
++ [[  swss bgp dhcp_relay  == * bgp * ]]
++ docker exec bgp vtysh -c 'show bgp summary'
++ docker exec bgp vtysh -c 'show running-config'
++ docker exec bgp bash -c 'ls /var/log/frr; grep -c . /etc/frr/frr.conf | tail -1'
++ docker exec bgp bash -c 'command -v cp touch chmod rm pkill pgrep tail cat grep; test -x /usr/lib/frr/ospfd && test -x /usr/lib/frr/bfdd'
++ has dhcp_relay
++ [[  swss bgp dhcp_relay  == * dhcp_relay * ]]
++ docker exec -t dhcp_relay ss -nlp
++ docker exec dhcp_relay bash -c 'ss -nlp | grep dhcp'
++ docker exec dhcp_relay pgrep -af dhcrelay
++ docker exec dhcp_relay ps -fp 1
++ sed 1d
++ docker exec dhcp_relay bash -c 'true; pebble services | grep dhcp'
++ exit 0
+swss: 247 paths -> traces-2c/dut2/swss/trace-mgmt.txt
+bgp: 216 paths -> traces-2c/dut2/bgp/trace-mgmt.txt
+dhcp_relay: 213 paths -> traces-2c/dut2/dhcp_relay/trace-mgmt.txt

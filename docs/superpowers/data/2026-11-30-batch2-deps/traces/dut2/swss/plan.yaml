@@ -1,0 +1,105 @@
+services:
+    arp_update:
+        override: replace
+        command: /usr/bin/arp_update
+        on-success: ignore
+    buffermgrd:
+        override: replace
+        command: /usr/bin/buffermgrd.sh
+        on-success: ignore
+        on-failure: shutdown
+    coppmgrd:
+        override: replace
+        command: /usr/bin/coppmgrd
+        on-success: ignore
+        on-failure: shutdown
+    countersyncd:
+        override: replace
+        command: /usr/bin/countersyncd --enable-otel
+        on-success: ignore
+    enable_counters:
+        override: replace
+        command: /usr/bin/enable_counters.py
+        on-success: ignore
+        on-failure: ignore
+    fabricmgrd:
+        override: replace
+        command: /usr/bin/fabricmgrd
+        on-success: ignore
+        on-failure: shutdown
+    fdbsyncd:
+        override: replace
+        command: /usr/bin/fdbsyncd
+        on-success: ignore
+        on-failure: shutdown
+    intfmgrd:
+        override: replace
+        command: /usr/bin/intfmgrd
+        on-success: ignore
+        on-failure: shutdown
+    nbrmgrd:
+        override: replace
+        command: /usr/bin/nbrmgrd
+        on-success: ignore
+        on-failure: shutdown
+    ndppd:
+        override: replace
+        command: /usr/sbin/ndppd
+        on-success: ignore
+    neighsyncd:
+        override: replace
+        command: /usr/bin/neighsyncd
+        on-success: ignore
+        on-failure: shutdown
+    orchagent:
+        override: replace
+        command: /usr/bin/orchagent.sh
+        on-success: ignore
+        on-failure: shutdown
+    portmgrd:
+        override: replace
+        command: /usr/bin/portmgrd
+        on-success: ignore
+        on-failure: shutdown
+    portsyncd:
+        override: replace
+        command: /usr/bin/portsyncd
+        on-success: ignore
+        on-failure: shutdown
+    rsyslogd:
+        startup: enabled
+        override: replace
+        command: /usr/sbin/rsyslogd -n -iNONE
+    start:
+        startup: enabled
+        override: replace
+        command: /usr/bin/start.sh
+        on-success: ignore
+        on-failure: ignore
+    tunnelmgrd:
+        override: replace
+        command: /usr/bin/tunnelmgrd
+        on-success: ignore
+        on-failure: shutdown
+    vlanmgrd:
+        override: replace
+        command: /usr/bin/vlanmgrd
+        on-success: ignore
+        on-failure: shutdown
+    vrfmgrd:
+        override: replace
+        command: /usr/bin/vrfmgrd
+        on-success: ignore
+        on-failure: shutdown
+    vxlanmgrd:
+        override: replace
+        command: /usr/bin/vxlanmgrd
+        on-success: ignore
+        on-failure: shutdown
+log-targets:
+    host-syslog:
+        type: syslog
+        location: udp://127.0.0.1:514/
+        services:
+            - all
+        override: replace

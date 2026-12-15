@@ -1,0 +1,71 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
++ show services
++ update-containers
++ for c in "${ctrs[@]}"
++ docker exec -i swss ps aux
++ timeout 5s docker exec swss echo success
++ docker exec -i swss pebble services
++ docker exec -i swss pgrep -x -c pebble
++ docker exec -i swss pebble signal HUP rsyslogd
++ docker exec -t swss bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec swss touch /tmp/rockdeps-probe
++ docker exec swss mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i swss rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i swss kill -0 1
++ for c in "${ctrs[@]}"
++ docker exec -i bgp ps aux
++ timeout 5s docker exec bgp echo success
++ docker exec -i bgp pebble services
++ docker exec -i bgp pgrep -x -c pebble
++ docker exec -i bgp pebble signal HUP rsyslogd
++ docker exec -t bgp bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec bgp touch /tmp/rockdeps-probe
++ docker exec bgp mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i bgp rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i bgp kill -0 1
++ for c in "${ctrs[@]}"
++ docker exec -i dhcp_relay ps aux
++ timeout 5s docker exec dhcp_relay echo success
++ docker exec -i dhcp_relay pebble services
++ docker exec -i dhcp_relay pgrep -x -c pebble
++ docker exec -i dhcp_relay pebble signal HUP rsyslogd
++ docker exec -t dhcp_relay bash -c 'cat /etc/resolv.conf >/dev/null'
++ docker exec dhcp_relay touch /tmp/rockdeps-probe
++ docker exec dhcp_relay mkdir -p /tmp/rockdeps-probe.d
++ docker exec -i dhcp_relay rm -rf /tmp/rockdeps-probe /tmp/rockdeps-probe.d
++ docker exec -i dhcp_relay kill -0 1
++ has database
++ [[  swss bgp dhcp_relay  == * database * ]]
++ has eventd
++ [[  swss bgp dhcp_relay  == * eventd * ]]
++ has teamd
++ [[  swss bgp dhcp_relay  == * teamd * ]]
++ has nat
++ [[  swss bgp dhcp_relay  == * nat * ]]
++ has sflow
++ [[  swss bgp dhcp_relay  == * sflow * ]]
++ has macsec
++ [[  swss bgp dhcp_relay  == * macsec * ]]
++ has lldp
++ [[  swss bgp dhcp_relay  == * lldp * ]]
++ has snmp
++ [[  swss bgp dhcp_relay  == * snmp * ]]
++ has syncd
++ [[  swss bgp dhcp_relay  == * syncd * ]]
++ has sysmgr
++ [[  swss bgp dhcp_relay  == * sysmgr * ]]
++ has swss
++ [[  swss bgp dhcp_relay  == * swss * ]]
++ has bgp
++ [[  swss bgp dhcp_relay  == * bgp * ]]
++ has dhcp_relay
++ [[  swss bgp dhcp_relay  == * dhcp_relay * ]]
++ exit 0
+swss: 148 paths -> traces-2c/dut2/swss/trace-hostcmds.txt
+bgp: 422 paths -> traces-2c/dut2/bgp/trace-hostcmds.txt
+dhcp_relay: 95 paths -> traces-2c/dut2/dhcp_relay/trace-hostcmds.txt

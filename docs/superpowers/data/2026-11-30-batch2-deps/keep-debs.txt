@@ -7,3 +7,6 @@ sysmgr libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang pyt
 lldp libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon lldpd
 snmp libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon
 syncd libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon sonic-db-cli socat libsairedis libsaimetadata libsaibcm syncd sswsyncd
+dhcp_relay libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon sonic-db-cli isc-dhcp-relay sonic-dhcp4relay sonic-dhcp6relay sonic-dhcpmon
+swss libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon sonic-db-cli libsairedis libsaimetadata libdashapi swss
+bgp libswsscommon sonic-supervisord-utilities-rs libyang3 python3-libyang python3-swsscommon swss frr frr-snmp

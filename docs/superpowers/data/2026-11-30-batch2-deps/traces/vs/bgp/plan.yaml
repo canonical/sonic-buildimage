@@ -1,0 +1,64 @@
+services:
+    bgpcfgd:
+        override: replace
+        command: /usr/bin/bgpcfgd
+        on-success: ignore
+        on-failure: shutdown
+    bgpd:
+        override: replace
+        command: /usr/lib/frr/bgpd -A 127.0.0.1 -P 0 -M snmp
+        on-success: ignore
+        on-failure: shutdown
+        kill-delay: 0s
+    bgpmon:
+        override: replace
+        command: /usr/bin/bgpmon
+        on-failure: restart
+    fpmsyncd:
+        override: replace
+        command: fpmsyncd
+        on-success: ignore
+        on-failure: shutdown
+    mgmtd:
+        override: replace
+        command: /usr/lib/frr/mgmtd -A 127.0.0.1 -P 0
+    proc-exit-listener:
+        startup: enabled
+        override: replace
+        command: /usr/bin/supervisor-proc-exit-listener-rs --pebble
+        after:
+            - rsyslogd
+        requires:
+            - rsyslogd
+        on-success: ignore
+    rsyslogd:
+        startup: enabled
+        override: replace
+        command: /usr/sbin/rsyslogd -n -iNONE
+    sharpd:
+        override: replace
+        command: /usr/lib/frr/sharpd -A 127.0.0.1 -P 0
+        kill-delay: 0s
+    start:
+        startup: enabled
+        override: replace
+        command: /usr/bin/start.sh
+        on-success: ignore
+        on-failure: ignore
+    staticd:
+        override: replace
+        command: /usr/lib/frr/staticd -A 127.0.0.1 -P 0
+        on-success: ignore
+        on-failure: shutdown
+    zebra:
+        override: replace
+        command: /usr/lib/frr/zebra -A 127.0.0.1 -s 90000000 -M dplane_fpm_sonic -M snmp --asic-offload=notify_on_offload
+        on-success: ignore
+        on-failure: shutdown
+log-targets:
+    host-syslog:
+        type: syslog
+        location: udp://127.0.0.1:514/
+        services:
+            - all
+        override: replace

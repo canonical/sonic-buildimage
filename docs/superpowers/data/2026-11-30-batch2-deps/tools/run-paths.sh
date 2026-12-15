@@ -27,7 +27,7 @@ push() { "${SCP[@]}" "$repo/scripts/vs_rock_runtime_check.sh" "$here/hostcmds.sh
 declare -A trigger=(
     [hostcmds]="sudo ROCKDEPS_CTRS=$ctrs bash /var/tmp/hostcmds.sh"
     [mgmt]="sudo ROCKDEPS_CTRS=$ctrs bash /var/tmp/mgmt-replay.sh"
-    [restart]="sudo systemctl restart ${ctrs//,/ }"
+    [restart]="sudo systemctl reset-failed; sudo systemctl restart ${ctrs//,/ }"   # reset: StartLimitBurst (2B SUMMARY 5)
     [reload]="sudo config reload -y"
     [cold]="sudo systemctl restart database"
     [warm]="sudo warm-reboot -v"

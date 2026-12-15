@@ -1,0 +1,3 @@
+swss: 1304 paths -> traces-2c/vs/swss/trace-warm.txt
+bgp: 899 paths -> traces-2c/vs/bgp/trace-warm.txt
+dhcp_relay: 464 paths -> traces-2c/vs/dhcp_relay/trace-warm.txt

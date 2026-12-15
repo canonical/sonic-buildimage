@@ -1,0 +1,6 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+swss: 1195 paths -> traces-2c/dut2/swss/trace-warm.txt
+bgp: 769 paths -> traces-2c/dut2/bgp/trace-warm.txt
+dhcp_relay: 528 paths -> traces-2c/dut2/dhcp_relay/trace-warm.txt

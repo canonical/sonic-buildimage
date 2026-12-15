@@ -5,7 +5,7 @@ set -u
 host=$1 ctrs=$2; shift 2; paths=("${@:-restart reload cold}"); read -r -a paths <<< "${paths[*]}"
 if [ "$host" = vs ]; then read -r -a SSH <<< "$($HOME/.cache/rockdeps/tools/vs-vm.sh ssh-prefix)"; else SSH=(ssh "$host"); fi
 r() { "${SSH[@]}" "$@" </dev/null 2>/dev/null; }
-declare -A trig=([restart]="sudo systemctl restart ${ctrs//,/ }" [reload]="sudo config reload -y" [cold]="sudo systemctl restart database")
+declare -A trig=([restart]="sudo systemctl reset-failed; sudo systemctl restart ${ctrs//,/ }" [reload]="sudo config reload -y" [cold]="sudo systemctl restart database")
 rocks="$(cd ${ROCKDEPS_REPO:-$HOME/repos/sonic-buildimage} && ./build_rocks.sh --list | xargs)"; [ "$host" = vs ] || rocks="$rocks docker-syncd-brcm"
 for p in "${paths[@]}"; do
     r "${trig[$p]}" >/dev/null

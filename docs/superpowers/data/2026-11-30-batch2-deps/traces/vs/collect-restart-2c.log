@@ -1,0 +1,6 @@
+Job for bgp.service canceled.
+Job for dhcp_relay.service canceled.
+WARN trigger exited 1
+swss: 1250 paths -> traces-2c/vs/swss/trace-restart.txt
+bgp: 771 paths -> traces-2c/vs/bgp/trace-restart.txt
+dhcp_relay: 555 paths -> traces-2c/vs/dhcp_relay/trace-restart.txt

@@ -7,7 +7,8 @@ host=$1 rock=$2 ctr=$3 repo=${ROCKDEPS_REPO:-$HOME/repos/sonic-buildimage}
 here=$(cd "$(dirname "$0")" && pwd)
 if [ "$host" = vs ]; then read -r -a SSH <<< "$($HOME/.cache/rockdeps/tools/vs-vm.sh ssh-prefix)"; read -r -a SCP <<< "$($HOME/.cache/rockdeps/tools/vs-vm.sh scp-prefix)"; dest=sonic-vs
 else SSH=(ssh "$host"); SCP=(scp -q); dest=$host; fi
-"${SCP[@]}" "$here/swap.sh" "$dest:/var/tmp/swap.sh"
+"${SCP[@]}" "$here/swap.sh" "$here/validate.sh" "$dest:/var/tmp/"
+"${SSH[@]}" "sudo bash /var/tmp/validate.sh --save-pre $ctr" </dev/null
 "${SSH[@]}" "docker image inspect $rock:pre2a >/dev/null 2>&1 || docker tag $rock:latest $rock:pre2a" </dev/null
 id=$(docker load -i "$repo/target/$rock.gz" | sed -n 's/^Loaded image: //p' | head -1)
 docker save "$id" | gzip -1 | "${SSH[@]}" "gunzip | docker load >/dev/null && docker tag $id $rock:b2a"

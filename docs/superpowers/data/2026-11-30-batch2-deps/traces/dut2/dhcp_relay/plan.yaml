@@ -1,0 +1,34 @@
+services:
+    dhcp6relay:
+        override: replace
+        command: /usr/sbin/dhcp6relay
+        on-success: ignore
+        on-failure: shutdown
+    dhcpmon-Vlan1000:
+        override: replace
+        command: /usr/sbin/dhcpmon -id Vlan1000 -iu Ethernet0 -iu Ethernet4
+    dhcprelayd:
+        override: replace
+        command: /usr/bin/dhcprelayd
+        on-success: ignore
+        on-failure: shutdown
+    isc-dhcpv4-relay-Vlan1000:
+        override: replace
+        command: /usr/sbin/dhcrelay -d -m discard -a %h:%p %P --name-alias-map-file /tmp/port-name-alias-map.txt -id Vlan1000 -iu Ethernet0 -iu Ethernet4 192.0.0.1
+    rsyslogd:
+        startup: enabled
+        override: replace
+        command: /usr/sbin/rsyslogd -n -iNONE
+    start:
+        startup: enabled
+        override: replace
+        command: /usr/bin/start.sh
+        on-success: ignore
+        on-failure: ignore
+log-targets:
+    host-syslog:
+        type: syslog
+        location: udp://127.0.0.1:514/
+        services:
+            - all
+        override: replace

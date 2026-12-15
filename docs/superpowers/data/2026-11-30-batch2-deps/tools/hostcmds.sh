@@ -55,4 +55,13 @@ has syncd && { bcmcmd 'ps' ; bcmcmd 'bsh -c SOC'; docker exec -i syncd saidump; 
     docker exec syncd test -f /usr/bin/vnet_route_check.py                 # vnet_route_check.py
     docker exec syncd bash -c 'command -v saidump.sh syncd_request_shutdown'; } >/dev/null 2>&1  # generate_dump, reboot
 has sysmgr && { docker exec -i sysmgr pebble services rebootbackend; } >/dev/null 2>&1
+# batch 2C: show commands and probes that reach into swss/bgp/dhcp_relay (host-callers-2c.txt)
+has swss && { show interfaces status; show arp; show ndp; show ip route summary; show vlan brief; swssloglevel -p
+    docker exec -i swss /usr/bin/orchagent_restart_check -n -s -w 2000 -r 5; docker exec swss pgrep -x -c pebble  # warm-reboot (-n: no freeze), arp_update_checker
+    docker exec swss test -f /ready; docker exec -i swss pebble services ndppd; docker exec swss bash -c 'grep -c . /usr/bin/arp_update'; } >/dev/null 2>&1
+has bgp && { show ip bgp summary; show ipv6 bgp summary; show runningconfiguration bgp; show ip route; TSC; vtysh -c 'show version'
+    docker exec -i bgp vtysh -c 'show running-config'; docker exec bgp cat /etc/frr/bgpd.conf                  # generate_dump, show runningconfiguration
+    docker exec bgp bash -c 'command -v pkill' ; } >/dev/null 2>&1                                             # bgp.sh / sonic-installer pkill -9 zebra/bgpd
+has dhcp_relay && { show dhcp_relay ipv4 helper; show dhcp_relay ipv6 destination; show dhcp_relay ipv4 counter; show dhcp_relay ipv6 counter
+    docker exec -i dhcp_relay pebble services; } >/dev/null 2>&1
 exit 0

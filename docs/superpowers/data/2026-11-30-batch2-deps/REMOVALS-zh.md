@@ -111,3 +111,69 @@
 | syslog | 全部 | 删除，不建 `_daemon_` | 同 2A（commit `36c733fb8`）：rsyslogd 以 root 运行、没有 `$PrivDropToUser`，日志属主 `root:adm` |
 | Debian-snmp（998:1002） | snmp | 保留原名，钉死 uid/gid，`/var/lib/snmp` 归它 | snmpd 以 `-u Debian-snmp -g Debian-snmp` 降权运行；手工建 `_daemon_` 会与将来的 `run-user: _daemon_` 冲突（用户决定，2026-12-07） |
 | _lldpd（998:1002） | lldp | 保留原名，钉死 uid/gid | lldpd 编译期定的 privsep 用户；换名要重建 lldpd（用户决定，2026-12-07） |
+
+---
+
+# 2C 三个容器的删除记录（dhcp-relay / orchagent / fpm-frr）
+
+**依据**：`SUMMARY-2c-zh.md`（2026-12-15 采集）；证据原文在 `reports/{dhcp_relay,swss,bgp}.md`、`traces/vs/{dhcp_relay,swss,bgp}/`、`host-callers-2c.txt`、`sonic-mgmt-execs.tsv`。口径同上文“证据口径”，差异：
+
+- **动态**：VS 上 `hostcmds`、`mgmt`、`restart`、`reload`、`cold`、`warm`。采集前用 `tools/features.sh`（`FEATURES="dhcp ndppd"`）建了 `Vlan1000`（成员 Ethernet124）、DHCP helper（IPv4 与 IPv6）并打开 proxy ARP，所以 dhcrelay、dhcpmon、dhcp6relay、ndppd、arp_update 都在运行。
+- **未覆盖的场景**：同上，另加：dual-ToR（`tunnel_packet_handler.py`、`dhcp4relay -u Loopback0`）、`has_sonic_dhcpv4_relay`（dhcp4relay）、VXLAN（vxlanmgrd 的 `brctl`）、warm reboot 下 `restore_neighbors.py` 真正恢复邻居、有真实 DHCP 服务器与客户端的流量、BMP 与 OSPF/BFD/PIM 等默认不启动的 frr 守护进程。
+
+## 删除的 archive 包（原 `stage-packages`）
+
+| 包 | 从哪些 rock 删 | 动态 | 静态 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|---|
+| net-tools | 全部 | 0 次 | 无调用（`arp_update` 用 `ip neigh`） | `ifconfig`/`netstat`/`arp` 找不到 | 加 `net-tools_bins` |
+| redis-tools | dhcp-relay、fpm-frr | 0 次 | 无调用（orchagent 保留：sonic-mgmt 在 swss 里执行 `redis-cli`，trace 里也有） | `redis-cli: not found` | 加 `redis-tools_bins` |
+| python3-redis | 全部 | 0 次 import（trace 只扫到 `redis-6.4.0.dist-info` 元数据） | 容器里 import `redis` 的只有 `redis-dump`/`redis-load`（config-engine 的依赖，不在这些容器里运行）；pip 装的 redis 8.1.0 仍在 site-packages | `ModuleNotFoundError: redis` | 加 `python3-redis_libs` |
+| python3-venv | 全部 | — | 26.04 的 python 插件 v2 不建 venv | — | — |
+| libdaemon0、libjansson4 | 全部 | 0 次 | 没有保留的 ELF 链接它们（libjansson 只有 tlm_teamd 用，已过滤） | `cannot open shared object file` | 加对应 `_libs` slice |
+| libnl-cli-3-200、libdbus-1-3 | 全部 | 0 次 | 只有 libteam/libteamdctl（teamsyncd、tlm_teamd）链接，这些容器不带它们 | `cannot open shared object file` | 随 libteam 一起恢复 |
+| libwrap0 | dhcp-relay、orchagent | 0 次 | 只有 socat 链接（fpm-frr 经 libsnmp40t64 保留） | — | 随 socat 恢复 |
+| ifupdown、tcpdump、conntrack、pciutils | orchagent | 0 次 | swss 容器的脚本与程序都不调用 `ifup`/`tcpdump`/`conntrack`/`lspci`；`conntrack` 的调用方 natmgrd 只在 nat 容器运行；sonic-mgmt 不在 swss 里执行它们 | 对应命令 `not found` | 加 `tcpdump_bins`（#1166）、`conntrack_bins`（#1536）、`pciutils_bins`（#1164）；ifupdown 没有 slice |
+| python3-setuptools | orchagent | — | 换成 PyPI 的 `setuptools==78.1.1`（与 archive 同版本），见下文“Python” | — | — |
+| iputils-ping | fpm-frr | 0 次 | bgp 容器的脚本与 sonic-mgmt 都不 ping | `ping: not found` | 加 `iputils-ping_bins` |
+| libprotobuf32t64 | fpm-frr | 0 次 | 只有 orchagent 与 libdashapi 链接（设计 6.2，已过滤） | — | — |
+| logrotate | fpm-frr | 0 次 | 唯一的调用方是 `/etc/cron.daily/logrotate`，rock 里没有 cron；`start.sh`、bgpcfgd、frrcfgd 都不调用；frr 日志经 rsyslog 的 `45-frr.conf` 处理 | 容器内日志不轮转（目前没有写日志文件到容器内） | 加 logrotate、libpopt0 的 slice（都还没有上游 slice） |
+
+## 删除的自建 deb（`dpkg -x`）
+
+| deb | 从哪些 rock 删 | 动态 | 静态 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|---|
+| socat | 全部 | 0 次 | 无调用 | `socat: not found` | 加回 `dpkg -x socat_*.deb`，并加 `libwrap0_libs`、`libreadline8t64_libs` |
+| sonic-eventd | 全部 | 0 次 | 只有 eventd 容器用它 | — | 加回 `dpkg -x` |
+| sonic-db-cli | fpm-frr | 0 次 | bgp 容器的 `start.sh`、`TS*`、bgpcfgd 都不调用（dhcp-relay、orchagent 保留：`start.sh`、`orchagent.sh`、`arp_update` 调用） | `sonic-db-cli: not found` | 加回 `dpkg -x` |
+| libteam5、libteamdctl0 | orchagent、fpm-frr | 0 次 | 只有 teamsyncd、tlm_teamd 链接，两者只在 teamd 容器运行，已在 prime 过滤 | — | 加回 `dpkg -x`，并去掉 prime 过滤 |
+| libnexthopgroup | orchagent、fpm-frr | 0 次 | 两个容器里没有任何 ELF 链接 `libnexthopgroup.so.0`（frr 构建只用它的 -dev 头文件） | `libnexthopgroup.so.0: cannot open ...` | 加回 `dpkg -x` |
+| libsairedis、libsaimetadata、libdashapi | fpm-frr | 0 次 | 只有 orchagent 链接（设计 6.2，已过滤） | — | — |
+
+## prime 过滤掉的文件
+
+| 文件 | rock | 依据 |
+|---|---|---|
+| `usr/bin/teamsyncd`、`usr/bin/tlm_teamd` | orchagent、fpm-frr | 同 2A：只在 teamd 容器运行；swss、bgp 的 pebble layer 与 trace 里都没有 |
+| `usr/bin/orchagent` | fpm-frr | 设计 6.2 |
+
+## 删除的 Python 包（install-python）
+
+| 包 | rock | 依据 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|
+| jinjanator、click | dhcp-relay、fpm-frr | 同 2A/2B：只有 `j2`/`jinjanate` 入口用 click，没人调用；trace 里没有 import | `ModuleNotFoundError` | 加回 `python-packages` |
+
+## 不再放入的文件
+
+| 文件 | rock | 依据 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|
+| `usr/share/sonic/templates/swss_vars.j2` | dhcp-relay、fpm-frr | trace 里没有打开；脚本不引用（orchagent 保留：`orchagent.sh` 用它） | 某脚本报找不到该模板 | `organize` 里加回 `files/swss_vars.j2` |
+| `usr/share/sonic/scripts/container_startup.py` | orchagent、fpm-frr | 这两个容器的 `start.sh` 不调用（dhcp-relay 的 `start.sh` 调用，保留） | — | `organize` 里加回 |
+| isc-dhcp-relay 的 `etc/init.d/isc-dhcp-relay` | dhcp-relay | pebble 直接按模板启动 dhcrelay | — | 去掉 `sonic-debs` 的 stage 排除 |
+| frr 的 `etc/init.d/frr`、systemd unit、`usr/lib/tmpfiles.d/frr.conf`、`etc/logrotate.d/frr` | fpm-frr | pebble 直接启动各守护进程；没有 cron | — | 去掉 `sonic-debs` 的 stage 排除 |
+
+## 用户
+
+| 用户 | rock | 处理 | 依据 |
+|---|---|---|---|
+| syslog | 全部 | 删除，不建 `_daemon_` | 同 2A/2B |
+| frr（300:300）、frrvty（299） | fpm-frr | 保留原名，钉死 uid/gid，frr 是 frrvty 的成员；home 改为 `/nonexistent`、shell 改为 `/usr/sbin/nologin`（原来的 `/home/frr` 不存在，`/bin/false` 不在镜像里） | frr 各守护进程降权到 frr；`start.sh` 把 `/etc/frr`、`/var/log/frr` chown 给 frr；uid/gid 300 与 host 的 `FRR_USER_UID/GID`（`rules/config`）一致，host 把 `/etc/sonic/frr` chown 给它再 bind mount 进来；手工建 `_daemon_` 会与将来的 `run-user: _daemon_` 冲突（用户决定，2026-12-15） |

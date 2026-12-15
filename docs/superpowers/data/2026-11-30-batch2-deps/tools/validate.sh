@@ -1,8 +1,12 @@
 #!/bin/bash
 # Plan Task 7-11 Step 5, run on the switch after swap.sh: services, host-side and sonic-mgmt commands, function checks,
-# logs reaching the host. Usage (on switch): sudo bash validate.sh <container>   Needs: /var/tmp/{hostcmds,mgmt-replay}.sh.
+# logs reaching the host. Usage (on switch): sudo bash validate.sh <container> | --save-pre <container>
+# Needs: /var/tmp/{hostcmds,mgmt-replay}.sh.
 # Prints PASS/FAIL lines and "RESULT: <n> FAIL"; exit 1 on any FAIL.
 set -u
+# state compared after a swss/bgp swap; `validate.sh --save-pre <ctr>` (deploy.sh, before the swap) keeps the first one
+state() { echo "up=$(show interfaces status 2>/dev/null | grep -cw up) bgpnbr=$(show ip bgp summary 2>/dev/null | sed -n 's/^Total number of neighbors //p')"; }
+if [ "${1:-}" = --save-pre ]; then case $2 in swss|bgp) [ -f /var/tmp/rockdeps-pre-$2.txt ] || state > /var/tmp/rockdeps-pre-$2.txt ;; esac; exit 0; fi
 c=$1; fails=0
 ok() { echo "PASS $*"; }; bad() { echo "FAIL $*"; fails=$((fails+1)); }
 chk() { local d=$1; shift; if "$@" >/tmp/validate.out 2>&1; then ok "$d"; else bad "$d: $(tail -3 /tmp/validate.out | tr '\n' ' ')"; fi; }
@@ -11,7 +15,8 @@ sleep 30
 # every service that start.sh starts must be active; dialout is started only when configured
 st=$(docker exec "$c" pebble services 2>&1)
 while read -r svc _ cur _; do
-    case "$svc" in Service|start|ledinit|dialout|containercfgd|"") continue ;; esac  # start, ledinit: oneshots
+    # start, ledinit, enable_counters: oneshots; sharpd: frr test daemon, only started by hand
+    case "$svc" in Service|start|ledinit|dialout|containercfgd|enable_counters|sharpd|"") continue ;; esac
     [ "$cur" = active ] && ok "service $svc active" || bad "service $svc is $cur"
 done <<< "$st"
 # host-side and sonic-mgmt commands (exit status of each docker exec is checked inside the scripts' -x log)
@@ -81,7 +86,35 @@ syncd)  chk "syncd running" docker exec -i syncd bash -c 'ps aux | grep -v grep 
         chk "show interfaces status" show interfaces status
         chk "ledinit exited 0" bash -c "docker logs syncd 2>&1 | grep 'Service \"ledinit\" stopped' | tail -1 | grep -q 'code 0'"
         chk "switch object in ASIC_DB" bash -c "sonic-db-cli ASIC_DB keys 'ASIC_STATE:SAI_OBJECT_TYPE_SWITCH:*' | grep -q oid" ;;
+swss)   chk "orchagent and the *mgrd/*syncd running" bash -c "for p in orchagent portsyncd neighsyncd vlanmgrd intfmgrd portmgrd buffermgrd vrfmgrd nbrmgrd coppmgrd fdbsyncd; do docker exec swss pgrep -x \$p >/dev/null || { echo \$p down; exit 1; }; done"
+        chk "APPL_DB has routes" bash -c "sonic-db-cli APPL_DB keys 'ROUTE_TABLE:*' | grep -q ROUTE_TABLE"
+        chk "show interfaces status" show interfaces status
+        [ "$(sonic-db-cli CONFIG_DB hget 'VLAN_INTERFACE|Vlan1000' proxy_arp)" = enabled ] && chk "ndppd running (proxy ARP on)" docker exec swss pgrep -x ndppd
+        chk "arp_update, enable_counters scripts present" docker exec swss bash -c 'test -x /usr/bin/arp_update && python3 -c "import swsscommon.swsscommon"' ;;
+bgp)    chk "zebra/bgpd/staticd/fpmsyncd/bgpcfgd running" bash -c "for p in zebra bgpd staticd fpmsyncd; do docker exec bgp pgrep -x \$p >/dev/null || { echo \$p down; exit 1; }; done; docker exec bgp pgrep -f bgpcfgd"
+        chk "frr daemons run as frr" bash -c "docker exec bgp ps -o user= -C zebra,bgpd | sort -u | grep -qx frr"
+        chk "vtysh show version" bash -c "docker exec bgp vtysh -c 'show version' | grep -q FRRouting"
+        chk "frr modules loaded (snmp, dplane_fpm_sonic)" bash -c "m=\$(docker exec bgp vtysh -c 'show modules'); grep -q dplane_fpm_sonic <<<\"\$m\" && grep -q snmp <<<\"\$m\""
+        chk "show ip bgp summary" bash -c "show ip bgp summary | grep -q 'Total number of neighbors'"
+        chk "TSA; TSB; TSC normal" bash -c "TSA >/dev/null 2>&1; TSB >/dev/null 2>&1; sleep 5; TSC 2>&1 | grep -qi normal"
+        comm=$(sonic-db-cli CONFIG_DB keys 'SNMP_COMMUNITY|*' 2>/dev/null | head -1 | cut -d'|' -f2)
+        # snmpd listens on its agentAddress only (dut2: mgmt/loopback IPs), as in the snmp checks
+        snmpaddr=$(docker exec snmp cat /etc/snmp/snmpd.conf 2>/dev/null | sed -n 's/^agentAddress udp:\[\{0,1\}\([0-9.]*\)\]\{0,1\}:.*/\1/p' | head -1); snmpaddr=${snmpaddr:-127.0.0.1}
+        [ -n "$comm" ] && chk "BGP4-MIB via frr agentx" bash -c "docker exec snmp snmpwalk -v2c -c $comm $snmpaddr 1.3.6.1.2.1.15.3.1.2 | grep -q INTEGER" ;;
+dhcp_relay) chk "dhcprelayd running" docker exec dhcp_relay pgrep -f dhcprelayd
+        if [ -n "$(sonic-db-cli CONFIG_DB hget 'VLAN|Vlan1000' 'dhcp_servers@')" ]; then
+            chk "relay agent running (helper on Vlan1000)" bash -c "docker exec dhcp_relay pgrep -f 'dhcrelay|dhcp4relay'"
+            chk "dhcpmon running" docker exec dhcp_relay pgrep -x dhcpmon
+            chk "dhcp6relay running" docker exec dhcp_relay pgrep -x dhcp6relay
+            chk "show dhcp_relay ipv4 helper" bash -c "show dhcp_relay ipv4 helper | grep -q 192.0.0.1"
+        fi ;;
 esac
+# swss/bgp: the dataplane and BGP view match what deploy.sh saved before the swap
+pre=/var/tmp/rockdeps-pre-$c.txt
+if [ -f "$pre" ]; then
+    now=$(state)
+    [ "$now" = "$(cat "$pre")" ] && ok "interfaces up / bgp neighbors as before the swap ($now)" || bad "interfaces/bgp changed: before '$(cat "$pre")' now '$now'"
+fi
 logs=$( (docker logs "$c" 2>&1; docker exec "$c" pebble logs -n 400 2>&1) )
 log=$(grep -E "ImportError|ModuleNotFoundError|cannot open shared object file|undefined symbol|bad interpreter|exec format error|fork/exec [^:]*: no such file" <<<"$logs" | head -5)
 [ -z "$log" ] && ok "no loader/import errors in logs" || bad "log errors: $log"

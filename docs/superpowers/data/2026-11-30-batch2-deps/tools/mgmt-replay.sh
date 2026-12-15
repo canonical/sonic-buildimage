@@ -40,4 +40,21 @@ has teamd && for pc in $(docker exec teamd ls /var/run/teamd 2>/dev/null | sed -
 done
 has sflow && docker exec sflow bash -c 'grep -c . /etc/hsflowd.conf; cut -d" " -f1 /etc/hostname; pgrep hsflowd; test -x /usr/bin/sflowtool' >/dev/null 2>&1
 has sflow && docker exec sflow sh -c 'echo ok' >/dev/null
+# batch 2C (sonic-mgmt-execs.tsv): swssconfig/arping/pkill/kill change state, so only their presence is checked
+if has swss; then
+    docker exec swss redis-cli -n 0 keys 'PORT_TABLE:*' >/dev/null; docker exec -i swss ping -c 1 127.0.0.1 >/dev/null
+    docker exec swss bash -c 'time wc -l /proc/net/ipv6_route' >/dev/null 2>&1; docker exec swss cat /etc/hostname >/dev/null
+    docker exec swss sh -c 'command -v swssconfig arping pkill kill rm cp echo countersyncd orchagent_restart_check' >/dev/null
+    docker exec swss bash -c 'grep -c . /usr/bin/arp_update; pgrep -x pebble; pidof rsyslogd; ps aux; true' >/dev/null
+fi
+if has bgp; then
+    docker exec bgp vtysh -c 'show bgp summary' >/dev/null; docker exec bgp vtysh -c 'show running-config' >/dev/null
+    docker exec bgp bash -c "ls /var/log/frr; grep -c . /etc/frr/frr.conf | tail -1" >/dev/null 2>&1
+    docker exec bgp bash -c 'command -v cp touch chmod rm pkill pgrep tail cat grep; test -x /usr/lib/frr/ospfd && test -x /usr/lib/frr/bfdd' >/dev/null
+fi
+if has dhcp_relay; then
+    docker exec -t dhcp_relay ss -nlp >/dev/null; docker exec dhcp_relay bash -c 'ss -nlp | grep dhcp' >/dev/null 2>&1
+    docker exec dhcp_relay pgrep -af dhcrelay >/dev/null 2>&1; docker exec dhcp_relay ps -fp 1 | sed "1d" >/dev/null
+    docker exec dhcp_relay bash -c 'true; pebble services | grep dhcp' >/dev/null 2>&1
+fi
 exit 0
