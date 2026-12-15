@@ -155,7 +155,16 @@ sync_upstream.py verify --workdir PATH [--local-only]
 - 若本地主仓配置了 `commit.gpgsign=true` 且非 `--dry-run`：执行一次空消息 `gpg --sign` 预检（写入 `/dev/null`），避免跑到一半因 GPG agent 未解锁中断。
 - 通过 URL 正则（`github.com[:/]canonical/`、`github.com[:/]sonic-net/`）定位主仓与 `sonic-mgmt` 的 Canonical 和上游 remote 名称，不硬编码 `origin`/`canonical`。
 
-### 4.1 阶段 1：目标上游选点与 public GHCR 归档（`archive_upstream_vs.py`）
+### 4.1 通用机制：合并与 `-raw` / `-review` 叠栈原语（`git_ops.py`）
+子模块、`sonic-mgmt` 与主仓共用同一套底层合并与叠栈规则（各仓后续小节仅说明各自差异）：
+- **零冲突直合**：在隔离 worktree 中从目标基线执行 `git merge --no-edit <up_sha>`，按仓库策略直接推送 `202605_resolute` 或推送 `sync/<label>` 开单分支 PR。
+- **有冲突叠栈（`-raw` / `-review`）**：执行 `git merge --no-commit --no-ff <up_sha>` 后，按精确 git index 规则生成 `sync/<label>-raw` 提交：
+  1. 文本冲突（`UU`/`AA` 且 mode 非 `160000`）：`git add -- <path>`，原样保留 `<<<<<<<` / `=======` / `>>>>>>>` 冲突标记；
+  2. Gitlink 冲突（mode `160000`）：保持 stage 2（`ours` 原 SHA），确保 `-review` PR diff 清晰呈现每次 gitlink bump；
+  3. Modify/Delete 冲突（`UD`/`DU`）：将有内容的一侧 stage 进 `-raw`，并在 `sync-state.json` 记录精确冲突类别（`UD` / `DU`）防静默丢失。
+  提交 `WIP: raw merge of <upstream> (<sha10>) with conflict markers (DO NOT MERGE)` 并推送 `sync/<label>-raw`，通过 `gh pr create --draft` 开 Landing PR（`sync/<label>-raw` → `202605_resolute`，正文附 `> [!CAUTION]` 阻塞提示），再在本地基于 `-raw` 建好 `sync/<label>-review` worktree 交给可选 AI skill。
+
+### 4.2 阶段 1：目标上游选点与 public GHCR 归档（`archive_upstream_vs.py`）
 1. 在 `--sbi-repo` 中 `git fetch --no-tags` 拉取 Canonical `202605_resolute` 与上游 `202605`，计算 `old_merge_base = git merge-base <canonical_ref> <upstream_ref>`。
 2. 确定 `target_sha`：
    - 若指定 `--upstream-sha`：验证该 commit 在 `<upstream_ref>` 历史中可达；除 `--skip-archive` 外同时查 AzDO `official.vs` 确认存在对应成功构建（或支持通过独立 `archive --build-id` 覆盖）。
@@ -173,12 +182,10 @@ sync_upstream.py verify --workdir PATH [--local-only]
      2. 使用空配置执行一次匿名 `oras manifest fetch <oci_repo>:<sha12>` 确认无鉴权可读。
      - 若两者均通过，在 `sync-state.json` 记录 `public_verified: true`；若因组织新建包默认策略仍为 `private`/`internal`（GitHub REST API 不支持直接修改 package visibility），不静默吞掉，而是标记 `public_verified: false` 并打印明确的 GitHub Package Settings URL（`https://github.com/orgs/<owner>/packages/container/<pkg>/settings`）提示一次性切换为 Public。
 
-### 4.2 阶段 2：子模块五分类分流与同步（`submodules.py`）
+### 4.3 阶段 2：子模块五分类分流与同步（`submodules.py`）
 1. 通过 `git ls-tree -r --full-tree` 读取 `canonical/202605_resolute` 与 `<target_sha>` 两侧全部 gitlink（mode `160000`），并解析两侧 `.gitmodules` 的 `path -> url` 映射。
-2. 仅处理两端路径交集中 `ours_sha != upstream_sha` 的子模块：
-   - 判定是否 Canonical fork：`ours_url` 匹配 `github\.com[:/]canonical/`。
-   - 上游仓库 URL 优先取 `<target_sha>:.gitmodules` 中该路径对应的 URL（精确处理类似 `src/dhcprelay -> sonic-dhcp-relay`、`platform/vpp -> sonic-platform-vpp`、`platform/broadcom/saibcm-modules -> saibcm-modules` 的路径与仓名差异）。
-3. 为每个需检查的子模块准备独立 git 对象库（若 `--sbi-repo` 内已初始化则复用其 gitdir，否则 bare clone 到 `<workdir>/sub-cache/<safe_name>.git`），只读 fetch Canonical `202605_resolute` 与上游 `<upstream_sha>`（如不可达则 fetch 上游 `202605` 及默认分支）。
+2. 仅处理两端路径交集中 `ours_sha != upstream_sha` 的子模块：按 `ours_url` 匹配 `github\.com[:/]canonical/` 识别 Canonical fork，上游 URL 取 `<target_sha>:.gitmodules` 对应项（精确处理 `src/dhcprelay -> sonic-dhcp-relay`、`platform/vpp -> sonic-platform-vpp`、`platform/broadcom/saibcm-modules -> saibcm-modules` 等路径与仓名差异）。
+3. 复用 `--sbi-repo` 已初始化的子模块 gitdir（若缺失则 bare clone 到 `<workdir>/sub-cache/<safe_name>.git`），只读 fetch Canonical `202605_resolute` 与上游 `<upstream_sha>`。
 4. 按决策树归入 5 类：
 
 ```mermaid
@@ -189,7 +196,7 @@ flowchart TD
     Q2 -- "是" --> C2["behind_ff: 仅记录 up_sha 待主仓前进"]
     Q2 -- "否" --> M["在 worktree 基于 canonical/202605_resolute 试合并 up_sha"]
     M --> Q3{"合并是否零冲突?"}
-    Q3 -- "否" --> C5["conflict: 推 -raw + 开 Draft PR + 建本地 -review"]
+    Q3 -- "否" --> C5["conflict: 走 4.1 叠栈原语"]
     Q3 -- "是" --> Q4{"git diff up_sha..HEAD 为空?"}
     Q4 -- "是" --> C4["defork_candidate: 不推送, 交 AI 确认去分叉"]
     Q4 -- "否" --> C3["clean_merge: 直推 canonical/202605_resolute"]
@@ -197,36 +204,20 @@ flowchart TD
 
 | 分类 | 判定条件 | 机械动作（非 `--dry-run`） |
 |---|---|---|
-| `upstream_ancestor` | `merge-base --is-ancestor <up_sha> <ours_sha>` 成立 | 无需操作，跳过 |
-| `behind_ff` | 非 Canonical fork；或虽在 Canonical 列表但 `merge-base --is-ancestor <ours_sha> <up_sha>` 成立（零私有提交，如 `sonic-host-services`） | 不推子模块仓，记录 `new_sha = <up_sha>` 供主仓前进 gitlink |
-| `clean_merge` | Canonical fork；一律以远端 `canonical/<sub>:202605_resolute` 最新 HEAD 为基准——若该 HEAD 已包含 `<up_sha>` 且 `git diff <up_sha> HEAD` 非空，直接复用；否则在 `<workdir>/sub-work/<name>` 从该 HEAD 执行 `git merge --no-edit <up_sha>` 零冲突且 `git diff <up_sha> HEAD` **非空** | 直接 `git push <canonical_push_url> HEAD:refs/heads/202605_resolute`（已包含则跳过 push），记录 `new_sha = HEAD` |
-| `defork_candidate` | Canonical fork；合并零冲突，但 `git diff <up_sha> HEAD` **为空**（上游已吸收我方全部差异，如 `sonic-gnmi`） | **不推送** `canonical/<sub>:202605_resolute`；记录 `defork_candidate`、我方原提交列表与 `<up_sha>` 交由 AI skill 确认是否去分叉回上游 URL |
-| `conflict` | Canonical fork；`git merge --no-commit --no-ff <up_sha>` 存在冲突（如 `sonic-mgmt-framework`、`sonic-sairedis`） | 在 `<workdir>/sub-raw/<name>` 按 4.4 节规则生成 `sync/<label>-raw` 提交（保留原文冲突标记），推送到 `canonical/<repo>`，调用 `gh pr create --draft` 开 Landing PR（`sync/<label>-raw` → `202605_resolute`，正文附 `CAUTION: Blocked by review PR`）；再在 `<workdir>/sub-review/<name>` 基于 `sync/<label>-raw` 创建本地分支 `sync/<label>-review` |
+| `upstream_ancestor` | `merge-base --is-ancestor <up_sha> <ours_sha>` 成立 | 跳过 |
+| `behind_ff` | 非 Canonical fork；或零私有提交（`ours_sha` 是 `up_sha` 祖先，如 `sonic-host-services`） | 不推子模块仓，记录 `new_sha = <up_sha>` 供主仓前进 gitlink |
+| `clean_merge` | Canonical fork；基于远端 `canonical/<sub>:202605_resolute` 最新 HEAD（已含 `up_sha` 则复用）试合并零冲突且 `git diff <up_sha> HEAD` **非空** | 走 4.1 直合，直接推送 `canonical/<sub>:202605_resolute`（已包含则跳过 push），记录 `new_sha` |
+| `defork_candidate` | Canonical fork；合并零冲突但 `git diff <up_sha> HEAD` **为空**（上游已吸收我方全部差异，如 `sonic-gnmi`） | **不推送**；记录原提交列表与 `<up_sha>` 交由 AI skill 确认是否去分叉回上游 URL |
+| `conflict` | Canonical fork；合并存在冲突（如 `sonic-mgmt-framework`、`sonic-sairedis`） | 走 4.1 叠栈原语（worktree 放 `<workdir>/sub-{raw,review}/<name>`） |
 
-### 4.3 阶段 3：`sonic-mgmt` 同步（`sonic_mgmt.py`）
-1. Fetch `--mgmt-repo` 的 Canonical 与上游 remote，确定 `target_mgmt_sha`（`--mgmt-sha` 或上游 `202605` HEAD）。
-2. 若 `merge-base --is-ancestor <target_mgmt_sha> <canonical_202605_resolute>` 成立：标记 `status: "up_to_date"`，记录当前 `canonical/202605_resolute` SHA。
-3. 否则在 `<workdir>/mgmt-raw` 从 `canonical/202605_resolute` 试合并 `<target_mgmt_sha>`：
-   - **零冲突**：在分支 `sync/<label>` 提交 `Merge sonic-net/sonic-mgmt 202605 (<sha9>) into 202605_resolute`，推送到 `canonical/sonic-mgmt`，创建常规 PR（`sync/<label>` → `202605_resolute`），便于团队即刻合入。
-   - **有冲突**：生成 `sync/<label>-raw` 提交（保留冲突标记），推送并开 **Draft** PR（`sync/<label>-raw` → `202605_resolute`），同时在 `<workdir>/mgmt-review` 建本地分支 `sync/<label>-review` 交由 AI skill 处理。
+### 4.4 阶段 3：`sonic-mgmt` 同步（`sonic_mgmt.py`）
+1. Fetch `--mgmt-repo` 的 Canonical 与上游 remote，确定 `target_mgmt_sha`（`--mgmt-sha` 或上游 `202605` HEAD）；若已是 `canonical/202605_resolute` 祖先则标记 `up_to_date` 跳过。
+2. 否则在 `<workdir>/mgmt-{raw,review}` 合并：零冲突走 4.1 直合，推 `sync/<label>` 并直接开常规 PR（`→ 202605_resolute`）；有冲突走 4.1 叠栈原语。
 
-### 4.4 阶段 4：主仓 `sonic-buildimage` 搭建（`superrepo.py`）
-在干净的 `<workdir>/sbi-raw` worktree（起点 `canonical/202605_resolute`）执行 `git merge --no-commit --no-ff <target_sha>`：
-
-- **模式判定**：
-  - **`single` 模式**（全零冲突特例）：主仓无未合并条目（`git ls-files -u` 为空），且子模块中无 `conflict` 亦无 `defork_candidate`。此时在分支 `sync/<label>` 上直接把所有 `clean_merge` 与 `behind_ff` 子模块的 gitlink 更新为 `new_sha`，提交合并 commit，推送 `sync/<label>`，创建 **Draft** PR（`sync/<label>` → `202605_resolute`），并把 `<workdir>/sbi-review` 指向该分支（供 AI skill 按需追加静默适配与 `sonic-mgmt.ref` 修复）。
-  - **`stacked` 模式**（常规月度同步）：按精确 git index 规则完成 `sync/<label>-raw` 提交：
-    1. 收集 `git status --porcelain=v1 -z` 与 `git ls-files -u` 中每一条冲突记录：
-       - **文本冲突（`UU`、`AA`）且 mode 非 `160000`**：执行 `git add -- <path>`，将包含 `<<<<<<<` / `=======` / `>>>>>>>` 冲突标记的工作树文件原文提交进 `-raw`。
-       - **Gitlink 冲突（mode `160000`）**：取 stage 2（`ours`，即 `canonical/202605_resolute` 原 SHA），执行 `git update-index --cacheinfo 160000,<ours_sha>,<path>`，确保 `-review` PR diff 清晰呈现每一个 gitlink 从旧值到新值的变化。
-       - **Modify/Delete 冲突（`UD`、`DU`）**：记录精确冲突类别（`UD` = 我方改/上游删，`DU` = 我方删/上游改）；将保留文件内容的一侧 stage 进 `-raw`（若文件存在于工作树则 `git add -- <path>`，否则从非空 stage 检出后 `git add`），防止内容在 `-raw` 中无声丢失。
-    2. 提交 `WIP: raw merge of sonic-net/202605 (<sha10>) with conflict markers (DO NOT MERGE)` 到 `sync/<label>-raw`，推送至 `canonical/sonic-buildimage`。
-    3. 调用 `gh pr create --draft` 创建主仓 Landing PR（`sync/<label>-raw` → `202605_resolute`），正文自动生成：
-       - `> [!CAUTION]` 阻塞提示（需先合入 `-review` PR 后再标 Ready）；
-       - 同步范围摘要（`old_merge_base..target_sha` 含非合并提交数）；
-       - 归档上游镜像引用（`ghcr.io/canonical/sonic-vs-upstream:<sha12>` 及 AzDO build ID）；
-       - 自动勾选/未勾选的 Blocking Checklist：已直推的零冲突子模块及新 SHA、冲突子模块的 Draft PR 链接、去分叉候选说明、`sonic-mgmt` PR 链接、更新 `.github/testflinger/t0/config/sonic-mgmt.ref`、以及 CI `resolute-build` 与 `/test-t0`。
-    4. 基于 `sync/<label>-raw` 创建本地 `<workdir>/sbi-review` worktree（分支 `sync/<label>-review`）。
+### 4.5 阶段 4：主仓 `sonic-buildimage` 搭建（`superrepo.py`）
+在 `<workdir>/sbi-raw` worktree（起点 `canonical/202605_resolute`）合并 `<target_sha>`（硬约束：绝不直推主仓 `202605_resolute`）：
+- **`single` 模式**（全零冲突特例：主仓无冲突、且子模块无 `conflict` 与 `defork_candidate`）：走 4.1 直合并顺手把全部 `clean_merge`/`behind_ff` gitlink 更新为 `new_sha`，推 `sync/<label>` 开 **Draft** PR（仍标 Draft，便于核查静默适配与 `sonic-mgmt.ref`），`<workdir>/sbi-review` 指向该分支。
+- **`stacked` 模式**（常规月度同步）：走 4.1 叠栈原语（worktree 为 `<workdir>/sbi-{raw,review}`），主仓 Draft Landing PR 正文除 `CAUTION` 提示外，自动填入同步范围（非合并提交数）、public GHCR 镜像引用及全量 Blocking Checklist（已直推零冲突子模块 SHA、冲突子模块 Draft PR 链接、去分叉候选、`sonic-mgmt` PR、`.github/testflinger/t0/config/sonic-mgmt.ref`、CI `resolute-build` 与 `/test-t0`）。
 
 ---
 

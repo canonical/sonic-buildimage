@@ -155,7 +155,16 @@ Validated up front before any remote write:
 - If `commit.gpgsign=true` and not `--dry-run`: runs a lightweight `gpg --sign` check (output discarded) so a locked GPG agent fails immediately rather than mid-run.
 - Resolves Canonical and upstream remote names on both `--sbi-repo` and `--mgmt-repo` by matching remote URLs (`github.com[:/]canonical/` and `github.com[:/]sonic-net/`), never assuming remote names.
 
-### 4.1 Stage 1: Upstream Target Selection and Public GHCR Archiving (`archive_upstream_vs.py`)
+### 4.1 Shared Primitive: Direct Merge vs. Stacked `-raw` / `-review` PRs (`git_ops.py`)
+Submodules, `sonic-mgmt`, and the super-repo share one merge and stacked-PR primitive (later subsections state only per-repo specifics):
+- **Clean direct merge**: in an isolated worktree, runs `git merge --no-edit <up_sha>` from the target base and either pushes directly to `202605_resolute` or pushes `sync/<label>` to open a single-branch PR, depending on repo policy.
+- **Conflicting stacked flow (`-raw` / `-review`)**: runs `git merge --no-commit --no-ff <up_sha>` and commits `sync/<label>-raw` using exact git index rules:
+  1. Text conflicts (`UU`, `AA`, mode != `160000`): `git add -- <path>`, preserving `<<<<<<<` / `=======` / `>>>>>>>` markers verbatim;
+  2. Gitlink conflicts (mode `160000`): keep stage 2 (`ours` SHA) via `git update-index --cacheinfo` so the `-review` diff shows every gitlink bump cleanly;
+  3. Modify/Delete conflicts (`UD`, `DU`): stage the surviving content side into `-raw` and record `{path, kind}` in `sync-state.json` so no content disappears silently.
+  Commits `WIP: raw merge of <upstream> (<sha10>) with conflict markers (DO NOT MERGE)`, pushes `sync/<label>-raw`, opens a **Draft** Landing PR (`sync/<label>-raw` → `202605_resolute`, with `> [!CAUTION]` banner), and creates a local `sync/<label>-review` worktree from `-raw` for the optional AI skill.
+
+### 4.2 Stage 1: Upstream Target Selection and Public GHCR Archiving (`archive_upstream_vs.py`)
 1. Runs `git fetch --no-tags` for Canonical `202605_resolute` and upstream `202605` in `--sbi-repo`; computes `old_merge_base = git merge-base <canonical_ref> <upstream_ref>`.
 2. Resolves `target_sha`:
    - If `--upstream-sha` is supplied: verifies reachability on `<upstream_ref>`; unless `--skip-archive`, queries AzDO `official.vs` to confirm a succeeded build exists for that commit (overrideable via standalone `archive --build-id`).
@@ -173,12 +182,10 @@ Validated up front before any remote write:
      2. An anonymous `oras manifest fetch <oci_repo>:<sha12>` with empty credentials succeeds.
      - Records `public_verified: true` when both pass; if a newly created package defaults to `private`/`internal` under org policy (GitHub's REST API does not expose a visibility PATCH endpoint), records `public_verified: false` and prints the exact GitHub Package Settings URL (`https://github.com/orgs/<owner>/packages/container/<pkg>/settings`) to flip it to Public once.
 
-### 4.2 Stage 2: Submodule Five-Way Triage and Sync (`submodules.py`)
+### 4.3 Stage 2: Submodule Five-Way Triage and Sync (`submodules.py`)
 1. Reads all gitlinks (mode `160000`) from `canonical/202605_resolute` and `<target_sha>` via `git ls-tree -r --full-tree`, plus `path -> url` maps from both `.gitmodules` blobs.
-2. Evaluates every shared path where `ours_sha != upstream_sha`:
-   - Canonical fork detection: `ours_url` matches `github\.com[:/]canonical/`.
-   - Upstream URL lookup: taken from `<target_sha>:.gitmodules` for that path (cleanly handles path/repo-name mismatches such as `src/dhcprelay -> sonic-dhcp-relay`, `platform/vpp -> sonic-platform-vpp`, and `platform/broadcom/saibcm-modules -> saibcm-modules`).
-3. Obtains a local bare git object store per submodule (reusing the initialized submodule gitdir in `--sbi-repo` if present, otherwise bare-cloning into `<workdir>/sub-cache/<safe_name>.git`) and fetches Canonical `202605_resolute` plus `<upstream_sha>` (falling back to fetching upstream `202605` / default refs).
+2. Evaluates shared paths where `ours_sha != upstream_sha`: identifies Canonical forks by matching `ours_url` against `github\.com[:/]canonical/` and looks up the upstream URL from `<target_sha>:.gitmodules` (handling path/repo-name mismatches such as `src/dhcprelay -> sonic-dhcp-relay`, `platform/vpp -> sonic-platform-vpp`, and `platform/broadcom/saibcm-modules -> saibcm-modules`).
+3. Reuses the initialized submodule gitdir in `--sbi-repo` when present (otherwise bare-clones into `<workdir>/sub-cache/<safe_name>.git`) and fetches Canonical `202605_resolute` plus `<upstream_sha>`.
 4. Classifies into 5 deterministic categories:
 
 ```mermaid
@@ -189,7 +196,7 @@ flowchart TD
     Q2 -- "Yes" --> C2["behind_ff: record up_sha for gitlink bump"]
     Q2 -- "No" --> M["Trial merge up_sha onto canonical/202605_resolute in worktree"]
     M --> Q3{"Zero merge conflicts?"}
-    Q3 -- "No" --> C5["conflict: push -raw + Draft PR + local -review"]
+    Q3 -- "No" --> C5["conflict: run 4.1 stacked primitive"]
     Q3 -- "Yes" --> Q4{"git diff up_sha..HEAD empty?"}
     Q4 -- "Yes" --> C4["defork_candidate: do not push; hand to AI"]
     Q4 -- "No" --> C3["clean_merge: push directly to canonical/202605_resolute"]
@@ -198,35 +205,19 @@ flowchart TD
 | Category | Condition | Mechanical Action (non-`--dry-run`) |
 |---|---|---|
 | `upstream_ancestor` | `merge-base --is-ancestor <up_sha> <ours_sha>` | Skip |
-| `behind_ff` | Not a Canonical fork, or `merge-base --is-ancestor <ours_sha> <up_sha>` with 0 Canonical commits ahead (e.g. `sonic-host-services`) | No submodule push; record `new_sha = <up_sha>` for super-repo gitlink fast-forward |
-| `clean_merge` | Canonical fork; always starts from the latest remote `canonical/<sub>:202605_resolute` HEAD — if it already contains `<up_sha>` and `git diff <up_sha> HEAD` is non-empty, reuse it; else `git merge --no-edit <up_sha>` in `<workdir>/sub-work/<name>` succeeds cleanly AND `git diff <up_sha> HEAD` is **non-empty** | Push directly via `git push <canonical_push_url> HEAD:refs/heads/202605_resolute` (skip push if already present); record `new_sha = HEAD` |
-| `defork_candidate` | Canonical fork; merge succeeds cleanly AND `git diff <up_sha> HEAD` is **empty** (upstream superseded all Canonical delta, e.g. `sonic-gnmi`) | Do **not** push to `canonical/<sub>:202605_resolute`; record candidate, prior Canonical commits, and `<up_sha>` for AI confirmation to de-fork `.gitmodules` back to upstream |
-| `conflict` | Canonical fork; `git merge --no-commit --no-ff <up_sha>` produces conflicts (e.g. `sonic-mgmt-framework`, `sonic-sairedis`) | Commit verbatim conflict markers to `sync/<label>-raw` in `<workdir>/sub-raw/<name>`, push to `canonical/<repo>`, open **Draft** Landing PR (`sync/<label>-raw` → `202605_resolute`, with `CAUTION: Blocked by review PR`), and create local `<workdir>/sub-review/<name>` worktree on `sync/<label>-review` |
+| `behind_ff` | Not a Canonical fork, or 0 Canonical commits ahead (`ours_sha` is an ancestor of `up_sha`, e.g. `sonic-host-services`) | No submodule push; record `new_sha = <up_sha>` for super-repo gitlink fast-forward |
+| `clean_merge` | Canonical fork; starts from latest remote `canonical/<sub>:202605_resolute` HEAD (reused if already containing `up_sha`), merges cleanly AND `git diff <up_sha> HEAD` is **non-empty** | Run 4.1 direct merge and push directly to `canonical/<sub>:202605_resolute` (skip push if already present); record `new_sha` |
+| `defork_candidate` | Canonical fork; merges cleanly AND `git diff <up_sha> HEAD` is **empty** (upstream superseded all Canonical delta, e.g. `sonic-gnmi`) | Do **not** push; record prior Canonical commits and `<up_sha>` for AI confirmation to de-fork `.gitmodules` back to upstream |
+| `conflict` | Canonical fork; merge produces conflicts (e.g. `sonic-mgmt-framework`, `sonic-sairedis`) | Run 4.1 stacked primitive (worktrees at `<workdir>/sub-{raw,review}/<name>`) |
 
-### 4.3 Stage 3: `sonic-mgmt` Sync (`sonic_mgmt.py`)
-1. Fetches Canonical and upstream remotes in `--mgmt-repo` and resolves `target_mgmt_sha` (`--mgmt-sha` or upstream `202605` HEAD).
-2. If `merge-base --is-ancestor <target_mgmt_sha> <canonical_202605_resolute>`: marks `status: "up_to_date"` and records current Canonical HEAD.
-3. Otherwise attempts merge in `<workdir>/mgmt-raw`:
-   - **Zero conflict**: commits `Merge sonic-net/sonic-mgmt 202605 (<sha9>) into 202605_resolute` on `sync/<label>`, pushes to `canonical/sonic-mgmt`, and opens a regular PR (`sync/<label>` → `202605_resolute`) ready for review.
-   - **Conflict**: commits verbatim conflict markers on `sync/<label>-raw`, pushes, opens a **Draft** Landing PR (`sync/<label>-raw` → `202605_resolute`), and creates `<workdir>/mgmt-review` on `sync/<label>-review`.
+### 4.4 Stage 3: `sonic-mgmt` Sync (`sonic_mgmt.py`)
+1. Fetches Canonical and upstream remotes in `--mgmt-repo` and resolves `target_mgmt_sha` (`--mgmt-sha` or upstream `202605` HEAD); if already an ancestor of `canonical/202605_resolute`, marks `up_to_date` and skips.
+2. Otherwise merges in `<workdir>/mgmt-{raw,review}`: zero conflict runs 4.1 direct merge, pushing `sync/<label>` and opening a regular PR (`→ 202605_resolute`); any conflict runs 4.1 stacked primitive.
 
-### 4.4 Stage 4: Super-Repo `sonic-buildimage` Scaffolding (`superrepo.py`)
-Creates a clean `<workdir>/sbi-raw` worktree at `canonical/202605_resolute` and runs `git merge --no-commit --no-ff <target_sha>`:
-
-- **Mode selection**:
-  - **`single` mode** (fully clean edge case): no unmerged entries in `git ls-files -u`, zero `conflict` submodules, and zero `defork_candidate` submodules. Stages all `clean_merge` and `behind_ff` gitlink bumps onto `sync/<label>`, commits, pushes, opens a **Draft** PR (`sync/<label>` → `202605_resolute`), and points `<workdir>/sbi-review` at `sync/<label>` so the AI skill can still review `mirror_candidates` and `sonic-mgmt.ref`.
-  - **`stacked` mode** (normal monthly sync): builds `sync/<label>-raw` using exact git index rules:
-    1. Inspects every unmerged entry from `git status --porcelain=v1 -z` and `git ls-files -u`:
-       - **Text conflicts (`UU`, `AA`) with non-`160000` mode**: runs `git add -- <path>`, committing conflict markers (`<<<<<<<` / `=======` / `>>>>>>>`) verbatim.
-       - **Gitlink conflicts (mode `160000`)**: restores stage 2 (`ours` SHA from `canonical/202605_resolute`) via `git update-index --cacheinfo 160000,<ours_sha>,<path>` so the `-review` PR diff clearly displays every gitlink bump from old to new.
-       - **Modify/Delete conflicts (`UD`, `DU`)**: records the exact conflict kind (`UD` = modified by us / deleted upstream, `DU` = deleted by us / modified upstream) and stages the surviving content side into `-raw` (`git add -- <path>` if present on disk, else checks out the non-empty stage and stages it) so no content vanishes silently.
-    2. Commits `WIP: raw merge of sonic-net/202605 (<sha10>) with conflict markers (DO NOT MERGE)` on `sync/<label>-raw` and pushes to `canonical/sonic-buildimage`.
-    3. Opens a **Draft** Landing PR (`sync/<label>-raw` → `202605_resolute`) via `gh pr create --draft` populated with:
-       - `> [!CAUTION]` banner blocking merge until the `-review` PR lands;
-       - Sync scope summary (`old_merge_base..target_sha`, non-merge commit count);
-       - Archived upstream image reference (`ghcr.io/canonical/sonic-vs-upstream:<sha12>` and AzDO build ID);
-       - Pre-populated Blocking Checklist covering clean-merged submodule SHAs, conflicting submodule Draft PR links, de-fork candidates, `sonic-mgmt` PR link, `.github/testflinger/t0/config/sonic-mgmt.ref` update, CI `resolute-build`, and `/test-t0`.
-    4. Creates local `<workdir>/sbi-review` worktree on `sync/<label>-review` branched from `sync/<label>-raw`.
+### 4.5 Stage 4: Super-Repo `sonic-buildimage` Scaffolding (`superrepo.py`)
+Merges `<target_sha>` inside `<workdir>/sbi-raw` from `canonical/202605_resolute` (hard rule: never push directly to super-repo `202605_resolute`):
+- **`single` mode** (fully clean edge case: 0 super-repo conflicts and 0 `conflict`/`defork_candidate` submodules): runs 4.1 direct merge while bumping all `clean_merge`/`behind_ff` gitlinks to `new_sha`, pushes `sync/<label>`, opens a **Draft** PR (kept Draft for silent-mirror and `sonic-mgmt.ref` checks), and points `<workdir>/sbi-review` at `sync/<label>`.
+- **`stacked` mode** (normal monthly sync): runs 4.1 stacked primitive (worktrees `<workdir>/sbi-{raw,review}`); the super-repo Draft Landing PR body adds the sync range summary (non-merge commit count), public GHCR archive ref, and full Blocking Checklist (clean-merged submodule SHAs, conflicting submodule Draft PR links, de-fork candidates, `sonic-mgmt` PR, `.github/testflinger/t0/config/sonic-mgmt.ref`, CI `resolute-build`, and `/test-t0`).
 
 ---
 
