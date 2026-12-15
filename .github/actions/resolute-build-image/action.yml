@@ -1,0 +1,119 @@
+name: resolute-build-image
+description: Build a Resolute SONiC image with rock service containers, upload artifacts, and attach tag releases.
+inputs:
+  platform:
+    description: SONiC PLATFORM value (e.g. vs, broadcom)
+    required: true
+  platform-arch:
+    description: Optional SONiC PLATFORM_ARCH value (e.g. arm64)
+    required: false
+    default: ""
+  target:
+    description: Make target path (e.g. target/sonic-vs.img.gz)
+    required: true
+  artifact-name:
+    description: Artifact name for the built image
+    required: true
+  retention-days:
+    description: Artifact retention in days
+    required: false
+    default: "30"
+  release-file:
+    description: Optional staged release filename (defaults to target)
+    required: false
+    default: ""
+  lxd-channel:
+    description: Optional LXD snap channel for rockcraft/setup
+    required: false
+    default: ""
+  logs-artifact:
+    description: Artifact name for failure logs
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Setup build prerequisites
+      uses: ./.github/actions/resolute-build-setup
+
+    - name: Install rock build prerequisites
+      uses: canonical/craft-actions/rockcraft/setup@d2add174925f9bca7b0a826010c8e1ce2a4bbc3d # v1.0.0
+      with:
+        lxd-channel: ${{ inputs.lxd-channel }}
+
+    - name: Build image (supervisord pass)
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        PLATFORM_ARCH: ${{ inputs.platform-arch }}
+        TARGET: ${{ inputs.target }}
+      run: |
+        make init
+        make configure PLATFORM="$PLATFORM" ${PLATFORM_ARCH:+PLATFORM_ARCH="$PLATFORM_ARCH"}
+        SONIC_BUILD_RETRY_COUNT=3 make "$TARGET"
+
+    - name: Free disk space before packing rocks
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        TARGET: ${{ inputs.target }}
+      run: |
+        sudo rm -rf --one-file-system "fsroot-$PLATFORM" fs.zip fs.squashfs dockerfs.tar.gz "$TARGET"
+        sudo rm -rf --one-file-system fsroot.docker.resolute
+
+    - name: Pack service containers as rocks
+      shell: bash
+      run: ./build_rocks.sh
+
+    - name: Rebuild image with rock containers
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        rm -f "$TARGET"
+        SONIC_BUILD_RETRY_COUNT=3 make "$TARGET"
+
+    - name: Check the rock images were not overwritten
+      shell: bash
+      run: scripts/rock_image_check.sh
+
+    - name: Upload image
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.target }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+
+    - name: Stage release asset
+      if: startsWith(github.ref, 'refs/tags/v') && inputs.release-file != ''
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        RELEASE_FILE: ${{ inputs.release-file }}
+      run: cp "$TARGET" "$RELEASE_FILE"
+
+    - name: Attach to release
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: softprops/action-gh-release@c062e08bd532815e2082a85e87e3ef29c3e6d191 # v2.0.0
+      with:
+        files: ${{ inputs.release-file || inputs.target }}
+        token: ${{ github.token }}
+
+    - name: Collect logs on failure
+      if: failure()
+      shell: bash
+      env:
+        LOGS_TAR: ${{ inputs.logs-artifact }}.tgz
+      run: |
+        find target -name '*.log' -type f -print0 | tar --null -czf "$LOGS_TAR" --files-from=- 2>/dev/null || touch "$LOGS_TAR"
+        ls -la "$LOGS_TAR"
+
+    - name: Upload logs on failure
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.logs-artifact }}
+        path: ${{ inputs.logs-artifact }}.tgz
+        retention-days: 7
+        if-no-files-found: ignore
