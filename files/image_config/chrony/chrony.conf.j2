@@ -153,14 +153,14 @@ maxupdateskew 100.0
 # slewed, while the real-time clock can be stepped to the actual time. That way,
 # when the device next reboots (whether it be cold, warm, or fast), it will come
 # up with the actual time from the real-time clock.
-{% if device_metadata.platform == 'arm64-qemu_armv8a-r0' -%}
+{% if device_metadata.platform == 'arm64-qemu_armv8a-r0' %}
 rtcsync
-{% else -%}
+{% else %}
 rtcfile /var/lib/chrony/rtc
 hwclockfile /etc/adjtime
 rtconutc
 rtcautotrim 15
-{% endif -%}
+{% endif %}
 
 # Step the system clock instead of slewing it if the adjustment is larger than
 # one second, but only in the first three clock updates.
