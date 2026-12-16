@@ -6,6 +6,8 @@
  * Copyright (C) 2022 Allied Telesis Labs
  */
 
+/* Verbatim from Linux 7.0; do not edit, re-sync at kernel bumps */
+
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 

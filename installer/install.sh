@@ -93,6 +93,12 @@ fi
 
 echo "onie_platform: $onie_platform"
 
+if [ "$install_env" = "onie" ] && [ ! -f "platforms/$onie_platform" ] \
+    && eeprom_platform=$(onie-syseeprom -g 0x28 2> /dev/null) \
+    && [ -n "$eeprom_platform" ] && [ -f "platforms/$eeprom_platform" ] && [ -r "platforms/$eeprom_platform" ]; then
+    onie_platform=$eeprom_platform
+fi
+
 # Get platform specific linux kernel command line arguments
 ONIE_PLATFORM_EXTRA_CMDLINE_LINUX=""
 

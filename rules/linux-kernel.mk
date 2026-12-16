@@ -22,6 +22,10 @@ export KVERSION_SHORT KVERSION KERNEL_VERSION KERNEL_ABISUFFIX KERNEL_FEATURESET
 # Launchpad PPA binary pool — use ppa.launchpadcontent.net directly; the +files
 # URL redirects to launchpadlibrarian.net, which is unreachable from the build env.
 KERNEL_PPA_URL = https://ppa.launchpadcontent.net/canonical-kernel-team/bootstrap/ubuntu/pool/main/l/linux-sonic
+ifeq ($(CONFIGURED_ARCH), arm64)
+KERNEL_PKGVERSION = 7.0.0-1002.2+cx204y1
+KERNEL_PPA_URL = https://ppa.launchpadcontent.net/tor-networking-team/nos/ubuntu/pool/main/l/linux-sonic
+endif
 
 # common headers (MAIN_TARGET)
 LINUX_HEADERS_COMMON = linux-sonic-headers-$(KERNEL_VERSION)$(KERNEL_ABISUFFIX)_$(KERNEL_PKGVERSION)_all.deb
