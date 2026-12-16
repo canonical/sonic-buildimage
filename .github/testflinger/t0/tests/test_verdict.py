@@ -283,3 +283,12 @@ def test_judge_infra_reasons(tmp_path, status, tf_results, reason):
 def test_judge_without_the_list_uses_the_committed_one(tmp_path):
     summary = judge(tmp_path / "out", tmp_path / "missing.yaml", "cancelled")
     assert summary["outcome"] == "infrastructure"
+
+
+def test_report_heading_includes_arm64_arch(tmp_path):
+    r, meta, known = build_run(tmp_path)
+    data = json.loads(meta.read_text())
+    data["arch"] = "arm64"
+    meta.write_text(json.dumps(data))
+    _, md, _ = report(tmp_path, "--results", str(r), "--known", str(known), "--meta", str(meta))
+    assert "## resolute-t0 (arm64): Regressions" in md

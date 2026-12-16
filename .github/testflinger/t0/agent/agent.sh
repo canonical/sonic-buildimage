@@ -13,8 +13,8 @@ if ! on 'set -e; rm -rf t0 t0-out; mkdir -p t0 t0-out; tar -xzf t0-harness.tar.g
     exit 1
 fi
 # The token reaches the detached harness through stdin and its environment, never a command line.
-if ! printf '%s\n' "${GH_TOKEN:-}" | on "read -r GH_TOKEN; export GH_TOKEN REPO='$REPO' ARTIFACT_ID='$ARTIFACT_ID' \
-ARTIFACT_DIGEST='$ARTIFACT_DIGEST' SCOPE='$SCOPE'; \
+if ! printf '%s\n' "${GH_TOKEN:-}" | on "read -r GH_TOKEN; export GH_TOKEN ARCH='${ARCH:-amd64}' REPO='$REPO' ARTIFACT_ID='$ARTIFACT_ID' \
+ARTIFACT_DIGEST='$ARTIFACT_DIGEST' MGMT_TAG='${MGMT_TAG:-}' PTF_TAG='${PTF_TAG:-}' SCOPE='$SCOPE'; \
 setsid nohup bash t0/machine/run-t0.sh > t0-out/run-t0.log 2>&1 < /dev/null &"; then
     exit 1
 fi
@@ -33,7 +33,7 @@ while :; do
         break
     fi
 done
-for f in results.tar.zst run-meta.json run-t0.log host-setup.log issue-states.json issue-proxy.log 'tb-*.log'; do
+for f in results.tar.zst run-meta.json run-t0.log host-setup.log onie-install.log ceos-mask.log issue-states.json issue-proxy.log 'tb-*.log'; do
     scp "${opts[@]}" "$m:t0-out/$f" artifacts/ || true
 done
 rc=$(on 'cat t0-out/EXIT' 2>/dev/null)
