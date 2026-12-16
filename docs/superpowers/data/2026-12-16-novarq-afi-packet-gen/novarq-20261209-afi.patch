@@ -1,0 +1,3959 @@
+diff --git a/drivers/net/ethernet/microchip/Kconfig b/drivers/net/ethernet/microchip/Kconfig
+index ee0464686..2b5333a29 100644
+--- a/drivers/net/ethernet/microchip/Kconfig
++++ b/drivers/net/ethernet/microchip/Kconfig
+@@ -62,5 +62,6 @@ source "drivers/net/ethernet/microchip/lan966x/Kconfig"
+ source "drivers/net/ethernet/microchip/sparx5/Kconfig"
+ source "drivers/net/ethernet/microchip/vcap/Kconfig"
+ source "drivers/net/ethernet/microchip/fdma/Kconfig"
++source "drivers/net/ethernet/microchip/afi/Kconfig"
+ 
+ endif # NET_VENDOR_MICROCHIP
+diff --git a/drivers/net/ethernet/microchip/Makefile b/drivers/net/ethernet/microchip/Makefile
+index 3c65baed9..e8b6a08b4 100644
+--- a/drivers/net/ethernet/microchip/Makefile
++++ b/drivers/net/ethernet/microchip/Makefile
+@@ -14,3 +14,4 @@ obj-$(CONFIG_LAN966X_SWITCH) += lan966x/
+ obj-$(CONFIG_SPARX5_SWITCH) += sparx5/
+ obj-$(CONFIG_VCAP) += vcap/
+ obj-$(CONFIG_FDMA) += fdma/
++obj-$(CONFIG_AFI) += afi/
+diff --git a/drivers/net/ethernet/microchip/afi/Kconfig b/drivers/net/ethernet/microchip/afi/Kconfig
+new file mode 100644
+index 000000000..b373d89a0
+--- /dev/null
++++ b/drivers/net/ethernet/microchip/afi/Kconfig
+@@ -0,0 +1,16 @@
++# SPDX-License-Identifier: GPL-2.0-only
++#
++# Microchip AFI API configuration
++#
++
++if NET_VENDOR_MICROCHIP
++
++config AFI
++	bool "AFI (Automatic frame injection) library"
++	help
++	  Provides the basic AFI functionality for multiple Microchip switchcores
++
++	  A AFI will allow to configure the HW to send out frames at different
++	  rates. The advantage of this is that it reduces the CPU usage.
++
++endif # NET_VENDOR_MICROCHIP
+diff --git a/drivers/net/ethernet/microchip/afi/Makefile b/drivers/net/ethernet/microchip/afi/Makefile
+new file mode 100644
+index 000000000..ef54aa273
+--- /dev/null
++++ b/drivers/net/ethernet/microchip/afi/Makefile
+@@ -0,0 +1,9 @@
++# SPDX-License-Identifier: GPL-2.0-only
++#
++# Makefile for the Microchip AFI API
++#
++
++obj-$(CONFIG_AFI) += afi.o
++
++afi-y += afi_api.o
++afi-y += afi_netlink.o
+diff --git a/drivers/net/ethernet/microchip/afi/afi_api.c b/drivers/net/ethernet/microchip/afi/afi_api.c
+new file mode 100644
+index 000000000..bb445ffd3
+--- /dev/null
++++ b/drivers/net/ethernet/microchip/afi/afi_api.c
+@@ -0,0 +1,1255 @@
++// SPDX-License-Identifier: GPL-2.0+
++/* Microchip AFI API
++ *
++ * Copyright (c) 2024 Microchip Technology Inc. and its subsidiaries.
++ */
++
++#include <linux/export.h>
++#include <linux/math64.h>
++#include <linux/units.h>
++
++#include "afi_api.h"
++
++/* Minimum delay (in system clock cycles) between two frame injections; the
++ * AFI needs this long to process a frame/delay entry pair.
++ */
++#define AFI_DELAY_CC_MIN		12
++
++/* Max value of DTI_MODE.TRAILING_DELAY_SEQ_CNT, also reused as the max
++ * INJ_CNT considered when fine-tuning a single-frame flow's rate.
++ */
++#define AFI_TRAILING_DELAY_SEQ_CNT_MAX	63
++
++/* Width of the DELAY field in FRM_ENTRY_PART0. 30 bits on all currently
++ * supported chips; promote to afi_consts if a future chip differs.
++ */
++#define AFI_FRM_DELAY_WID		30
++
++/* DTIs at or above this rate get arbitration precedence (DTI_CTRL.BW). Not
++ * critical on low-port-speed chips.
++ */
++#define AFI_DTI_BW1_THRES_BPS		5000000000ULL
++
++/* Fixed-point scale for the delay sum and the bits/s result: delays are
++ * accumulated as clock cycles * AFI_FP_SCALE and the final result is rounded
++ * (+ AFI_FP_SCALE / 2) and divided back down by AFI_FP_SCALE. The rate numerator
++ * is PICO * AFI_FP_SCALE because clk_period_ps is in picoseconds (PICO ps == 1s).
++ */
++#define AFI_FP_SCALE			1000000ULL
++
++static bool afi_res_is_free(u32 *alloc_table, u32 res_idx)
++{
++	u32 word_idx = res_idx / 32;
++	u8  bit_idx  = res_idx - word_idx * 32;
++
++	if ((alloc_table[word_idx] & (1 << bit_idx)) == 0) {
++		/* Not allocated */
++		return true;
++	} else {
++		return false;
++	}
++}
++
++static int afi_res_alloc(u32 *alloc_table,
++			 u32 res_cnt, u32 *alloced_res_idx,
++			 u32 min_res_idx, u32 max_res_idx,
++			 bool rand_mode)
++{
++	u32 res_idx, start_res_idx;
++
++	if (!(min_res_idx < res_cnt && max_res_idx < res_cnt))
++		return -EINVAL;
++
++	if (rand_mode) {
++		/* Randomize resource allocation.
++		 * This is intended for TTI allocation, where spreading the
++		 * allocated TTIs throughout the TTI table will help reduce
++		 * burstiness for many real-life configurations.
++		 */
++		start_res_idx = min_res_idx + get_random_u32() %
++			(max_res_idx - min_res_idx + 1);
++	} else {
++		start_res_idx = min_res_idx;
++	}
++
++	res_idx = start_res_idx;
++
++	do {
++		if (afi_res_is_free(alloc_table, res_idx)) {
++			u32 word_idx = res_idx / 32;
++			u8  bit_idx  = res_idx - word_idx * 32;
++
++			alloc_table[word_idx] |= (1 << bit_idx);
++			*alloced_res_idx = res_idx;
++			return 0;
++		}
++
++		if (++res_idx > max_res_idx)
++			res_idx = min_res_idx;
++
++	} while (res_idx != start_res_idx);
++
++	/* Out of resources */
++	return -ENOMEM;
++}
++
++static int afi_res_free(u32 *alloc_table, u32 res_idx)
++{
++	u32 word_idx = res_idx / 32;
++	u8 bit_idx = res_idx - word_idx * 32;
++	int ret = 0;
++
++	if (afi_res_is_free(alloc_table, res_idx))
++		/* Not alloced! */
++		ret = -EINVAL;
++
++	alloc_table[word_idx] &= ~(u32)(1 << bit_idx);
++
++	return ret;
++}
++
++static void afi_tti_init(struct afi_tti *tti)
++{
++	memset(tti, 0, sizeof(struct afi_tti));
++
++	/* frm_idx == -1 <=> No FRM allocated. */
++	tti->frm_idx = -1;
++
++	/* Not started yet */
++	tti->paused  = 1;
++}
++
++static int afi_tti_alloc(struct afi_control *afi, u32 *tti_idx,
++			 u32 min_tti_idx, u32 max_tti_idx)
++{
++	int ret;
++
++	ret = afi_res_alloc(afi->ttis_alloced, afi->consts->slow_inj_cnt,
++			    tti_idx, min_tti_idx, max_tti_idx, false);
++	if (ret)
++		return ret;
++
++	afi_tti_init(&afi->tti_tbl[*tti_idx]);
++
++	return 0;
++}
++
++static int afi_tti_free(struct afi_control *afi, u32 tti_idx)
++{
++	if (tti_idx >= afi->consts->slow_inj_cnt)
++		return -EINVAL;
++
++	/* Clear state before sending it back to free pool. */
++	afi_tti_init(&afi->tti_tbl[tti_idx]);
++
++	return afi_res_free(afi->ttis_alloced, tti_idx);
++}
++
++static bool afi_tti_idx_chk(struct afi_control *afi, u32 tti_idx)
++{
++	if (tti_idx >= afi->consts->slow_inj_cnt)
++		return false;
++
++	if (afi_res_is_free(afi->ttis_alloced, tti_idx))
++		return false;
++
++	return true;
++}
++
++static void afi_frm_init(struct afi_frm *frm)
++{
++	memset(frm, 0, sizeof(*frm));
++}
++
++static int afi_frm_alloc(struct afi_control *afi, s32 *frm_idx,
++			 s32 min_frm_idx, u8 entry_type, s32 prev_frm_tbl_idx)
++{
++	struct afi_frm *entry;
++	int ret;
++
++	ret = afi_res_alloc(afi->frms_alloced, afi->consts->frm_cnt,
++			    (u32 *)frm_idx, min_frm_idx,
++			    afi->consts->frm_cnt - 1, false);
++	if (ret)
++		return ret;
++
++	entry = &afi->frm_tbl[*frm_idx];
++	afi_frm_init(entry);
++
++	/* It's either a frame entry (0) or a delay entry (1) */
++	entry->entry_type = entry_type;
++
++	/* Link the previous entry to this one */
++	if (prev_frm_tbl_idx >= 0)
++		afi->frm_tbl[prev_frm_tbl_idx].next_idx = *frm_idx;
++
++	return 0;
++}
++
++static int afi_frm_free(struct afi_control *afi, s32 frm_idx)
++{
++	if (frm_idx >= afi->consts->frm_cnt)
++		return false;
++
++	memset(&afi->frm_tbl[frm_idx], 0, sizeof(afi->frm_tbl[frm_idx]));
++
++	return afi_res_free(afi->frms_alloced, frm_idx);
++}
++
++bool afi_frm_idx_chk(struct afi_control *afi, s32 frm_idx)
++{
++	u32 *frms_alloced = afi->frms_alloced;
++
++	if (frm_idx < 0 || frm_idx >= afi->consts->frm_cnt)
++		return false;
++
++	if (afi_res_is_free(frms_alloced, frm_idx))
++		return false;
++
++	return true;
++}
++EXPORT_SYMBOL_GPL(afi_frm_idx_chk);
++
++int afi_init(struct afi_control *afi)
++{
++	afi->frms_alloced = kcalloc((afi->consts->frm_cnt + 31) / 32, sizeof(u32), GFP_KERNEL);
++	afi->ttis_alloced = kcalloc((afi->consts->slow_inj_cnt + 31) / 32, sizeof(u32), GFP_KERNEL);
++	afi->dtis_alloced = kcalloc((afi->consts->dti_cnt + 31) / 32, sizeof(u32), GFP_KERNEL);
++	afi->frm_tbl = kcalloc(afi->consts->frm_cnt, sizeof(struct afi_frm), GFP_KERNEL);
++	afi->tti_tbl = kcalloc(afi->consts->slow_inj_cnt, sizeof(struct afi_tti), GFP_KERNEL);
++	afi->dti_tbl = kcalloc(afi->consts->dti_cnt, sizeof(struct afi_dti), GFP_KERNEL);
++
++	if (!afi->frms_alloced ||
++	    !afi->ttis_alloced ||
++	    !afi->dtis_alloced ||
++	    !afi->frm_tbl ||
++	    !afi->tti_tbl ||
++	    !afi->dti_tbl)
++		return -ENOMEM;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(afi_init);
++
++void afi_deinit(struct afi_control *afi)
++{
++	kfree(afi->dti_tbl);
++	kfree(afi->tti_tbl);
++	kfree(afi->frm_tbl);
++	kfree(afi->dtis_alloced);
++	kfree(afi->ttis_alloced);
++	kfree(afi->frms_alloced);
++}
++EXPORT_SYMBOL_GPL(afi_deinit);
++
++int afi_slow_inj_alloc(struct afi_control *afi,
++		       struct afi_slow_inj_alloc_cfg *cfg,
++		       u32 *slowid)
++{
++	struct afi_tti *tti;
++	u32 tti_idx;
++	s32 frm_idx;
++	int ret;
++
++	/* Argument checks */
++	if (!cfg || !slowid)
++		return -EINVAL;
++
++	*slowid = 0;
++
++	if (cfg->prio > afi->consts->prio_super + 1)
++		return -EINVAL;
++
++	// On first alloc, enable AFI and TTIs (if not already done)
++	if (!afi->afi_ena) {
++		afi->ops->tick_init(afi);
++
++		ret = afi->ops->afi_enable(afi);
++		if (ret)
++			return ret;
++
++		afi->afi_ena = 1;
++	}
++
++	if (!afi->tti_ena) {
++		ret = afi->ops->ttis_enable(afi);
++		if (ret)
++			return ret;
++
++		afi->tti_ena = 1;
++	}
++
++	/* Allocate a TTI */
++	ret = afi_tti_alloc(afi, &tti_idx, 0, afi->consts->slow_inj_cnt - 1);
++	if (ret)
++		return ret;
++
++	*slowid = tti_idx;
++	tti = &afi->tti_tbl[tti_idx];
++
++	/* Allocate a FRM */
++	ret = afi_frm_alloc(afi, &frm_idx, 0, 0, -1);
++	if (ret) {
++		afi_tti_free(afi, tti_idx);
++		return ret;
++	}
++
++	tti->state = AFI_ENTRY_STATE_STOPPED;
++	tti->frm_idx = frm_idx;
++	tti->port_no = cfg->port_no;
++	tti->prio = cfg->prio;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(afi_slow_inj_alloc);
++
++int afi_slow_inj_free(struct afi_control *afi, u32 slowid)
++{
++	struct afi_tti *tti;
++	int ret;
++
++	if (!afi_tti_idx_chk(afi, slowid))
++		return false;
++
++	tti = &afi->tti_tbl[slowid];
++
++	if (tti->state != AFI_ENTRY_STATE_STOPPED)
++		return -EINVAL;
++
++	/* Inject frame for removal - if any */
++	if (tti->hijacked) {
++		ret = afi->ops->tti_frm_rm_inj(afi, slowid);
++		if (ret)
++			return ret;
++	}
++
++	/* Free resources */
++	ret = afi_frm_free(afi, afi->tti_tbl[slowid].frm_idx);
++	if (ret)
++		return ret;
++
++	ret = afi_tti_free(afi, slowid);
++	if (ret)
++		return ret;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(afi_slow_inj_free);
++
++int afi_slow_inj_frm_hijack(struct afi_control *afi,
++			    u32 slowid)
++{
++	int ret;
++
++	if (!afi_tti_idx_chk(afi, slowid))
++		return -EINVAL;
++
++	ret = afi->ops->tti_frm_hijack(afi, slowid);
++	if (ret)
++		return ret;
++
++	afi->tti_tbl[slowid].hijacked = true;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(afi_slow_inj_frm_hijack);
++
++static u32 afi_div_round32(u32 dividend, u32 divisor)
++{
++	return ((dividend + (divisor / 2)) / divisor);
++}
++
++static bool afi_timer_prec_ok(u32 timer_len_us_requested,
++			      u32 timer_len_us_actual, u32 prec_pct)
++{
++	bool result;
++	u32 abs_diff  = timer_len_us_requested > timer_len_us_actual ?
++		timer_len_us_requested - timer_len_us_actual :
++		timer_len_us_actual - timer_len_us_actual;
++	u64 alwd_diff = ((u64)prec_pct * timer_len_us_requested);
++
++	do_div(alwd_diff, 100LLU);
++
++	result = abs_diff <= alwd_diff;
++
++	return result;
++}
++
++bool afi_slow_inj_started(struct afi_control *afi,
++			  u32 slowid)
++{
++	struct afi_tti *tti;
++
++	if (!afi_tti_idx_chk(afi, slowid))
++		return false;
++
++	tti = &afi->tti_tbl[slowid];
++
++	return tti->state == AFI_ENTRY_STATE_STARTED;
++}
++
++int afi_slow_inj_start(struct afi_control *afi,
++		       u32 slowid,
++		       struct afi_slow_inj_start_cfg *cfg)
++{
++	u64 timer_len_us, timer_len_ticks;
++	bool tick_found = false;
++	bool do_config = false;
++	struct afi_tti *tti;
++	int tick_idx;
++
++	/* Argument checking */
++	if (!cfg)
++		return -EINVAL;
++
++	if (!afi_tti_idx_chk(afi, slowid))
++		return -EINVAL;
++
++	if (cfg->fph == 0)
++		return -EINVAL;
++
++	tti = &afi->tti_tbl[slowid];
++
++	if (tti->state != AFI_ENTRY_STATE_STOPPED)
++		return -EINVAL;
++
++	timer_len_us = (3600LLU * 1000000LLU);
++	do_div(timer_len_us, cfg->fph);
++
++	if (tti->start_cfg.fph == cfg->fph) {
++		do_config = false;
++		goto start_tti;
++	}
++
++	tti->start_cfg.fph = cfg->fph;
++
++	/* Choose slowest possible tick resulting in timer_len_ticks >= 8.
++	 * This reduces the frequency with which TICK_CNT shall be
++	 * decremented (thus making the walk-through of TTI_TBL as fast
++	 * as possible) while ensuring some room for randomization of
++	 * time to first injection.
++	 */
++	for (tick_idx = 7; tick_idx >= 0; tick_idx--) {
++		u32 tick_len_us = afi->tick_len_us[tick_idx];
++		bool timer_prec_ok;
++
++		timer_len_ticks = afi_div_round32(timer_len_us, tick_len_us);
++
++		/* Check that resulting timer is correct within 5%
++		 * If not within 5% then a faster tick must be used.
++		 */
++		timer_prec_ok = afi_timer_prec_ok(timer_len_us,
++						  timer_len_ticks * tick_len_us,
++						  5);
++
++		if (timer_len_ticks >= 8 && timer_prec_ok) {
++			afi->tti_tbl[slowid].timer_len = timer_len_ticks;
++			afi->tti_tbl[slowid].tick_idx  = tick_idx;
++			tick_found = true;
++			break;
++		}
++	}
++
++	if (!tick_found)
++		return -EINVAL;
++
++	do_config = true;
++
++start_tti:
++	return afi->ops->tti_start(afi, slowid, do_config);
++}
++EXPORT_SYMBOL_GPL(afi_slow_inj_start);
++
++int afi_slow_inj_stop(struct afi_control *afi,
++		      u32 slowid)
++{
++	struct afi_tti *tti;
++
++	if (!afi_tti_idx_chk(afi, slowid))
++		return -EINVAL;
++
++	tti = &afi->tti_tbl[slowid];
++
++	if (tti->state != AFI_ENTRY_STATE_STARTED)
++		return -EINVAL;
++
++	return afi->ops->tti_stop(afi, slowid);
++}
++EXPORT_SYMBOL_GPL(afi_slow_inj_stop);
++
++static void afi_dti_init(struct afi_dti *dti)
++{
++	memset(dti, 0, sizeof(*dti));
++
++	/* Not started yet */
++	dti->paused = true;
++}
++
++static int afi_dti_alloc(struct afi_control *afi, u32 *dti_idx)
++{
++	int ret;
++
++	ret = afi_res_alloc(afi->dtis_alloced, afi->consts->dti_cnt, dti_idx,
++			    0, afi->consts->dti_cnt - 1, false);
++	if (ret)
++		return ret;
++
++	afi_dti_init(&afi->dti_tbl[*dti_idx]);
++
++	return 0;
++}
++
++static int afi_dti_free(struct afi_control *afi, u32 dti_idx)
++{
++	if (dti_idx >= afi->consts->dti_cnt)
++		return -EINVAL;
++
++	/* Clear state before sending it back to free pool. */
++	afi_dti_init(&afi->dti_tbl[dti_idx]);
++
++	return afi_res_free(afi->dtis_alloced, dti_idx);
++}
++
++static bool afi_dti_idx_chk(struct afi_control *afi, u32 dti_idx)
++{
++	if (dti_idx >= afi->consts->dti_cnt)
++		return false;
++
++	if (afi_res_is_free(afi->dtis_alloced, dti_idx))
++		return false;
++
++	return true;
++}
++
++/* Free frame table entries belonging to a DTI flow. If delay_entries_only is
++ * true, only delay entries are freed and the remaining frame entries are
++ * re-linked into a sequence with inj_cnt reset to 1; otherwise both frame and
++ * delay entries are freed.
++ */
++static int afi_dti_frm_free(struct afi_control *afi, struct afi_dti *dti,
++			    bool delay_entries_only)
++{
++	struct afi_frm *frm_tbl = afi->frm_tbl;
++	struct afi_frm *prev_frm_entry = NULL;
++	u32 frm_idx;
++
++	frm_idx = dti->first_frm_idx;
++	dti->trailing_delay_seq_cnt = 0;
++
++	while (frm_idx) {
++		struct afi_frm *entry = &frm_tbl[frm_idx];
++		u32 next_idx = entry->next_idx;
++
++		if (delay_entries_only && entry->entry_type == 0) {
++			/* Keep this frame entry in the list. */
++			if (prev_frm_entry)
++				prev_frm_entry->next_idx = frm_idx;
++
++			prev_frm_entry = entry;
++			entry->next_idx = 0;
++			entry->inj_cnt = 1;
++		} else {
++			afi_frm_free(afi, frm_idx);
++		}
++
++		frm_idx = next_idx;
++	}
++
++	return 0;
++}
++
++/* Count entries in a DTI flow's frame table sequence: total entries, frame
++ * entries (frm_cnt) and hijacked frame entries (those with frm_size set).
++ */
++static void afi_dti_cnt_get(struct afi_control *afi, u32 dti_idx,
++			    u32 *total_cnt, u32 *frm_cnt, u32 *hijacked_cnt)
++{
++	struct afi_dti *dti = &afi->dti_tbl[dti_idx];
++	struct afi_frm *frm_tbl = afi->frm_tbl;
++	u32 frm_idx;
++
++	*total_cnt = 0;
++	*frm_cnt = 0;
++	*hijacked_cnt = 0;
++
++	for (frm_idx = dti->first_frm_idx; frm_idx != 0;
++	     frm_idx = frm_tbl[frm_idx].next_idx) {
++		(*total_cnt)++;
++
++		if (frm_tbl[frm_idx].entry_type == 0) {
++			(*frm_cnt)++;
++
++			if (frm_tbl[frm_idx].frm_size)
++				(*hijacked_cnt)++;
++		}
++	}
++}
++
++/* Allocate and link a delay entry into a DTI flow's sequence. */
++static int afi_dti_delay_alloc(struct afi_control *afi, struct afi_dti *dti,
++			       s32 *frm_idx, s32 prev_idx, u32 next_idx)
++{
++	int ret;
++
++	ret = afi_frm_alloc(afi, frm_idx, 1, 1, prev_idx);
++	if (ret) {
++		/* Free delay entries, keep the frame entries. */
++		afi_dti_frm_free(afi, dti, true);
++		return ret;
++	}
++
++	afi->frm_tbl[*frm_idx].next_idx = next_idx;
++
++	return 0;
++}
++
++/* Assign a delay to a delay entry, honoring the per-entry minimum and the
++ * frame table delay field width. delay_xm is the requested delay in clock
++ * cycles scaled by @scale; the remaining (unassigned) delay is returned, also
++ * scaled by @scale. *saturated is set when the entry's delay field is maxed.
++ */
++static u64 afi_dti_delay_assign(u32 *delay_cc, u64 delay_xm, u64 scale,
++				bool *saturated)
++{
++	const u32 delay_cc_max = (1U << AFI_FRM_DELAY_WID) - 1;
++	u64 act_delay_xm, rem_xm, d;
++
++	/* Truncate to whole clock cycles, but at least AFI_DELAY_CC_MIN. */
++	d = max_t(u64, div64_u64(delay_xm, scale), AFI_DELAY_CC_MIN);
++
++	/* Don't overflow the delay field in the frame table. */
++	*delay_cc = min_t(u64, d, delay_cc_max);
++	*saturated = (*delay_cc == delay_cc_max);
++
++	act_delay_xm = (u64)*delay_cc * scale;
++
++	/* A minimum of AFI_DELAY_CC_MIN may make act_delay_xm exceed the
++	 * requested delay, in which case there is no remainder.
++	 */
++	rem_xm = act_delay_xm < delay_xm ? delay_xm - act_delay_xm : 0;
++
++	return rem_xm;
++}
++
++/* Compute and allocate the delay entries needed to inject the flow at the
++ * requested rate (cfg->bps).
++ */
++static int afi_dti_delay_calc_do(struct afi_control *afi, u32 dti_idx,
++				 struct afi_fast_inj_start_cfg *cfg)
++{
++	struct afi_dti *dti = &afi->dti_tbl[dti_idx];
++	u32 frame_indices[AFI_FAST_INJ_FRM_CNT_MAX];
++	u32 delay_slot_cnt = 0, frm_idx, cnt = 0, i;
++	s32 frm_tbl_delay_idx, last_frm_tbl_idx = 0;
++	struct afi_frm *frm_tbl = afi->frm_tbl;
++	struct afi_frm *last_delay_slot = NULL;
++	bool last_delay_slot_saturated = false;
++	u64 exs_delay_cc = 0, delay_xm = 0;
++	struct afi_frm *last_frm = NULL;
++	const u64 scale = 1000000ULL;
++	bool add_to_last;
++	int ret;
++
++	/* Collect the frame entries of this flow in injection order. */
++	memset(frame_indices, 0, sizeof(frame_indices));
++	for (frm_idx = dti->first_frm_idx; frm_idx != 0;
++	     frm_idx = frm_tbl[frm_idx].next_idx) {
++		if (cnt >= ARRAY_SIZE(frame_indices))
++			return -EINVAL;
++
++		frame_indices[cnt++] = frm_idx;
++	}
++
++	if (cnt != dti->frm_cnt)
++		return -EINVAL;
++
++	/* 1) Assign a delay proportional to each frame's size, resulting in a
++	 *    rate equal to or higher than requested. Variables suffixed "_xm"
++	 *    are scaled by @scale to retain the fractional clock cycles, which
++	 *    are folded into a trailing delay afterwards.
++	 */
++	for (i = 0; i < dti->frm_cnt; i++) {
++		u32 factor1;
++		u64 factor2;
++
++		last_frm_tbl_idx = frame_indices[i];
++		last_frm = &frm_tbl[last_frm_tbl_idx];
++		last_frm->inj_cnt = 1;
++
++		/* delay_xm = frm_size * 8 * (1e18 / bps) / clk_period_ps.
++		 * Pull a factor of 10 out of the division for very low rates so
++		 * the dividend cannot overflow 64 bits.
++		 */
++		factor1 = cfg->bps < 10000 ? 10 : 1;
++		factor2 = div_u64(scale, factor1);
++
++		delay_xm += factor1 *
++			div64_u64((u64)last_frm->frm_size * 8ULL *
++				  div64_u64(1000000000000ULL * factor2, cfg->bps),
++				  afi->clk_period_ps);
++
++		/* There must be a minimum delay between frames. */
++		delay_xm = max_t(u64, delay_xm, (u64)AFI_DELAY_CC_MIN * scale);
++
++		/* Keep allocating delay entries until only the residual (less
++		 * than one clock cycle) is left.
++		 */
++		while (delay_xm >= scale) {
++			delay_slot_cnt++;
++
++			ret = afi_dti_delay_alloc(afi, dti, &frm_tbl_delay_idx,
++						  last_frm_tbl_idx,
++						  i < (u32)(dti->frm_cnt - 1) ?
++						  frame_indices[i + 1] : 0);
++			if (ret)
++				return ret;
++
++			last_frm_tbl_idx = frm_tbl_delay_idx;
++			last_delay_slot = &frm_tbl[frm_tbl_delay_idx];
++
++			delay_xm = afi_dti_delay_assign(&last_delay_slot->delay,
++							delay_xm, scale,
++							&last_delay_slot_saturated);
++		}
++
++		exs_delay_cc += last_delay_slot->delay - AFI_DELAY_CC_MIN;
++	}
++
++	/* delay_xm now holds the residual fraction to apply as a trailing
++	 * delay (or to the last delay entry if that is not possible).
++	 */
++	if (delay_xm == 0)
++		return 0;
++
++	add_to_last = false;
++	if (delay_slot_cnt != dti->frm_cnt) {
++		/* More than one delay entry per frame: cannot use INJ_CNT or
++		 * trailing-delay fine-tuning; add a clock cycle to the last
++		 * delay entry instead.
++		 */
++		add_to_last = true;
++	}
++
++	if (dti->frm_cnt == 1 && !add_to_last) {
++		/* Single frame: fine-tune by repeating the frame INJ_CNT times
++		 * followed by one trailing delay.
++		 */
++		s32 carry_xm_diff_best = (s32)scale;
++		u32 delay_best = 0, inj_cnt_best = 0;
++		u32 inj_cnt, delay;
++
++		for (inj_cnt = 1; inj_cnt <= AFI_TRAILING_DELAY_SEQ_CNT_MAX;
++		     inj_cnt++) {
++			for (delay = 1; delay <= inj_cnt; delay++) {
++				s32 carry_xm_diff =
++					(s32)(div_u64((u64)delay * scale,
++						      inj_cnt) - delay_xm);
++
++				/* Delay must exceed the carry, else the rate
++				 * would end up above the requested rate.
++				 */
++				if (carry_xm_diff < 0)
++					continue;
++
++				/* Need enough excess delay to process the extra
++				 * delay entry.
++				 */
++				if ((last_delay_slot->delay - AFI_DELAY_CC_MIN) *
++				    inj_cnt < AFI_DELAY_CC_MIN)
++					continue;
++
++				if (carry_xm_diff < carry_xm_diff_best) {
++					carry_xm_diff_best = carry_xm_diff;
++					inj_cnt_best = inj_cnt;
++					delay_best = delay;
++				}
++			}
++		}
++
++		if (delay_best != 0) {
++			ret = afi_dti_delay_alloc(afi, dti, &frm_tbl_delay_idx,
++						  last_frm_tbl_idx, 0);
++			if (ret)
++				return ret;
++
++			last_frm->inj_cnt = inj_cnt_best;
++			frm_tbl[frm_tbl_delay_idx].delay = delay_best;
++		} else {
++			add_to_last = true;
++		}
++	} else if (dti->frm_cnt > 1 && !add_to_last) {
++		/* Multiple frames: fine-tune using the trailing delay, applied
++		 * only every TRAILING_DELAY_SEQ_CNT'th sequence. Needs at least
++		 * AFI_DELAY_CC_MIN cycles of excess delay to process it.
++		 */
++		if (exs_delay_cc >= AFI_DELAY_CC_MIN) {
++			s32 carry_xm_diff_best = (s32)scale;
++			u32 td_seq_cnt_best = 0, td_delay_best = 0;
++			u32 tds, delay;
++
++			for (tds = 1; tds <= AFI_TRAILING_DELAY_SEQ_CNT_MAX;
++			     tds++) {
++				for (delay = 1; delay <= tds; delay++) {
++					s32 carry_xm_diff =
++						(s32)(div_u64((u64)delay * scale,
++							      tds) - delay_xm);
++
++					if (carry_xm_diff < 0)
++						continue;
++
++					if (carry_xm_diff < carry_xm_diff_best) {
++						carry_xm_diff_best = carry_xm_diff;
++						td_seq_cnt_best = tds;
++						td_delay_best = delay;
++					}
++				}
++			}
++
++			if (td_seq_cnt_best != 0) {
++				ret = afi_dti_delay_alloc(afi, dti,
++							  &frm_tbl_delay_idx,
++							  last_frm_tbl_idx, 0);
++				if (ret)
++					return ret;
++
++				dti->trailing_delay_seq_cnt = td_seq_cnt_best;
++				frm_tbl[frm_tbl_delay_idx].delay = td_delay_best;
++			} else {
++				/* No trailing-delay split improved on the
++				 * remaining carry; absorb the excess delay into
++				 * the last delay slot instead of dropping it.
++				 */
++				add_to_last = true;
++			}
++		} else {
++			add_to_last = true;
++		}
++	}
++
++	if (add_to_last) {
++		if (last_delay_slot_saturated) {
++			/* No room in the last entry; allocate a new one. */
++			ret = afi_dti_delay_alloc(afi, dti, &frm_tbl_delay_idx,
++						  last_frm_tbl_idx, 0);
++			if (ret)
++				return ret;
++
++			frm_tbl[frm_tbl_delay_idx].delay = AFI_DELAY_CC_MIN;
++		} else {
++			last_delay_slot->delay++;
++		}
++	}
++
++	return 0;
++}
++
++/* Compute the actual rate (cfg->bps_actual) of the configured frame/delay
++ * sequence. Different expressions are used depending on the magnitude of the
++ * delay sum to avoid 64-bit overflow while keeping precision.
++ */
++static int afi_dti_bps_actual_calc(struct afi_control *afi, u32 dti_idx,
++				   struct afi_fast_inj_start_cfg *cfg)
++{
++	struct afi_dti *dti = &afi->dti_tbl[dti_idx];
++	struct afi_frm *frm_tbl = afi->frm_tbl;
++	struct afi_frm *frm_prev = NULL;
++	u32 frm_idx, frm_size_sum = 0;
++	u64 delay_sum_xm = 0;
++
++	frm_idx = dti->first_frm_idx;
++	if (!afi_frm_idx_chk(afi, frm_idx))
++		return -EINVAL;
++
++	/* Sum the bytes and the delay (in clock cycles, scaled by AFI_FP_SCALE)
++	 * over the whole sequence.
++	 */
++	while (frm_idx) {
++		struct afi_frm *entry = &frm_tbl[frm_idx];
++
++		if (entry->entry_type == 0) {
++			frm_size_sum += entry->frm_size * entry->inj_cnt;
++		} else if (frm_prev && frm_prev->entry_type == 0) {
++			/* Delay after a frame is applied per injection. */
++			delay_sum_xm += (u64)entry->delay *
++					(u64)frm_prev->inj_cnt * AFI_FP_SCALE;
++		} else if (entry->next_idx == 0 &&
++			   dti->trailing_delay_seq_cnt > 0) {
++			/* Trailing delay applied every Nth sequence. */
++			delay_sum_xm += div64_u64((u64)entry->delay * AFI_FP_SCALE,
++						  dti->trailing_delay_seq_cnt);
++		} else {
++			delay_sum_xm += (u64)entry->delay * AFI_FP_SCALE;
++		}
++
++		frm_prev = entry;
++		frm_idx = entry->next_idx;
++	}
++
++	if (frm_size_sum == 0 || delay_sum_xm == 0)
++		return -EINVAL;
++
++	/* The thresholds below pick the division order that keeps the
++	 * intermediates within 64 bits as delay_sum_xm grows.
++	 */
++	if (delay_sum_xm > PICO)
++		cfg->bps_actual =
++			div64_u64(div64_u64((u64)frm_size_sum * 8ULL *
++					    div64_u64(PICO * AFI_FP_SCALE,
++						      div64_u64(delay_sum_xm, AFI_FP_SCALE)),
++					    afi->clk_period_ps) + AFI_FP_SCALE / 2,
++				  AFI_FP_SCALE);
++	else if (delay_sum_xm > 10000000000ULL)
++		cfg->bps_actual =
++			div64_u64((u64)frm_size_sum * 8ULL *
++				  div64_u64(AFI_FP_SCALE *
++					    div64_u64(PICO * AFI_FP_SCALE, delay_sum_xm),
++					    afi->clk_period_ps) + AFI_FP_SCALE / 2,
++				  AFI_FP_SCALE);
++	else
++		cfg->bps_actual =
++			div64_u64((u64)frm_size_sum * 8ULL * AFI_FP_SCALE *
++				  div64_u64(div64_u64(PICO * AFI_FP_SCALE, delay_sum_xm),
++					    afi->clk_period_ps) + AFI_FP_SCALE / 2,
++				  AFI_FP_SCALE);
++
++	return 0;
++}
++
++/* Update the frame/delay sequence to match the requested rate. */
++static int afi_dti_delay_calc(struct afi_control *afi, u32 dti_idx,
++			      struct afi_fast_inj_start_cfg *cfg)
++{
++	struct afi_dti *dti = &afi->dti_tbl[dti_idx];
++	int ret;
++
++	if (!afi_dti_idx_chk(afi, dti_idx))
++		return -EINVAL;
++
++	/* Release current delay entries and re-link the frame entries. */
++	ret = afi_dti_frm_free(afi, dti, true);
++	if (ret)
++		return ret;
++
++	if (cfg->bps == 0) {
++		/* Inject as fast as possible and rely on FRM_OUT_MAX to
++		 * throttle down to the port's bandwidth.
++		 */
++		cfg->bps_actual = 0;
++		return 0;
++	}
++
++	ret = afi_dti_delay_calc_do(afi, dti_idx, cfg);
++	if (ret)
++		return ret;
++
++	return afi_dti_bps_actual_calc(afi, dti_idx, cfg);
++}
++
++/* Frames injected per DTI sequence. One sequence (one DTI_CNT decrement) walks
++ * the frame chain once; the rate engine may repeat a frame INJ_CNT times to
++ * fine tune the rate, so the per-sequence frame count is the sum of the frame
++ * entries' INJ_CNT.
++ */
++static u32 afi_dti_frames_per_seq(struct afi_control *afi, struct afi_dti *dti)
++{
++	struct afi_frm *frm_tbl = afi->frm_tbl;
++	u32 frm_idx = dti->first_frm_idx;
++	u32 frames = 0;
++
++	while (frm_idx) {
++		struct afi_frm *frm = &frm_tbl[frm_idx];
++
++		if (frm->entry_type == 0)
++			frames += frm->inj_cnt;
++		frm_idx = frm->next_idx;
++	}
++
++	return frames ? frames : 1;
++}
++
++static int afi_dti_inj_start(struct afi_control *afi, u32 fastid,
++			     struct afi_fast_inj_start_cfg *cfg, bool start_flow)
++{
++	struct afi_dti *dti = &afi->dti_tbl[fastid];
++	bool do_frm_delay_config = false;
++	u32 total_cnt, frm_cnt, hijacked_cnt;
++	int ret;
++
++	if (dti->state != AFI_ENTRY_STATE_STOPPED)
++		return -EINVAL;
++
++	if (dti->frm_cnt == 0)
++		return -EINVAL;
++
++	afi_dti_cnt_get(afi, fastid, &total_cnt, &frm_cnt, &hijacked_cnt);
++
++	if (frm_cnt != hijacked_cnt || frm_cnt != dti->frm_cnt)
++		return -EINVAL;
++
++	if (cfg->bps) {
++		if (cfg->bps > afi->consts->fast_inj_bps_max)
++			return -EINVAL;
++
++		if (cfg->bps < afi->consts->fast_inj_bps_min)
++			return -EINVAL;
++	}
++
++	if (cfg->bps != dti->start_cfg.bps) {
++		/* Bandwidth changed => recalculate delays. */
++		ret = afi_dti_delay_calc(afi, fastid, cfg);
++		if (ret)
++			return ret;
++
++		dti->bw = cfg->bps >= AFI_DTI_BW1_THRES_BPS;
++		do_frm_delay_config = true;
++	}
++
++	dti->mode = cfg->seq_cnt == 0 ? 1 : 0;
++	if (cfg->seq_cnt) {
++		/* seq_cnt is a frame count, but DTI_CNT counts whole sequences.
++		 * Round up to the nearest sequence and report the achieved
++		 * frame count (>= requested) in seq_actual.
++		 */
++		u32 fps = afi_dti_frames_per_seq(afi, dti);
++
++		dti->frm_inj_cnt = DIV_ROUND_UP(cfg->seq_cnt, fps);
++		cfg->seq_actual = dti->frm_inj_cnt * fps;
++	} else {
++		dti->frm_inj_cnt = 0;
++		cfg->seq_actual = 0;
++	}
++	dti->start_cfg = *cfg;
++
++	ret = afi->ops->dti_start(afi, fastid, do_frm_delay_config, true,
++				  start_flow);
++	if (ret)
++		return ret;
++
++	if (start_flow)
++		dti->state = AFI_ENTRY_STATE_STARTED;
++
++	return 0;
++}
++
++int afi_fast_inj_alloc(struct afi_control *afi,
++		       struct afi_fast_inj_alloc_cfg *cfg, u32 *fastid)
++{
++	struct afi_dti *dti;
++	s32 frm_idx, prev_frm_idx;
++	u32 dti_idx, i;
++	int ret;
++
++	if (!cfg || !fastid)
++		return -EINVAL;
++
++	*fastid = 0;
++
++	if (cfg->frm_cnt == 0 || cfg->frm_cnt > AFI_FAST_INJ_FRM_CNT_MAX)
++		return -EINVAL;
++
++	if (cfg->prio > afi->consts->prio_super + 1)
++		return -EINVAL;
++
++	/* On first alloc, enable AFI (this also initializes clk_period_ps,
++	 * which the rate calculation needs).
++	 */
++	if (!afi->afi_ena) {
++		afi->ops->tick_init(afi);
++
++		ret = afi->ops->afi_enable(afi);
++		if (ret)
++			return ret;
++
++		afi->afi_ena = 1;
++	}
++
++	ret = afi_dti_alloc(afi, &dti_idx);
++	if (ret)
++		return ret;
++
++	*fastid = dti_idx;
++	dti = &afi->dti_tbl[dti_idx];
++
++	/* Allocate the frame entries. Delay entries are allocated later, when
++	 * the flow is started with a particular rate.
++	 */
++	prev_frm_idx = -1;
++	for (i = 0; i < cfg->frm_cnt; i++) {
++		ret = afi_frm_alloc(afi, &frm_idx, 1, 0, prev_frm_idx);
++		if (ret) {
++			afi_dti_frm_free(afi, dti, false);
++			afi_dti_free(afi, dti_idx);
++			return ret;
++		}
++
++		if (i == 0)
++			dti->first_frm_idx = frm_idx;
++
++		prev_frm_idx = frm_idx;
++	}
++
++	dti->state = AFI_ENTRY_STATE_STOPPED;
++	dti->port_no = cfg->port_no;
++	dti->prio = cfg->prio;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(afi_fast_inj_alloc);
++
++int afi_fast_inj_frm_hijack(struct afi_control *afi, u32 fastid,
++			    struct afi_fast_inj_frm_cfg *cfg)
++{
++	struct afi_frm *frm_tbl = afi->frm_tbl;
++	u32 total_cnt, frm_cnt, hijacked_cnt;
++	u32 frm_idx, target = 0;
++	struct afi_dti *dti;
++	int ret;
++
++	if (!cfg || !cfg->frm_size)
++		return -EINVAL;
++
++	if (!afi_dti_idx_chk(afi, fastid))
++		return -EINVAL;
++
++	dti = &afi->dti_tbl[fastid];
++
++	if (!afi_frm_idx_chk(afi, dti->first_frm_idx))
++		return -EINVAL;
++
++	afi_dti_cnt_get(afi, fastid, &total_cnt, &frm_cnt, &hijacked_cnt);
++
++	if (hijacked_cnt != dti->frm_cnt)
++		return -EINVAL;
++
++	if (dti->frm_cnt >= frm_cnt)
++		/* More hijacks than frames requested at alloc. */
++		return -EINVAL;
++
++	/* Hijack into the next un-hijacked frame entry. */
++	for (frm_idx = dti->first_frm_idx; frm_idx != 0;
++	     frm_idx = frm_tbl[frm_idx].next_idx) {
++		if (frm_tbl[frm_idx].entry_type == 0 &&
++		    frm_tbl[frm_idx].frm_size == 0) {
++			target = frm_idx;
++			break;
++		}
++	}
++
++	if (!target)
++		return -EINVAL;
++
++	frm_tbl[target].frm_size = cfg->frm_size;
++
++	ret = afi->ops->dti_frm_hijack(afi, target);
++	if (ret) {
++		frm_tbl[target].frm_size = 0;
++		return ret;
++	}
++
++	dti->frm_cnt++;
++
++	if (dti->frm_cnt == frm_cnt) {
++		/* All frames hijacked. Pseudo-start (configure but don't
++		 * enable) so the flow can be freed via removal injection even
++		 * if it is never really started.
++		 */
++		struct afi_fast_inj_start_cfg pseudo_cfg = {
++			.bps = afi->consts->fast_inj_bps_min,
++		};
++
++		ret = afi_dti_inj_start(afi, fastid, &pseudo_cfg, false);
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(afi_fast_inj_frm_hijack);
++
++int afi_fast_inj_start(struct afi_control *afi, u32 fastid,
++		       struct afi_fast_inj_start_cfg *cfg)
++{
++	if (!cfg)
++		return -EINVAL;
++
++	if (!afi_dti_idx_chk(afi, fastid))
++		return -EINVAL;
++
++	return afi_dti_inj_start(afi, fastid, cfg, true);
++}
++EXPORT_SYMBOL_GPL(afi_fast_inj_start);
++
++int afi_fast_inj_stop(struct afi_control *afi, u32 fastid)
++{
++	struct afi_dti *dti;
++	int ret;
++
++	if (!afi_dti_idx_chk(afi, fastid))
++		return -EINVAL;
++
++	dti = &afi->dti_tbl[fastid];
++
++	if (dti->state != AFI_ENTRY_STATE_STARTED)
++		return -EINVAL;
++
++	ret = afi->ops->dti_stop(afi, fastid);
++	if (ret)
++		return ret;
++
++	dti->state = AFI_ENTRY_STATE_STOPPED;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(afi_fast_inj_stop);
++
++bool afi_fast_inj_started(struct afi_control *afi, u32 fastid)
++{
++	if (!afi_dti_idx_chk(afi, fastid))
++		return false;
++
++	return afi->dti_tbl[fastid].state == AFI_ENTRY_STATE_STARTED;
++}
++EXPORT_SYMBOL_GPL(afi_fast_inj_started);
++
++int afi_fast_inj_seq_cnt_get(struct afi_control *afi, u32 fastid, u32 *seq_cnt)
++{
++	if (!seq_cnt)
++		return -EINVAL;
++
++	if (!afi_dti_idx_chk(afi, fastid))
++		return -EINVAL;
++
++	if (!afi->ops->dti_seq_cnt_get)
++		return -EOPNOTSUPP;
++
++	return afi->ops->dti_seq_cnt_get(afi, fastid, seq_cnt);
++}
++EXPORT_SYMBOL_GPL(afi_fast_inj_seq_cnt_get);
++
++int afi_fast_inj_free(struct afi_control *afi, u32 fastid)
++{
++	struct afi_dti *dti;
++	int ret;
++
++	if (!afi_dti_idx_chk(afi, fastid))
++		return -EINVAL;
++
++	dti = &afi->dti_tbl[fastid];
++
++	if (dti->state != AFI_ENTRY_STATE_STOPPED)
++		return -EINVAL;
++
++	/* Inject frames one last time to remove them from buffer memory. */
++	if (dti->frm_cnt) {
++		ret = afi->ops->dti_frm_rm_inj(afi, fastid);
++		if (ret)
++			return ret;
++	}
++
++	ret = afi_dti_frm_free(afi, dti, false);
++	if (ret)
++		return ret;
++
++	return afi_dti_free(afi, fastid);
++}
++EXPORT_SYMBOL_GPL(afi_fast_inj_free);
+diff --git a/drivers/net/ethernet/microchip/afi/afi_api.h b/drivers/net/ethernet/microchip/afi/afi_api.h
+new file mode 100644
+index 000000000..3c6e1fb29
+--- /dev/null
++++ b/drivers/net/ethernet/microchip/afi/afi_api.h
+@@ -0,0 +1,500 @@
++/* SPDX-License-Identifier: BSD-3-Clause */
++/* Copyright (C) 2024 Microchip Technology Inc. and its subsidiaries.
++ * Microchip AFI API
++ */
++
++#ifndef __AFI_API__
++#define __AFI_API__
++
++#include <linux/types.h>
++#include <linux/list.h>
++#include <linux/netdevice.h>
++
++#define AFI_TTI_TICK_LEN0_US        52 /* 52us   */
++#define AFI_TTI_TICK_LEN1_US       416 /* 416us  */
++#define AFI_TTI_TICK_LEN2_US      3333 /* 3.333ms.*/
++#define AFI_TTI_TICK_LEN3_US     10000 /* 10ms   */
++#define AFI_TTI_TICK_LEN4_US    100000 /* 100ms  */
++#define AFI_TTI_TICK_LEN5_US   1000000 /* 1s     */
++#define AFI_TTI_TICK_LEN6_US  10000000 /* 10s    */
++#define AFI_TTI_TICK_LEN7_US  60000000 /* 1min   */
++
++enum afi_entry_state {
++	/* Entry is not in use */
++	AFI_ENTRY_STATE_FREE,
++	/* Entry is allocated and hijacked, but stopped by user */
++	AFI_ENTRY_STATE_STOPPED,
++	/* Entry is allocated and hijacked, and started by user */
++	AFI_ENTRY_STATE_STARTED,
++};
++
++/**
++ * Structure defining properties of a slow injection.
++ */
++struct afi_slow_inj_alloc_cfg {
++	/* [IN]
++	 * Port number onto which the frame shall be transmitted periodically.
++	 */
++	u32 port_no;
++
++	/* [IN]
++	 * Priority on which the frame sequence shall be transmitted.
++	 */
++	u8 prio;
++};
++
++/**
++ * Structure defining properties of a slow injection.
++ */
++struct afi_slow_inj_start_cfg {
++	/*[IN]
++	 *Frames per hour.
++	 */
++	u64 fph;
++};
++
++/* Maximum number of frames in a fast-injection (DTI) sequence. */
++#define AFI_FAST_INJ_FRM_CNT_MAX 8
++
++/**
++ * Structure defining properties of a fast injection (DTI).
++ */
++struct afi_fast_inj_alloc_cfg {
++	/* [IN]
++	 * Port number onto which the frame sequence shall be transmitted.
++	 */
++	u32 port_no;
++
++	/* [IN]
++	 * Priority on which the frame sequence shall be transmitted.
++	 */
++	u8 prio;
++
++	/* [IN]
++	 * Number of frames in the sequence, i.e. the number of frames to be
++	 * hijacked using afi_fast_inj_frm_hijack(). Max
++	 * AFI_FAST_INJ_FRM_CNT_MAX.
++	 */
++	u32 frm_cnt;
++};
++
++/**
++ * Structure needed when hijacking a frame for fast injection.
++ */
++struct afi_fast_inj_frm_cfg {
++	/* [IN]
++	 * Frame size in bytes. Only used for bandwidth calculation and need
++	 * not match the actual frame size. Add IFG and preamble to frm_size if
++	 * they shall be included in the bandwidth.
++	 */
++	u32 frm_size;
++};
++
++/**
++ * Structure defining properties of a fast injection start.
++ */
++struct afi_fast_inj_start_cfg {
++	/* [IN]
++	 * Requested injection rate in bits per second (layer 1 / line rate).
++	 * 0 => inject at line speed.
++	 */
++	u64 bps;
++
++	/* [IN]
++	 * Number of frames to inject. 0 => inject until stopped.
++	 *
++	 * The DTI injects whole sequences (DTI_CNT counts sequences) and the
++	 * rate engine may repeat the frame INJ_CNT times per sequence to fine
++	 * tune the rate, so the requested frame count is rounded up to the
++	 * nearest whole sequence. The achieved count is reported in seq_actual.
++	 */
++	u32 seq_cnt;
++
++	/* [OUT]
++	 * Actual injection rate in bits per second. Always <= bps.
++	 */
++	u64 bps_actual;
++
++	/* [OUT]
++	 * Actual number of frames that will be injected: seq_cnt rounded up to
++	 * a whole number of sequences. 0 when seq_cnt is 0 (inject forever).
++	 */
++	u32 seq_actual;
++};
++
++struct afi_tti {
++	/* Arguments to most recent call to afi_slow_inj_start() */
++	struct afi_slow_inj_start_cfg start_cfg;
++
++	/* State of this entry (free/user-started/user-stopped) */
++	enum afi_entry_state state;
++
++	/* TTI is paused by driver due to missing link on either down- or
++	 * up-port.  For a flow to be started, state must be
++	 * AFI_ENTRY_STATE_STARTED and paused must be 0.
++	 */
++	bool paused;
++
++	/* TTI frame has been hijacked */
++	bool hijacked;
++
++	/* TTI_TIMER fields (except for timer_ena) */
++	u8  tick_idx;
++	u16 timer_len;
++
++	/* TTI_FRM.FRM_PTR. -1 => No FRM allocated. */
++	s32 frm_idx;
++
++	/* TTI_PORT_QU fields */
++	u32 port_no;
++	u32 prio;
++};
++
++struct afi_frm_info {
++	u32 fp;
++	u8 dstp;
++	u8 fshort;
++	u8 eprio;
++};
++
++/* FRM_TBL entry */
++struct afi_frm {
++	/* 0 = Frame, 1 = Delay */
++	u8  entry_type;
++	/* Index of next FRM_TBL entry in sequence */
++	u32 next_idx;
++
++	struct afi_frm_info frm_info;
++	/* Number of times to inject this frame (DTI). TTI always uses 1. */
++	u32 inj_cnt;
++	/* Frame size used for DTI bandwidth calculation only. */
++	u32 frm_size;
++	/* Delay entry (entry_type == 1): delay in system clock cycles. */
++	u32 delay;
++};
++
++/* DTI_TBL entry */
++struct afi_dti {
++	/* Arguments to most recent call to afi_fast_inj_start() */
++	struct afi_fast_inj_start_cfg start_cfg;
++
++	/* State of this entry (free/user-started/user-stopped) */
++	enum afi_entry_state state;
++
++	/* DTI is paused by driver due to missing link. For a flow to be
++	 * started, state must be AFI_ENTRY_STATE_STARTED and paused must be 0.
++	 */
++	bool paused;
++
++	/* DTI_MODE.MODE:
++	 * 0 = inject sequence frm_inj_cnt times,
++	 * 1 = inject until stopped,
++	 * 2 = inject frm_inj_cnt times, then chain to dti_next.
++	 */
++	u8 mode;
++	/* DTI_CTRL.BW: arbitration precedence for high-bandwidth DTIs. */
++	u8 bw;
++	/* DTI to enable when this one completes (mode 2). */
++	u8 dti_next;
++
++	/* DTI_MODE.TRAILING_DELAY_SEQ_CNT */
++	u32 trailing_delay_seq_cnt;
++	/* Number of sequences to inject (DTI_CNT.CNT). 0 => until stopped. */
++	u32 frm_inj_cnt;
++
++	/* DTI_PORT_QU fields */
++	u32 port_no;
++	u32 prio;
++
++	/* First entry in frm_tbl[] for this flow. 0 => none allocated. */
++	u32 first_frm_idx;
++
++	/* Number of frames in sequence. */
++	u8 frm_cnt;
++};
++
++struct afi_control {
++	/* User data */
++	void *priv;
++
++	/* Operation */
++	struct afi_operations *ops;
++
++	/* Constants */
++	struct afi_consts *consts;
++
++	/* FRM_TBL/TTI_TBL/DTI_TBL allocation.
++	 * One bit per entry.
++	 */
++	u32 *frms_alloced;
++	u32 *ttis_alloced;
++	u32 *dtis_alloced;
++
++	/* MISC_CTRL.AFI_ENA. Set when TTI/DTI is alloced. */
++	u8 afi_ena;
++
++	/* TTI_CTRL.TTI_ENA. Set when first TTI is alloced. */
++	u8 tti_ena;
++
++	/* FRM_TBL */
++	struct afi_frm *frm_tbl;
++
++	/* TTI_TBL */
++	struct afi_tti *tti_tbl;
++
++	/* DTI_TBL */
++	struct afi_dti *dti_tbl;
++
++	/* TICK length */
++	u32 tick_len_us[8];
++
++	/* Switch core's clock period in picoseconds */
++	u64 clk_period_ps;
++};
++
++struct afi_operations {
++	int (*afi_enable)(struct afi_control *afi);
++	int (*ttis_enable)(struct afi_control *afi);
++	int (*tick_init)(struct afi_control *afi);
++
++	int (*tti_frm_hijack)(struct afi_control *afi, u32 slowid);
++	int (*tti_frm_rm_inj)(struct afi_control *afi, u32 slowid);
++
++	int (*tti_start)(struct afi_control *afi, u32 slowid, bool do_config);
++	int (*tti_stop)(struct afi_control *afi, u32 slowid);
++
++	/* Send a frame with the AFI inject marker set so it can be hijacked.
++	 * Optional; required for fast injection.
++	 */
++	int (*frm_inject)(struct afi_control *afi, u32 port_no, u32 prio,
++			  struct sk_buff *skb);
++
++	/* DTI (fast injection) ops. Optional; NULL on chips without DTI.
++	 *
++	 * Lifecycle of a fast-injection flow:
++	 *   1. frm_inject() sends a normal frame tagged with the AFI inject
++	 *      marker; the AFI block captures it into a FRM_TBL entry (the
++	 *      template). Called once per frame in the sequence, so a
++	 *      multi-frame flow injects several marked frames.
++	 *   2. dti_frm_hijack(frm_idx) binds the next captured marked frame to
++	 *      FRM_TBL entry frm_idx, i.e. it tells AFI which template slot the
++	 *      injected frame belongs to. One call per template frame.
++	 *   3. dti_start() begins periodic injection of the sequence.
++	 *   4. dti_stop() ends injection.
++	 *   5. dti_frm_rm_inj() releases the hijacked template entries; required
++	 *      once per flow before its FRM_TBL slots can be reused (not once
++	 *      per generated frame).
++	 *   dti_seq_cnt_get() returns the number of sequences generated so far,
++	 *   not the number of template frames.
++	 */
++	int (*dti_frm_hijack)(struct afi_control *afi, u32 frm_idx);
++	int (*dti_frm_rm_inj)(struct afi_control *afi, u32 dti_idx);
++	int (*dti_start)(struct afi_control *afi, u32 dti_idx,
++			 bool do_frm_cfg, bool do_dti_cfg, bool start);
++	int (*dti_stop)(struct afi_control *afi, u32 dti_idx);
++	int (*dti_seq_cnt_get)(struct afi_control *afi, u32 dti_idx,
++			       u32 *seq_cnt);
++};
++
++struct afi_consts {
++	u8 frm_cnt;
++	u8 slow_inj_cnt;
++	u8 dti_cnt;
++	u8 prio_super;
++
++	/* Fast-injection (DTI) requested-rate bounds, bits/s (layer 1). Only
++	 * used by chips that implement the DTI ops.
++	 */
++	u64 fast_inj_bps_min;
++	u64 fast_inj_bps_max;
++};
++
++/**
++ * \brief Initialize internal arrays
++ *
++ * \param afi    [IN]  AFI controller
++ *
++ * \return Return code.
++ **/
++int afi_init(struct afi_control *afi);
++
++/**
++ * \brief Free internal arrays
++ *
++ * \param afi    [IN]  AFI controller
++ *
++ **/
++void afi_deinit(struct afi_control *afi);
++
++/**
++ * \brief Allocate AFI slow injection resource
++ *
++ * \param afi    [IN]  AFI controller.
++ * \param cfg    [IN]  Injection descriptor.
++ * \param slowid [OUT] ID used for referencing the allocated resource.
++ *
++ * \return Return code.
++ **/
++int afi_slow_inj_alloc(struct afi_control *afi,
++		       struct afi_slow_inj_alloc_cfg *cfg,
++		       u32 *slowid);
++
++/**
++ * \brief Free AFI slow injection resource
++ *
++ * Before resources are freed, slow injection must be stopped.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param slowid [IN] Slow injection ID.
++ *
++ * \return Return code.
++ **/
++int afi_slow_inj_free(struct afi_control *afi,
++		      u32 slowid);
++
++/**
++ * \brief Setup frame for slow injection.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param slowid [IN] Slow injection ID.
++ *
++ * \return Return code.
++ **/
++int afi_slow_inj_frm_hijack(struct afi_control *afi,
++			    u32 slowid);
++
++/**
++ * \brief Check if slow injection already started
++ *
++ * \param afi    [IN] AFI controller.
++ * \param slowid [IN] Slow injection ID.
++ *
++ * \return Return code.
++ **/
++bool afi_slow_inj_started(struct afi_control *afi,
++			  u32 slowid);
++
++/**
++ * \brief Start slow injection.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param slowid [IN] Slow injection ID.
++ * \param cfg    [IN] Slow injection configuration.
++ *
++ * \return Return code.
++ **/
++int afi_slow_inj_start(struct afi_control *afi,
++		       u32 slowid,
++		       struct afi_slow_inj_start_cfg *cfg);
++
++/**
++ * \brief Stop slow injection.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param slowid [IN] Slow injection ID.
++ *
++ * \return Return code.
++ **/
++int afi_slow_inj_stop(struct afi_control *afi,
++		      u32 slowid);
++
++/**
++ * \brief Check if the frm_idx is used
++ *
++ * \param afi     [IN] AFI controller.
++ * \param frm_idx [IN] Index in the frame table
++ *
++ * \return Return true if it is used otherwise false
++ **/
++bool afi_frm_idx_chk(struct afi_control *afi, s32 frm_idx);
++
++/**
++ * \brief Allocate AFI fast injection (DTI) resource
++ *
++ * \param afi    [IN]  AFI controller.
++ * \param cfg    [IN]  Injection descriptor.
++ * \param fastid [OUT] ID used for referencing the allocated resource.
++ *
++ * \return Return code.
++ **/
++int afi_fast_inj_alloc(struct afi_control *afi,
++		       struct afi_fast_inj_alloc_cfg *cfg,
++		       u32 *fastid);
++
++/**
++ * \brief Free AFI fast injection resource
++ *
++ * Before resources are freed, fast injection must be stopped.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param fastid [IN] Fast injection ID.
++ *
++ * \return Return code.
++ **/
++int afi_fast_inj_free(struct afi_control *afi, u32 fastid);
++
++/**
++ * \brief Setup a frame for fast injection.
++ *
++ * When a sequence of frames is configured, the frame order is the order in
++ * which frames are set up.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param fastid [IN] Fast injection ID.
++ * \param cfg    [IN] Frame setup configuration.
++ *
++ * \return Return code.
++ **/
++int afi_fast_inj_frm_hijack(struct afi_control *afi, u32 fastid,
++			    struct afi_fast_inj_frm_cfg *cfg);
++
++/**
++ * \brief Start fast injection.
++ *
++ * \param afi    [IN]    AFI controller.
++ * \param fastid [IN]    Fast injection ID.
++ * \param cfg    [INOUT] Fast injection configuration. cfg->bps_actual is set
++ *                       to the actual rate on success.
++ *
++ * \return Return code.
++ **/
++int afi_fast_inj_start(struct afi_control *afi, u32 fastid,
++		       struct afi_fast_inj_start_cfg *cfg);
++
++/**
++ * \brief Stop fast injection.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param fastid [IN] Fast injection ID.
++ *
++ * \return Return code.
++ **/
++int afi_fast_inj_stop(struct afi_control *afi, u32 fastid);
++
++/**
++ * \brief Check if fast injection is already started.
++ *
++ * \param afi    [IN] AFI controller.
++ * \param fastid [IN] Fast injection ID.
++ *
++ * \return true if started, otherwise false.
++ **/
++bool afi_fast_inj_started(struct afi_control *afi, u32 fastid);
++
++/**
++ * \brief Get remaining sequence count for a fast injection.
++ *
++ * If seq_cnt was 0 (inject until stopped) in afi_fast_inj_start(), the value
++ * read is the number of frames injected. Otherwise it is the remaining number
++ * of sequences to inject.
++ *
++ * \param afi     [IN]  AFI controller.
++ * \param fastid  [IN]  Fast injection ID.
++ * \param seq_cnt [OUT] Sequence/frame count read.
++ *
++ * \return Return code.
++ **/
++int afi_fast_inj_seq_cnt_get(struct afi_control *afi, u32 fastid,
++			     u32 *seq_cnt);
++
++#endif /* __AFI_API__ */
+diff --git a/drivers/net/ethernet/microchip/afi/afi_netlink.c b/drivers/net/ethernet/microchip/afi/afi_netlink.c
+new file mode 100644
+index 000000000..94626d6b5
+--- /dev/null
++++ b/drivers/net/ethernet/microchip/afi/afi_netlink.c
+@@ -0,0 +1,487 @@
++// SPDX-License-Identifier: GPL-2.0+
++/* Microchip AFI netlink API
++ *
++ * Copyright (c) 2026 Microchip Technology Inc. and its subsidiaries.
++ *
++ * Lets userspace drive the AFI fast-injection (DTI) engine: start a periodic
++ * frame injection on a port at a given rate, stop it, and read back what is
++ * configured. The generic logic lives in the AFI library; this layer only
++ * marshals netlink attributes and resolves a net device to a registrant's AFI
++ * controller and chip port.
++ */
++
++#include <linux/etherdevice.h>
++#include <linux/list.h>
++#include <linux/netdevice.h>
++#include <linux/rtnetlink.h>
++#include <net/genetlink.h>
++#include <net/net_namespace.h>
++
++#include "afi_api.h"
++#include "afi_netlink.h"
++
++/* Upper bound on the injected frame size (jumbo). */
++#define AFI_NL_FRAME_MAX	10240
++
++struct afi_nl {
++	struct list_head list;
++	struct afi_control *afi;
++	void *priv;
++	const struct afi_nl_ops *ops;
++};
++
++static LIST_HEAD(afi_nl_list);
++static DEFINE_MUTEX(afi_nl_lock);
++static struct genl_family afi_genl_family;
++
++static bool afi_nl_has_registrants(void)
++{
++	return !list_empty(&afi_nl_list);
++}
++
++/* Resolve an ifindex to its AFI controller and chip port. On success returns
++ * the net device with a held reference (caller must dev_put) and fills @afi
++ * and @port_no.
++ *
++ * The registrant list is protected by afi_nl_lock. afi_netlink_register() and
++ * afi_netlink_unregister() never hold afi_nl_lock across genl_(un)register_
++ * family(), so taking it here under genl's cb_lock does not invert against
++ * those paths. rtnl (taken in pre_doit) still serializes the command path's
++ * DTI table accesses.
++ */
++static struct net_device *afi_nl_resolve(struct net *net, u32 ifindex,
++					 struct afi_control **afi, u32 *port_no)
++{
++	struct net_device *ndev;
++	struct afi_nl *anl;
++	bool found = false;
++
++	ASSERT_RTNL();
++
++	ndev = dev_get_by_index(net, ifindex);
++	if (!ndev)
++		return NULL;
++
++	mutex_lock(&afi_nl_lock);
++	list_for_each_entry(anl, &afi_nl_list, list) {
++		int port = anl->ops->port_of(anl->priv, ndev);
++
++		if (port >= 0) {
++			*afi = anl->afi;
++			*port_no = port;
++			found = true;
++			break;
++		}
++	}
++	mutex_unlock(&afi_nl_lock);
++
++	if (!found) {
++		dev_put(ndev);
++		return NULL;
++	}
++
++	return ndev;
++}
++
++static int afi_genl_fast_start(struct sk_buff *skb, struct genl_info *info)
++{
++	struct afi_fast_inj_alloc_cfg acfg = {};
++	struct afi_fast_inj_start_cfg scfg = {};
++	u32 ifindex, port_no, fastid, frame_len;
++	struct afi_fast_inj_frm_cfg fcfg = {};
++	struct net_device *ndev;
++	struct afi_control *afi;
++	struct sk_buff *frm;
++	struct sk_buff *msg;
++	void *frame, *hdr;
++	int err;
++
++	if (!info->attrs[AFI_NL_ATTR_IFINDEX] ||
++	    !info->attrs[AFI_NL_ATTR_FRAME])
++		return -EINVAL;
++
++	ifindex = nla_get_u32(info->attrs[AFI_NL_ATTR_IFINDEX]);
++	frame = nla_data(info->attrs[AFI_NL_ATTR_FRAME]);
++	frame_len = nla_len(info->attrs[AFI_NL_ATTR_FRAME]);
++
++	if (frame_len < ETH_ZLEN)
++		return -EINVAL;
++
++	scfg.bps = info->attrs[AFI_NL_ATTR_BPS] ?
++		nla_get_u64(info->attrs[AFI_NL_ATTR_BPS]) : 0;
++	scfg.seq_cnt = info->attrs[AFI_NL_ATTR_SEQ_CNT] ?
++		nla_get_u32(info->attrs[AFI_NL_ATTR_SEQ_CNT]) : 0;
++	acfg.prio = info->attrs[AFI_NL_ATTR_PRIO] ?
++		nla_get_u8(info->attrs[AFI_NL_ATTR_PRIO]) : 0;
++	acfg.frm_cnt = 1;
++	fcfg.frm_size = info->attrs[AFI_NL_ATTR_FRM_SIZE] ?
++		nla_get_u32(info->attrs[AFI_NL_ATTR_FRM_SIZE]) : frame_len;
++
++	ndev = afi_nl_resolve(genl_info_net(info), ifindex, &afi, &port_no);
++	if (!ndev)
++		return -ENODEV;
++
++	if (!afi->ops->frm_inject || !afi->ops->dti_start) {
++		err = -EOPNOTSUPP;
++		goto out_dev;
++	}
++
++	acfg.port_no = port_no;
++
++	/* rtnl is held by pre_doit. */
++	err = afi_fast_inj_alloc(afi, &acfg, &fastid);
++	if (err)
++		goto out_dev;
++
++	frm = netdev_alloc_skb(ndev, frame_len);
++	if (!frm) {
++		err = -ENOMEM;
++		goto out_free;
++	}
++	skb_put_data(frm, frame, frame_len);
++
++	/* Transmit the frame with the AFI marker so the engine can hijack it.
++	 * On error frm_inject does not consume the skb.
++	 */
++	err = afi->ops->frm_inject(afi, port_no, acfg.prio, frm);
++	if (err) {
++		kfree_skb(frm);
++		err = -EBUSY;
++		goto out_free;
++	}
++
++	err = afi_fast_inj_frm_hijack(afi, fastid, &fcfg);
++	if (err) {
++		if (err == -ETIMEDOUT)
++			NL_SET_ERR_MSG_MOD(info->extack,
++					   "AFI did not report receiving the injected frame");
++		goto out_free;
++	}
++
++	err = afi_fast_inj_start(afi, fastid, &scfg);
++	if (err)
++		goto out_free;
++
++	dev_put(ndev);
++
++	msg = genlmsg_new(NLMSG_DEFAULT_SIZE, GFP_KERNEL);
++	if (!msg) {
++		err = -ENOMEM;
++		goto out_stop;
++	}
++
++	hdr = genlmsg_put(msg, info->snd_portid, info->snd_seq,
++			  &afi_genl_family, 0, AFI_NL_CMD_FAST_START);
++	if (!hdr) {
++		nlmsg_free(msg);
++		err = -EMSGSIZE;
++		goto out_stop;
++	}
++
++	if (nla_put_u32(msg, AFI_NL_ATTR_FASTID, fastid) ||
++	    nla_put_u64_64bit(msg, AFI_NL_ATTR_BPS_ACTUAL, scfg.bps_actual,
++			      AFI_NL_ATTR_PAD) ||
++	    nla_put_u32(msg, AFI_NL_ATTR_SEQ_ACTUAL, scfg.seq_actual)) {
++		genlmsg_cancel(msg, hdr);
++		nlmsg_free(msg);
++		err = -EMSGSIZE;
++		goto out_stop;
++	}
++
++	genlmsg_end(msg, hdr);
++	return genlmsg_reply(msg, info);
++
++out_stop:
++	/* The flow is already started and ndev released; stop it so it can be
++	 * freed (afi_fast_inj_free() rejects a started flow).
++	 */
++	afi_fast_inj_stop(afi, fastid);
++	afi_fast_inj_free(afi, fastid);
++	return err;
++out_free:
++	afi_fast_inj_free(afi, fastid);
++out_dev:
++	dev_put(ndev);
++	return err;
++}
++
++static int afi_genl_fast_stop(struct sk_buff *skb, struct genl_info *info)
++{
++	u32 ifindex, port_no, fastid;
++	struct net_device *ndev;
++	struct afi_control *afi;
++	int err;
++
++	if (!info->attrs[AFI_NL_ATTR_IFINDEX] ||
++	    !info->attrs[AFI_NL_ATTR_FASTID])
++		return -EINVAL;
++
++	ifindex = nla_get_u32(info->attrs[AFI_NL_ATTR_IFINDEX]);
++	fastid = nla_get_u32(info->attrs[AFI_NL_ATTR_FASTID]);
++
++	ndev = afi_nl_resolve(genl_info_net(info), ifindex, &afi, &port_no);
++	if (!ndev)
++		return -ENODEV;
++
++	/* rtnl is held by pre_doit. */
++	if (afi_fast_inj_started(afi, fastid))
++		afi_fast_inj_stop(afi, fastid);
++	err = afi_fast_inj_free(afi, fastid);
++
++	dev_put(ndev);
++	return err;
++}
++
++/* Fill one flow's status into a netlink message. Both the doit and the dump
++ * path hold rtnl.
++ */
++static int afi_genl_fill_flow(struct sk_buff *msg, u32 portid, u32 seq,
++			      int flags, struct afi_control *afi, u32 fastid)
++{
++	struct afi_dti *dti = &afi->dti_tbl[fastid];
++	u32 seq_cnt = 0;
++	void *hdr;
++
++	hdr = genlmsg_put(msg, portid, seq, &afi_genl_family, flags,
++			  AFI_NL_CMD_FAST_GET);
++	if (!hdr)
++		return -EMSGSIZE;
++
++	if (afi->ops->dti_seq_cnt_get)
++		afi->ops->dti_seq_cnt_get(afi, fastid, &seq_cnt);
++
++	if (nla_put_u32(msg, AFI_NL_ATTR_FASTID, fastid) ||
++	    nla_put_u32(msg, AFI_NL_ATTR_PORT, dti->port_no) ||
++	    nla_put_u8(msg, AFI_NL_ATTR_PRIO, dti->prio) ||
++	    nla_put_u8(msg, AFI_NL_ATTR_STATE, dti->state) ||
++	    nla_put_u32(msg, AFI_NL_ATTR_SEQ_CNT, seq_cnt) ||
++	    nla_put_u64_64bit(msg, AFI_NL_ATTR_BPS_ACTUAL,
++			      dti->start_cfg.bps_actual, AFI_NL_ATTR_PAD)) {
++		genlmsg_cancel(msg, hdr);
++		return -EMSGSIZE;
++	}
++
++	genlmsg_end(msg, hdr);
++	return 0;
++}
++
++static int afi_genl_fast_get(struct sk_buff *skb, struct genl_info *info)
++{
++	u32 ifindex, port_no, fastid;
++	struct net_device *ndev;
++	struct afi_control *afi;
++	struct sk_buff *msg;
++	int err;
++
++	if (!info->attrs[AFI_NL_ATTR_IFINDEX] ||
++	    !info->attrs[AFI_NL_ATTR_FASTID])
++		return -EINVAL;
++
++	ifindex = nla_get_u32(info->attrs[AFI_NL_ATTR_IFINDEX]);
++	fastid = nla_get_u32(info->attrs[AFI_NL_ATTR_FASTID]);
++
++	ndev = afi_nl_resolve(genl_info_net(info), ifindex, &afi, &port_no);
++	if (!ndev)
++		return -ENODEV;
++
++	if (fastid >= afi->consts->dti_cnt ||
++	    afi->dti_tbl[fastid].state == AFI_ENTRY_STATE_FREE) {
++		dev_put(ndev);
++		return -ENOENT;
++	}
++
++	msg = genlmsg_new(NLMSG_DEFAULT_SIZE, GFP_KERNEL);
++	if (!msg) {
++		dev_put(ndev);
++		return -ENOMEM;
++	}
++
++	/* rtnl is held by pre_doit. */
++	err = afi_genl_fill_flow(msg, info->snd_portid, info->snd_seq, 0,
++				 afi, fastid);
++
++	dev_put(ndev);
++
++	if (err) {
++		nlmsg_free(msg);
++		return err;
++	}
++
++	return genlmsg_reply(msg, info);
++}
++
++/* Dump all allocated flows across all registrants. cb->args[0] is the number
++ * of flows already emitted (a flat index across the registrant list).
++ *
++ * rtnl serializes against the doit path's DTI table accesses; afi_nl_lock
++ * guards the registrant list (see afi_nl_resolve()).
++ */
++static int afi_genl_fast_dump(struct sk_buff *skb, struct netlink_callback *cb)
++{
++	long target = cb->args[0];
++	struct afi_nl *anl;
++	long idx = 0;
++	int err = 0;
++
++	rtnl_lock();
++	mutex_lock(&afi_nl_lock);
++	list_for_each_entry(anl, &afi_nl_list, list) {
++		struct afi_control *afi = anl->afi;
++		u32 i;
++
++		for (i = 0; i < afi->consts->dti_cnt; i++) {
++			if (afi->dti_tbl[i].state == AFI_ENTRY_STATE_FREE)
++				continue;
++
++			if (idx++ < target)
++				continue;
++
++			err = afi_genl_fill_flow(skb,
++						 NETLINK_CB(cb->skb).portid,
++						 cb->nlh->nlmsg_seq,
++						 NLM_F_MULTI, afi, i);
++			if (err)
++				goto out;
++
++			cb->args[0] = idx;
++		}
++	}
++out:
++	mutex_unlock(&afi_nl_lock);
++	rtnl_unlock();
++
++	return skb->len;
++}
++
++static const struct nla_policy afi_genl_policy[AFI_NL_ATTR_MAX + 1] = {
++	[AFI_NL_ATTR_IFINDEX]	= { .type = NLA_U32 },
++	[AFI_NL_ATTR_FRAME]	= { .type = NLA_BINARY, .len = AFI_NL_FRAME_MAX },
++	[AFI_NL_ATTR_BPS]	= { .type = NLA_U64 },
++	[AFI_NL_ATTR_SEQ_CNT]	= { .type = NLA_U32 },
++	[AFI_NL_ATTR_PRIO]	= { .type = NLA_U8 },
++	[AFI_NL_ATTR_FRM_SIZE]	= { .type = NLA_U32 },
++	[AFI_NL_ATTR_FASTID]	= { .type = NLA_U32 },
++};
++
++/* Serialize the command path (and thus the per-flow DTI table accesses) with
++ * rtnl. The registrant list itself is protected by afi_nl_lock, which is never
++ * held across genl_(un)register_family().
++ */
++static int afi_genl_pre_doit(const struct genl_split_ops *ops,
++			     struct sk_buff *skb, struct genl_info *info)
++{
++	rtnl_lock();
++	return 0;
++}
++
++static void afi_genl_post_doit(const struct genl_split_ops *ops,
++			       struct sk_buff *skb, struct genl_info *info)
++{
++	rtnl_unlock();
++}
++
++static const struct genl_ops afi_genl_ops[] = {
++	{
++		.cmd	= AFI_NL_CMD_FAST_START,
++		.doit	= afi_genl_fast_start,
++		.validate = GENL_DONT_VALIDATE_STRICT | GENL_DONT_VALIDATE_DUMP,
++		.flags	= GENL_ADMIN_PERM,
++	},
++	{
++		.cmd	= AFI_NL_CMD_FAST_STOP,
++		.doit	= afi_genl_fast_stop,
++		.validate = GENL_DONT_VALIDATE_STRICT | GENL_DONT_VALIDATE_DUMP,
++		.flags	= GENL_ADMIN_PERM,
++	},
++	{
++		.cmd	= AFI_NL_CMD_FAST_GET,
++		.doit	= afi_genl_fast_get,
++		.dumpit	= afi_genl_fast_dump,
++		.validate = GENL_DONT_VALIDATE_STRICT | GENL_DONT_VALIDATE_DUMP,
++	},
++};
++
++static struct genl_family afi_genl_family = {
++	.name		= AFI_NETLINK_NAME,
++	.hdrsize	= 0,
++	.version	= AFI_NETLINK_VERSION,
++	.maxattr	= AFI_NL_ATTR_MAX,
++	.policy		= afi_genl_policy,
++	.parallel_ops	= true,
++	.pre_doit	= afi_genl_pre_doit,
++	.post_doit	= afi_genl_post_doit,
++	.ops		= afi_genl_ops,
++	.n_ops		= ARRAY_SIZE(afi_genl_ops),
++	.resv_start_op	= AFI_NL_CMD_FAST_GET + 1,
++};
++
++int afi_netlink_register(struct afi_control *afi, void *priv,
++			 const struct afi_nl_ops *ops)
++{
++	struct afi_nl *anl;
++	bool first;
++	int err = 0;
++
++	if (!afi || !ops || !ops->port_of)
++		return -EINVAL;
++
++	anl = kzalloc(sizeof(*anl), GFP_KERNEL);
++	if (!anl)
++		return -ENOMEM;
++
++	anl->afi = afi;
++	anl->priv = priv;
++	anl->ops = ops;
++
++	mutex_lock(&afi_nl_lock);
++	first = !afi_nl_has_registrants();
++	list_add(&anl->list, &afi_nl_list);
++	mutex_unlock(&afi_nl_lock);
++
++	/* Register the family outside afi_nl_lock: genl_register_family() takes
++	 * genl's cb_lock, and the command path takes afi_nl_lock under cb_lock,
++	 * so holding afi_nl_lock here would invert the two. No command can be
++	 * dispatched until the family is registered, so the list entry being
++	 * visible early is harmless.
++	 */
++	if (first) {
++		err = genl_register_family(&afi_genl_family);
++		if (err) {
++			mutex_lock(&afi_nl_lock);
++			list_del(&anl->list);
++			mutex_unlock(&afi_nl_lock);
++			kfree(anl);
++			pr_err("AFI netlink family registration failed: %d\n",
++			       err);
++		}
++	}
++
++	return err;
++}
++EXPORT_SYMBOL_GPL(afi_netlink_register);
++
++void afi_netlink_unregister(struct afi_control *afi)
++{
++	struct afi_nl *anl, *tmp;
++	bool last;
++
++	mutex_lock(&afi_nl_lock);
++	list_for_each_entry_safe(anl, tmp, &afi_nl_list, list) {
++		if (anl->afi != afi)
++			continue;
++
++		list_del(&anl->list);
++		kfree(anl);
++		break;
++	}
++	last = !afi_nl_has_registrants();
++	mutex_unlock(&afi_nl_lock);
++
++	/* Drop the family outside afi_nl_lock, for the same ordering reason as
++	 * afi_netlink_register(). genl_unregister_family() drains in-flight
++	 * commands.
++	 */
++	if (last)
++		genl_unregister_family(&afi_genl_family);
++}
++EXPORT_SYMBOL_GPL(afi_netlink_unregister);
+diff --git a/drivers/net/ethernet/microchip/afi/afi_netlink.h b/drivers/net/ethernet/microchip/afi/afi_netlink.h
+new file mode 100644
+index 000000000..df98a3366
+--- /dev/null
++++ b/drivers/net/ethernet/microchip/afi/afi_netlink.h
+@@ -0,0 +1,79 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/* Microchip AFI netlink API
++ *
++ * Copyright (c) 2026 Microchip Technology Inc. and its subsidiaries.
++ */
++
++#ifndef __AFI_NETLINK__
++#define __AFI_NETLINK__
++
++#include <linux/netdevice.h>
++
++#include "afi_api.h"
++
++/* Generic netlink ABI (shared with userspace). */
++#define AFI_NETLINK_NAME	"mchp_afi"
++#define AFI_NETLINK_VERSION	1
++
++/* Netlink attributes. */
++enum afi_nl_attr {
++	AFI_NL_ATTR_NONE,
++	AFI_NL_ATTR_PAD,	/* u64 alignment padding */
++	AFI_NL_ATTR_IFINDEX,	/* u32: target net device */
++	AFI_NL_ATTR_FRAME,	/* binary: frame to inject */
++	AFI_NL_ATTR_BPS,	/* u64: requested rate, 0 => line rate */
++	AFI_NL_ATTR_SEQ_CNT,	/* u32: frames to inject, 0 => forever */
++	AFI_NL_ATTR_PRIO,	/* u8: egress priority */
++	AFI_NL_ATTR_FRM_SIZE,	/* u32: frame size for rate calc (optional) */
++	AFI_NL_ATTR_FASTID,	/* u32: flow id */
++	AFI_NL_ATTR_BPS_ACTUAL,	/* u64: actual rate */
++	AFI_NL_ATTR_STATE,	/* u8: flow state (enum afi_entry_state) */
++	AFI_NL_ATTR_PORT,	/* u32: chip port */
++	AFI_NL_ATTR_SEQ_ACTUAL,	/* u32: actual frames injected (>= requested) */
++
++	__AFI_NL_ATTR_END,
++	AFI_NL_ATTR_MAX = __AFI_NL_ATTR_END - 1,
++};
++
++/* Netlink commands. */
++enum afi_nl_cmd {
++	AFI_NL_CMD_NONE,
++	AFI_NL_CMD_FAST_START,	/* start fast injection; returns fastid + bps */
++	AFI_NL_CMD_FAST_STOP,	/* stop and free a fast injection */
++	AFI_NL_CMD_FAST_GET,	/* get one flow (doit) / list all (dumpit) */
++
++	__AFI_NL_CMD_END,
++	AFI_NL_CMD_MAX = __AFI_NL_CMD_END - 1,
++};
++
++/* Per-registrant chip callbacks. */
++struct afi_nl_ops {
++	/* Return the chip port for ndev, or negative if ndev is not a port of
++	 * this registrant.
++	 */
++	int (*port_of)(void *priv, struct net_device *ndev);
++};
++
++/**
++ * \brief Register an AFI controller with the netlink API.
++ *
++ * The generic netlink family is registered on the first call and unregistered
++ * when the last controller is removed.
++ *
++ * \param afi  [IN] AFI controller.
++ * \param priv [IN] Opaque value passed back to ops callbacks.
++ * \param ops  [IN] Chip callbacks.
++ *
++ * \return Return code.
++ **/
++int afi_netlink_register(struct afi_control *afi, void *priv,
++			 const struct afi_nl_ops *ops);
++
++/**
++ * \brief Unregister an AFI controller from the netlink API.
++ *
++ * \param afi [IN] AFI controller.
++ **/
++void afi_netlink_unregister(struct afi_control *afi);
++
++#endif /* __AFI_NETLINK__ */
+diff --git a/drivers/net/ethernet/microchip/sparx5/Kconfig b/drivers/net/ethernet/microchip/sparx5/Kconfig
+index a4d670659..6d4b8e9fc 100644
+--- a/drivers/net/ethernet/microchip/sparx5/Kconfig
++++ b/drivers/net/ethernet/microchip/sparx5/Kconfig
+@@ -11,6 +11,7 @@ config SPARX5_SWITCH
+ 	select RESET_CONTROLLER
+ 	select VCAP
+ 	select FDMA
++	select AFI
+ 	help
+ 	  This driver supports the Sparx5 network switch device.
+ 
+diff --git a/drivers/net/ethernet/microchip/sparx5/Makefile b/drivers/net/ethernet/microchip/sparx5/Makefile
+index d7a1e6ad0..7633c94f3 100644
+--- a/drivers/net/ethernet/microchip/sparx5/Makefile
++++ b/drivers/net/ethernet/microchip/sparx5/Makefile
+@@ -11,7 +11,8 @@ sparx5-switch-y  := sparx5_main.o sparx5_packet.o \
+  sparx5_ptp.o sparx5_pgid.o sparx5_tc.o sparx5_qos.o \
+  sparx5_vcap_impl.o sparx5_vcap_ag_api.o sparx5_tc_flower.o \
+  sparx5_tc_matchall.o sparx5_pool.o sparx5_sdlb.o sparx5_police.o \
+- sparx5_psfp.o sparx5_mirror.o sparx5_regs.o sparx5_tas.o sparx5_router.o
++ sparx5_psfp.o sparx5_mirror.o sparx5_regs.o sparx5_tas.o sparx5_router.o \
++ sparx5_afi.o
+ 
+ sparx5-switch-$(CONFIG_SPARX5_DCB) += sparx5_dcb.o
+ sparx5-switch-$(CONFIG_DEBUG_FS) += sparx5_vcap_debugfs.o
+@@ -27,3 +28,4 @@ sparx5-switch-$(CONFIG_LAN969X_SWITCH) += lan969x/lan969x_regs.o \
+ # Provide include files
+ ccflags-y += -I$(srctree)/drivers/net/ethernet/microchip/vcap
+ ccflags-y += -I$(srctree)/drivers/net/ethernet/microchip/fdma
++ccflags-y += -I$(srctree)/drivers/net/ethernet/microchip/afi
+diff --git a/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x.c b/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x.c
+index 2a9ea4cf5..b4c27646b 100644
+--- a/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x.c
++++ b/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x.c
+@@ -25,6 +25,7 @@ static const struct sparx5_main_io_resource lan969x_main_iomap[] =  {
+ 	{ TARGET_VCAP_ES2,            0x20d0000, 1 }, /* 0xe20d0000 */
+ 	{ TARGET_VCAP_ES0,            0x20e0000, 1 }, /* 0xe20e0000 */
+ 	{ TARGET_ANA_AC_POL,          0x2200000, 1 }, /* 0xe2200000 */
++	{ TARGET_AFI,                 0x2240000, 1 }, /* 0xe2240000 */
+ 	{ TARGET_QRES,                0x2280000, 1 }, /* 0xe2280000 */
+ 	{ TARGET_EACL,                0x22c0000, 1 }, /* 0xe22c0000 */
+ 	{ TARGET_ANA_CL,              0x2400000, 1 }, /* 0xe2400000 */
+diff --git a/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x_regs.c b/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x_regs.c
+index 6858772c9..807ee120a 100644
+--- a/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x_regs.c
++++ b/drivers/net/ethernet/microchip/sparx5/lan969x/lan969x_regs.c
+@@ -53,6 +53,13 @@ const unsigned int lan969x_rcnt[RCNT_LAST] = {
+ };
+ 
+ const unsigned int lan969x_gaddr[GADDR_LAST] = {
++	[GA_AFI_MISC] = 25368,
++	[GA_AFI_FRM_TBL] = 16384,
++	[GA_AFI_DTI_TBL] = 24576,
++	[GA_AFI_DTI_MISC] = 25400,
++	[GA_AFI_TTI_TICKS] = 25592,
++	[GA_AFI_TTI_MISC] = 25636,
++	[GA_AFI_PORT_TBL] = 25088,
+ 	[GA_ANA_AC_RAM_CTRL] = 202000,
+ 	[GA_ANA_AC_PS_COMMON] = 202880,
+ 	[GA_ANA_AC_MIRROR_PROBE] = 203232,
+@@ -123,6 +130,11 @@ const unsigned int lan969x_gaddr[GADDR_LAST] = {
+ };
+ 
+ const unsigned int lan969x_gcnt[GCNT_LAST] = {
++	[GC_AFI_FRM_TBL] = 512,
++	[GC_AFI_DTI_TBL] = 16,
++	[GC_AFI_DTI_MISC] = 16,
++	[GC_AFI_TTI_TBL] = 512,
++	[GC_AFI_PORT_TBL] = 35,
+ 	[GC_ANA_AC_SRC] = 67,
+ 	[GC_ANA_AC_PGID] = 1054,
+ 	[GC_ANA_AC_TSN_SF_CFG] = 256,
+@@ -191,6 +203,16 @@ const unsigned int lan969x_fpos[FPOS_LAST] = {
+ };
+ 
+ const unsigned int lan969x_fsize[FSIZE_LAST] = {
++	[FW_AFI_NEW_FRM_INFO_FRM_INFO] = 24,
++	[FW_AFI_FRM_NXT_AND_TYPE_NEXT_PTR] = 9,
++	[FW_AFI_DTI_MODE_DTI_NEXT] = 4,
++	[FW_AFI_DTI_PORT_QU_PORT_NUM] = 6,
++	[FW_AFI_DTI_PORT_QU_QU_NUM] = 14,
++	[FW_AFI_DTI_FRM_FIRST_FRM_PTR] = 9,
++	[FW_AFI_DTI_FRM_NEXT_FRM_PTR] = 9,
++	[FW_AFI_TTI_PORT_QU_PORT_NUM] = 6,
++	[FW_AFI_TTI_PORT_QU_QU_NUM] = 14,
++	[FW_AFI_TTI_FRM_FRM_PTR] = 9,
+ 	[FW_ANA_AC_PROBE_PORT_CFG_PROBE_PORT_MASK] = 30,
+ 	[FW_ANA_AC_SRC_CFG_PORT_MASK] = 30,
+ 	[FW_ANA_AC_PGID_CFG_PORT_MASK] = 30,
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_afi.c b/drivers/net/ethernet/microchip/sparx5/sparx5_afi.c
+new file mode 100644
+index 000000000..b56cdfffc
+--- /dev/null
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_afi.c
+@@ -0,0 +1,752 @@
++// SPDX-License-Identifier: GPL-2.0+
++/* Microchip Sparx5 Switch driver
++ *
++ * Copyright (c) 2024 Microchip Technology Inc. and its subsidiaries.
++ */
++
++#include "sparx5_main_regs.h"
++#include "sparx5_main.h"
++
++#include "afi_api.h"
++#include "afi_netlink.h"
++
++#define SPARX5_AFI_SLOW_INJ_CNT			64
++#define SPARX5_AFI_FRM_CNT			64
++#define SPARX5_AFI_DTI_CNT			32
++#define LAN969X_AFI_DTI_CNT			16
++#define SPARX5_PRIO_SUPER			8
++
++/* Requested DTI rate bounds (layer 1). The maximum is a sanity clamp at the
++ * port line rate; the achievable rate is lower for small frames because the
++ * engine spends a fixed number of clock cycles per frame/delay entry.
++ */
++#define SPARX5_AFI_FAST_INJ_BPS_MIN		1000ULL
++#define SPARX5_AFI_FAST_INJ_BPS_MAX		25000000000ULL
++#define LAN969X_AFI_FAST_INJ_BPS_MAX		10000000000ULL
++
++#define SPARX5_AFI_FRM_PART0_FP_POS		0
++#define SPARX5_AFI_FRM_PART0_DSTP_POS		15
++#define SPARX5_AFI_FRM_PART1_FSHORT_POS		0
++#define SPARX5_AFI_FRM_PART1_EPRIO_POS		1
++
++#define SPARX5_AFI_FRM_INFO_FP_MASK		GENMASK(14, 0)
++#define SPARX5_AFI_FRM_INFO_DSTP_MASK		GENMASK(21, 15)
++#define SPARX5_AFI_FRM_INFO_EPRIO_MASK		GENMASK(24, 22)
++#define SPARX5_AFI_FRM_INFO_FSHORT_MASK		GENMASK(25, 25)
++
++#define LAN969X_AFI_FRM_PART0_FP_POS		0
++#define LAN969X_AFI_FRM_PART0_DSTP_POS		14
++#define LAN969X_AFI_FRM_PART1_FSHORT_POS	0
++#define LAN969X_AFI_FRM_PART1_EPRIO_POS		1
++
++#define LAN969X_AFI_FRM_INFO_FP_MASK		GENMASK(13, 0)
++#define LAN969X_AFI_FRM_INFO_DSTP_MASK		GENMASK(19, 14)
++#define LAN969X_AFI_FRM_INFO_EPRIO_MASK		GENMASK(22, 20)
++#define LAN969X_AFI_FRM_INFO_FSHORT_MASK	GENMASK(23, 23)
++
++#define SPARX5_AFI_FRM_TBL_PART1_RM_POS		4
++
++#define SPARX5_AFI_FRM_TBL_PART1_RM_MASK	GENMASK(4, 4)
++#define SPARX5_AFI_FRM_TBL_PART1_GONE_MASK	GENMASK(5, 5)
++
++/* Frame-entry sub-fields multiplexed into FRM_ENTRY_PART0. INJ_CNT sits above
++ * the frame pointer and destination port, which are wider on sparx5. A delay
++ * entry uses the whole 30-bit field on both chips.
++ */
++#define SPARX5_AFI_FRM_PART0_INJ_CNT		GENMASK(29, 22)
++#define LAN969X_AFI_FRM_PART0_INJ_CNT		GENMASK(27, 20)
++#define SPARX5_AFI_FRM_PART0_DELAY		GENMASK(29, 0)
++
++#define SPARX5_AFI_TTI_TBL_TIMER_LEN_WID	9
++
++#define SPARX5_WAIT_AFI_SLEEP_US		10
++#define SPARX5_WAIT_AFI_TIMEOUT_US		1000000
++
++#define SPARX5_RT_CHIP_PORTS			65
++#define LAN969X_RT_CHIP_PORTS			30
++
++struct sparx5_afi_qu_ref {
++	u32 chip_port;
++	u32 qu_num;
++};
++
++static void sparx5_afi_port_prio_2_qu_ref(struct sparx5 *sparx5,
++					  u32 port_no, u32 prio,
++					  struct sparx5_afi_qu_ref *qu_ref)
++{
++	qu_ref->chip_port = port_no;
++
++	if (is_sparx5(sparx5))
++		qu_ref->qu_num = port_no * 64 + prio * 8 + SPARX5_RT_CHIP_PORTS - 64 + 35840;
++	else
++		qu_ref->qu_num = port_no * 256 + prio * 32 + LAN969X_RT_CHIP_PORTS;
++}
++
++static int sparx5_afi_tti_cal_init(struct sparx5 *sparx5)
++{
++	u32  max_poll_cnt = 5;
++	bool tti_init = true;
++	u32  val;
++
++	spx5_rmw(AFI_TTI_CTRL_TTI_INIT_SET(1),
++		 AFI_TTI_CTRL_TTI_INIT,
++		 sparx5, AFI_TTI_CTRL);
++
++	/* Wait for device to clear TTI_INIT */
++	/* Replace with a readx_poll_timeout */
++	while (max_poll_cnt-- > 0) {
++		val = spx5_rd(sparx5, AFI_TTI_CTRL);
++		tti_init = AFI_TTI_CTRL_TTI_INIT_GET(val);
++		if (tti_init == 0)
++			break;
++	}
++
++	if (tti_init == 1)
++		return -ETIMEDOUT;
++
++	return 0;
++}
++
++static int sparx5_afi_frm_set_rm(struct sparx5 *sparx5, s32 frm_idx)
++{
++	u32 frm_tbl_part1;
++	u32 val;
++
++	if (!afi_frm_idx_chk(sparx5->afi_ctrl, frm_idx))
++		return -EINVAL;
++
++	frm_tbl_part1 = spx5_rd(sparx5, AFI_FRM_ENTRY_PART1(frm_idx));
++
++	val = FIELD_GET(SPARX5_AFI_FRM_TBL_PART1_RM_MASK, frm_tbl_part1);
++	if (val) {
++		pr_info("frm_rm already set\n");
++		return -EINVAL;
++	}
++
++	val = FIELD_GET(SPARX5_AFI_FRM_TBL_PART1_GONE_MASK, frm_tbl_part1);
++	if (val) {
++		pr_info("frm_gone already set\n");
++		return -EINVAL;
++	}
++
++	frm_tbl_part1 |= BIT(SPARX5_AFI_FRM_TBL_PART1_RM_POS);
++	spx5_wr(frm_tbl_part1, sparx5, AFI_FRM_ENTRY_PART1(frm_idx));
++
++	return 0;
++}
++
++static u32 sparx5_afi_frm_part1_get(struct sparx5 *sparx5, s32 frm_idx)
++{
++	return spx5_rd(sparx5, AFI_FRM_ENTRY_PART1(frm_idx));
++}
++
++static int sparx5_afi_frm_gone_wait(struct sparx5 *sparx5, u32 idx,
++				    u32 port_no, s32 frm_idx, bool is_dti)
++{
++	u32 val;
++	int err;
++
++	err = read_poll_timeout(sparx5_afi_frm_part1_get, val,
++				FIELD_GET(SPARX5_AFI_FRM_TBL_PART1_GONE_MASK, val),
++				SPARX5_WAIT_AFI_SLEEP_US,
++				SPARX5_WAIT_AFI_TIMEOUT_US, false,
++				sparx5, frm_idx);
++	if (err)
++		dev_warn(sparx5->dev,
++			 "%s %u port %u: frame %d not removed\n",
++			 is_dti ? "DTI" : "TTI", idx, port_no, frm_idx);
++
++	return err;
++}
++
++static void sparx5_afi_tti_pause_resume(struct sparx5 *sparx5,
++					u32 tti_idx, bool pause)
++{
++	struct afi_tti *tti = &sparx5->afi_ctrl->tti_tbl[tti_idx];
++
++	spx5_rmw(AFI_TTI_TIMER_TIMER_ENA_SET(pause ? 0 : 1),
++		 AFI_TTI_TIMER_TIMER_ENA,
++		 sparx5, AFI_TTI_TIMER(tti_idx));
++
++	tti->paused = pause;
++}
++
++static void sparx5_afi_tti_qu_ref_update(struct sparx5 *sparx5, u32 tti_idx)
++{
++	struct afi_tti *tti = &sparx5->afi_ctrl->tti_tbl[tti_idx];
++	struct sparx5_afi_qu_ref qu_ref;
++
++	sparx5_afi_port_prio_2_qu_ref(sparx5, tti->port_no, tti->prio, &qu_ref);
++
++	spx5_wr(AFI_TTI_PORT_QU_PORT_NUM_SET(qu_ref.chip_port) |
++		AFI_TTI_PORT_QU_QU_NUM_SET(qu_ref.qu_num),
++		sparx5, AFI_TTI_PORT_QU(tti_idx));
++}
++
++static int sparx5_afi_afi_enable(struct afi_control *afi)
++{
++	struct sparx5 *sparx5 = afi->priv;
++	int ret;
++
++	/* Enable AFI first */
++	spx5_rmw(AFI_MISC_CTRL_AFI_ENA_SET(1),
++		 AFI_MISC_CTRL_AFI_ENA,
++		 sparx5, AFI_MISC_CTRL);
++
++	ret = sparx5_afi_tti_cal_init(sparx5);
++	if (ret)
++		return ret;
++
++	return 0;
++}
++
++static int sparx5_afi_ttis_enable(struct afi_control *afi)
++{
++	struct sparx5 *sparx5 = afi->priv;
++
++	spx5_rmw(AFI_TTI_CTRL_TTI_ENA_SET(1),
++		 AFI_TTI_CTRL_TTI_ENA,
++		 sparx5, AFI_TTI_CTRL);
++
++	return 0;
++}
++
++static int sparx5_afi_tick_init(struct afi_control *afi)
++{
++	struct sparx5 *sparx5 = afi->priv;
++	u64 tick_base_len, val0, val1, idx;
++	u64 t_ps[8], tick_base_ps;
++	u64 tmp;
++
++	afi->clk_period_ps = sparx5_clk_period(sparx5->coreclock);
++
++	tick_base_len = AFI_TTI_TICK_LEN0_US * 1000000LLU;
++	do_div(tick_base_len, afi->clk_period_ps);
++	spx5_rmw(AFI_TTI_TICK_BASE_BASE_LEN_SET(tick_base_len),
++		 AFI_TTI_TICK_BASE_BASE_LEN,
++		 sparx5, AFI_TTI_TICK_BASE);
++
++	tick_base_ps = tick_base_len * afi->clk_period_ps;
++
++	/* Configure tick lengths */
++	tmp = AFI_TTI_TICK_LEN0_US * 1000000LLU;
++	do_div(tmp, tick_base_ps);
++
++	spx5_wr(AFI_TTI_TICK_LEN_0_3_LEN0_SET(tmp) |
++		AFI_TTI_TICK_LEN_0_3_LEN1_SET(AFI_TTI_TICK_LEN1_US /
++					      AFI_TTI_TICK_LEN0_US) |
++		AFI_TTI_TICK_LEN_0_3_LEN2_SET(AFI_TTI_TICK_LEN2_US /
++					      AFI_TTI_TICK_LEN1_US) |
++		AFI_TTI_TICK_LEN_0_3_LEN3_SET(AFI_TTI_TICK_LEN3_US /
++					      AFI_TTI_TICK_LEN2_US),
++		sparx5, AFI_TTI_TICK_LEN_0_3);
++
++	spx5_wr(AFI_TTI_TICK_LEN_4_7_LEN4_SET(AFI_TTI_TICK_LEN4_US /
++					      AFI_TTI_TICK_LEN3_US) |
++		AFI_TTI_TICK_LEN_4_7_LEN5_SET(AFI_TTI_TICK_LEN5_US /
++					      AFI_TTI_TICK_LEN4_US) |
++		AFI_TTI_TICK_LEN_4_7_LEN6_SET(AFI_TTI_TICK_LEN6_US /
++					      AFI_TTI_TICK_LEN5_US) |
++		AFI_TTI_TICK_LEN_4_7_LEN7_SET(AFI_TTI_TICK_LEN7_US /
++					      AFI_TTI_TICK_LEN6_US),
++		sparx5, AFI_TTI_TICK_LEN_4_7);
++
++	/* Now that we have made the rounding errors that will come from using
++	 * these constants, update the array that the rest of the code uses.
++	 */
++	val0 = spx5_rd(sparx5, AFI_TTI_TICK_LEN_0_3);
++	val1 = spx5_rd(sparx5, AFI_TTI_TICK_LEN_4_7);
++
++	/* In order to not accumulate rounding errors, first compute the
++	 * tick lengths in ps and then found them to microseconds.
++	 */
++	t_ps[0] = AFI_TTI_TICK_LEN_0_3_LEN0_GET(val0) * tick_base_ps;
++	t_ps[1] = AFI_TTI_TICK_LEN_0_3_LEN1_GET(val0) * t_ps[0];
++	t_ps[2] = AFI_TTI_TICK_LEN_0_3_LEN2_GET(val0) * t_ps[1];
++	t_ps[3] = AFI_TTI_TICK_LEN_0_3_LEN3_GET(val0) * t_ps[2];
++	t_ps[4] = AFI_TTI_TICK_LEN_4_7_LEN4_GET(val1) * t_ps[3];
++	t_ps[5] = AFI_TTI_TICK_LEN_4_7_LEN5_GET(val1) * t_ps[4];
++	t_ps[6] = AFI_TTI_TICK_LEN_4_7_LEN6_GET(val1) * t_ps[5];
++	t_ps[7] = AFI_TTI_TICK_LEN_4_7_LEN7_GET(val1) * t_ps[6];
++
++	for (idx = 0; idx < ARRAY_SIZE(afi->tick_len_us); idx++) {
++		tmp = t_ps[idx];
++		do_div(tmp, 1000000LLU);
++		afi->tick_len_us[idx] = tmp;
++	}
++
++	for (idx = 0; idx < afi->consts->slow_inj_cnt; idx++)
++		spx5_rmw(AFI_TTI_TIMER_TIMER_ENA_SET(0),
++			 AFI_TTI_TIMER_TIMER_ENA,
++			 sparx5, AFI_TTI_TIMER(idx));
++
++	return 0;
++}
++
++static inline int sparx5_afi_frm_get_ctrl(struct sparx5 *sparx5)
++{
++	return spx5_rd(sparx5, AFI_NEW_FRM_CTRL);
++}
++
++static int sparx5_afi_frm_hijack(struct sparx5 *sparx5, s32 frm_idx)
++{
++	struct afi_frm *frm = &sparx5->afi_ctrl->frm_tbl[frm_idx];
++	u32 frm_info, val;
++	int ret;
++
++	/* Wait for frame to be hijacked. This can take up to an unspecified
++	 * amount of time, because it depends on the time between the
++	 * application transmits the frame and then calls the hijack function.
++	 * In the Microsemi application, the AFI module waits for an
++	 * acknowledgment from the packet module that the frame is transmitted
++	 * before invoking the hijack function. The problem is that this
++	 * acknowledgment may come way before the frame has actually hit the
++	 * hardware (under Linux). Let's compensate for that and allow up to
++	 * one second to elapse here.
++	 */
++	ret = readx_poll_timeout(sparx5_afi_frm_get_ctrl, sparx5, val,
++				 (AFI_NEW_FRM_CTRL_VLD_GET(val) == 1),
++				  SPARX5_WAIT_AFI_SLEEP_US,
++				  SPARX5_WAIT_AFI_TIMEOUT_US);
++	if (ret)
++		return ret;
++
++	/* Get frm_info for hijacked frame */
++	frm_info = spx5_rd(sparx5, AFI_NEW_FRM_INFO);
++	frm_info = AFI_NEW_FRM_INFO_FRM_INFO_GET(frm_info);
++
++	if (is_sparx5(sparx5)) {
++		frm->frm_info.fp = FIELD_GET(SPARX5_AFI_FRM_INFO_FP_MASK, frm_info);
++		frm->frm_info.dstp = FIELD_GET(SPARX5_AFI_FRM_INFO_DSTP_MASK,
++					       frm_info);
++		frm->frm_info.fshort = FIELD_GET(SPARX5_AFI_FRM_INFO_FSHORT_MASK,
++						 frm_info);
++		frm->frm_info.eprio = FIELD_GET(SPARX5_AFI_FRM_INFO_EPRIO_MASK,
++						frm_info);
++
++		/* Setup FRM_TBL entry */
++		spx5_rmw(AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE_SET(0),
++			 AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE,
++			 sparx5, AFI_FRM_NXT_AND_TYPE(frm_idx));
++
++		spx5_wr(frm->frm_info.fp << SPARX5_AFI_FRM_PART0_FP_POS |
++			frm->frm_info.dstp << SPARX5_AFI_FRM_PART0_DSTP_POS,
++			sparx5, AFI_FRM_ENTRY_PART0(frm_idx));
++
++		spx5_wr(frm->frm_info.fshort << SPARX5_AFI_FRM_PART1_FSHORT_POS |
++			frm->frm_info.eprio << SPARX5_AFI_FRM_PART1_EPRIO_POS,
++			sparx5, AFI_FRM_ENTRY_PART1(frm_idx));
++	} else {
++		frm->frm_info.fp = FIELD_GET(LAN969X_AFI_FRM_INFO_FP_MASK, frm_info);
++		frm->frm_info.dstp = FIELD_GET(LAN969X_AFI_FRM_INFO_DSTP_MASK,
++					       frm_info);
++		frm->frm_info.fshort = FIELD_GET(LAN969X_AFI_FRM_INFO_FSHORT_MASK,
++						 frm_info);
++		frm->frm_info.eprio = FIELD_GET(LAN969X_AFI_FRM_INFO_EPRIO_MASK,
++						frm_info);
++
++		/* Setup FRM_TBL entry */
++		spx5_rmw(AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE_SET(0),
++			 AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE,
++			 sparx5, AFI_FRM_NXT_AND_TYPE(frm_idx));
++
++		spx5_wr(frm->frm_info.fp << LAN969X_AFI_FRM_PART0_FP_POS |
++			frm->frm_info.dstp << LAN969X_AFI_FRM_PART0_DSTP_POS,
++			sparx5, AFI_FRM_ENTRY_PART0(frm_idx));
++
++		spx5_wr(frm->frm_info.fshort << LAN969X_AFI_FRM_PART1_FSHORT_POS |
++			frm->frm_info.eprio << LAN969X_AFI_FRM_PART1_EPRIO_POS,
++			sparx5, AFI_FRM_ENTRY_PART1(frm_idx));
++	}
++
++	spx5_wr(AFI_NEW_FRM_CTRL_VLD_SET(0), sparx5, AFI_NEW_FRM_CTRL);
++
++	return 0;
++}
++
++static int sparx5_afi_tti_frm_hijack(struct afi_control *afi, u32 tti_idx)
++{
++	struct sparx5 *sparx5 = afi->priv;
++
++	return sparx5_afi_frm_hijack(sparx5,
++				     afi->tti_tbl[tti_idx].frm_idx);
++}
++
++static int sparx5_afi_tti_frm_rm_inj(struct afi_control *afi, u32 tti_idx)
++{
++	struct sparx5 *sparx5 = afi->priv;
++	struct afi_tti *tti;
++
++	tti = &afi->tti_tbl[tti_idx];
++
++	if (tti->state != AFI_ENTRY_STATE_STOPPED) {
++		pr_info("ID = %u: Injection must be stopped before rm injection",
++			tti_idx);
++		return -EINVAL;
++	}
++
++	/* A TTI that has not been started holds the frame pointer and queue
++	 * from reset or from a previous user of the index. Set them before
++	 * injecting the frame for removal, otherwise the AFI injects the
++	 * wrong frame table entry and this frame is never removed.
++	 */
++	sparx5_afi_tti_qu_ref_update(sparx5, tti_idx);
++	spx5_wr(AFI_TTI_FRM_FRM_PTR_SET(tti->frm_idx),
++		sparx5, AFI_TTI_FRM(tti_idx));
++
++	sparx5_afi_frm_set_rm(sparx5, tti->frm_idx);
++
++	/* Start removal injection!
++	 * Set TIMER_LEN to max value (=> inject ASAP)
++	 */
++	spx5_rmw(AFI_TTI_TIMER_TIMER_LEN_SET((1 << SPARX5_AFI_TTI_TBL_TIMER_LEN_WID) - 1),
++		 AFI_TTI_TIMER_TIMER_LEN,
++		 sparx5, AFI_TTI_TIMER(tti_idx));
++
++	spx5_rmw(AFI_TTI_TIMER_TIMER_ENA_SET(1),
++		 AFI_TTI_TIMER_TIMER_ENA,
++		 sparx5, AFI_TTI_TIMER(tti_idx));
++
++	/* Wait until the frame is gone. */
++	sparx5_afi_frm_gone_wait(sparx5, tti_idx, tti->port_no,
++				 tti->frm_idx, false);
++
++	return 0;
++}
++
++static int sparx5_afi_tti_start(struct afi_control *afi, u32 tti_idx, bool do_config)
++{
++	struct sparx5 *sparx5 = afi->priv;
++	struct afi_tti *tti;
++	u32 rand_tick_cnt;
++
++	tti = &afi->tti_tbl[tti_idx];
++
++	if (tti->state != AFI_ENTRY_STATE_STOPPED) {
++		pr_info("TTI already started");
++		return -EINVAL;
++	}
++
++	if (do_config) {
++		sparx5_afi_tti_qu_ref_update(sparx5, tti_idx);
++
++		spx5_rmw(AFI_TTI_TIMER_TICK_IDX_SET(tti->tick_idx),
++			 AFI_TTI_TIMER_TICK_IDX,
++			 sparx5, AFI_TTI_TIMER(tti_idx));
++
++		spx5_rmw(AFI_TTI_TIMER_TIMER_LEN_SET(tti->timer_len),
++			 AFI_TTI_TIMER_TIMER_LEN,
++			 sparx5, AFI_TTI_TIMER(tti_idx));
++
++		spx5_wr(AFI_TTI_FRM_FRM_PTR_SET(tti->frm_idx),
++			sparx5, AFI_TTI_FRM(tti_idx));
++	}
++
++	/* Set TICK_CNT to a random value in range [1-TIMER_LEN] */
++	rand_tick_cnt = 1 + (get_random_u32() % tti->timer_len);
++
++	spx5_rmw(AFI_TTI_TICKS_TICK_CNT_SET(rand_tick_cnt),
++		 AFI_TTI_TICKS_TICK_CNT,
++		 sparx5, AFI_TTI_TICKS(tti_idx));
++
++	sparx5_afi_tti_pause_resume(sparx5, tti_idx, false);
++
++	tti->state = AFI_ENTRY_STATE_STARTED;
++
++	return 0;
++}
++
++static int sparx5_afi_tti_stop(struct afi_control *afi, u32 tti_idx)
++{
++	struct sparx5 *sparx5 = afi->priv;
++	struct afi_tti *tti;
++
++	tti = &afi->tti_tbl[tti_idx];
++
++	if (tti->state != AFI_ENTRY_STATE_STARTED) {
++		pr_info("TTI not started: %d\n", tti_idx);
++		return -EINVAL;
++	}
++
++	sparx5_afi_tti_pause_resume(sparx5, tti_idx, true);
++
++	tti->state = AFI_ENTRY_STATE_STOPPED;
++
++	return 0;
++}
++
++static int sparx5_afi_frm_inject(struct afi_control *afi, u32 port_no,
++				 u32 prio, struct sk_buff *skb)
++{
++	struct sparx5 *sparx5 = afi->priv;
++	struct sparx5_port *port;
++	u32 ifh[IFH_LEN];
++	netdev_tx_t tx;
++
++	if (port_no >= SPX5_PORTS)
++		return -EINVAL;
++
++	port = sparx5->ports[port_no];
++	if (!port)
++		return -EINVAL;
++
++	memset(ifh, 0, IFH_LEN * 4);
++	sparx5_set_port_ifh(sparx5, ifh, port->portno);
++	sparx5_set_port_ifh_afi(sparx5, ifh, true);
++
++	local_bh_disable();
++	tx = sparx5_port_xmit_afi(port, skb, ifh);
++	local_bh_enable();
++
++	if (tx != NETDEV_TX_OK)
++		return -EBUSY;
++
++	return 0;
++}
++
++static int sparx5_afi_dti_frm_hijack(struct afi_control *afi, u32 frm_idx)
++{
++	struct sparx5 *sparx5 = afi->priv;
++
++	return sparx5_afi_frm_hijack(sparx5, frm_idx);
++}
++
++static void sparx5_afi_dti_frm_entry_write(struct sparx5 *sparx5,
++					   struct afi_frm *frm, u32 frm_idx)
++{
++	if (frm->entry_type)
++		spx5_wr(FIELD_PREP(SPARX5_AFI_FRM_PART0_DELAY, frm->delay),
++			sparx5, AFI_FRM_ENTRY_PART0(frm_idx));
++	else if (is_sparx5(sparx5))
++		spx5_rmw(FIELD_PREP(SPARX5_AFI_FRM_PART0_INJ_CNT, frm->inj_cnt),
++			 SPARX5_AFI_FRM_PART0_INJ_CNT,
++			 sparx5, AFI_FRM_ENTRY_PART0(frm_idx));
++	else
++		spx5_rmw(FIELD_PREP(LAN969X_AFI_FRM_PART0_INJ_CNT, frm->inj_cnt),
++			 LAN969X_AFI_FRM_PART0_INJ_CNT,
++			 sparx5, AFI_FRM_ENTRY_PART0(frm_idx));
++
++	spx5_wr(AFI_FRM_NXT_AND_TYPE_NEXT_PTR_SET(frm->next_idx) |
++		AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE_SET(frm->entry_type),
++		sparx5, AFI_FRM_NXT_AND_TYPE(frm_idx));
++}
++
++static void sparx5_afi_dti_qu_ref_update(struct sparx5 *sparx5, u32 dti_idx)
++{
++	struct afi_dti *dti = &sparx5->afi_ctrl->dti_tbl[dti_idx];
++	struct sparx5_afi_qu_ref qu_ref;
++
++	sparx5_afi_port_prio_2_qu_ref(sparx5, dti->port_no, dti->prio, &qu_ref);
++
++	spx5_wr(AFI_DTI_PORT_QU_PORT_NUM_SET(qu_ref.chip_port) |
++		AFI_DTI_PORT_QU_QU_NUM_SET(qu_ref.qu_num),
++		sparx5, AFI_DTI_PORT_QU(dti_idx));
++}
++
++static int sparx5_afi_dti_start(struct afi_control *afi, u32 dti_idx,
++				bool do_frm_cfg, bool do_dti_cfg, bool start)
++{
++	struct afi_dti *dti = &afi->dti_tbl[dti_idx];
++	struct sparx5 *sparx5 = afi->priv;
++	u32 frm_idx;
++
++	if (do_frm_cfg) {
++		frm_idx = dti->first_frm_idx;
++		while (frm_idx) {
++			struct afi_frm *frm = &afi->frm_tbl[frm_idx];
++
++			sparx5_afi_dti_frm_entry_write(sparx5, frm, frm_idx);
++			frm_idx = frm->next_idx;
++		}
++	}
++
++	if (do_dti_cfg) {
++		spx5_wr(AFI_DTI_MODE_MODE_SET(dti->mode) |
++			AFI_DTI_MODE_TRAILING_DELAY_SEQ_CNT_SET(dti->trailing_delay_seq_cnt) |
++			AFI_DTI_MODE_FRM_INJ_CNT_SET(0) |
++			AFI_DTI_MODE_DTI_NEXT_SET(dti->dti_next),
++			sparx5, AFI_DTI_MODE(dti_idx));
++
++		sparx5_afi_dti_qu_ref_update(sparx5, dti_idx);
++	}
++
++	spx5_wr(AFI_DTI_FRM_FIRST_FRM_PTR_SET(dti->first_frm_idx) |
++		AFI_DTI_FRM_NEXT_FRM_PTR_SET(dti->first_frm_idx),
++		sparx5, AFI_DTI_FRM(dti_idx));
++
++	spx5_wr(AFI_DTI_CNT_CNT_SET(dti->mode == 1 ? 0 : dti->frm_inj_cnt),
++		sparx5, AFI_DTI_CNT(dti_idx));
++
++	spx5_wr(0, sparx5, AFI_DTI_CNT_DOWN(dti_idx));
++	spx5_wr(0, sparx5, AFI_DTI_DURATION(dti_idx));
++
++	spx5_wr(AFI_DTI_CTRL_ENA_SET(start ? 1 : 0) |
++		AFI_DTI_CTRL_BW_SET(dti->bw),
++		sparx5, AFI_DTI_CTRL(dti_idx));
++
++	return 0;
++}
++
++static int sparx5_afi_dti_stop(struct afi_control *afi, u32 dti_idx)
++{
++	struct sparx5 *sparx5 = afi->priv;
++
++	spx5_rmw(AFI_DTI_CTRL_ENA_SET(0), AFI_DTI_CTRL_ENA,
++		 sparx5, AFI_DTI_CTRL(dti_idx));
++
++	return 0;
++}
++
++static int sparx5_afi_dti_frm_rm_inj(struct afi_control *afi, u32 dti_idx)
++{
++	struct afi_dti *dti = &afi->dti_tbl[dti_idx];
++	struct sparx5 *sparx5 = afi->priv;
++	s32 frm_idx, last_frm_idx = 0;
++	int ret;
++
++	if (dti->state != AFI_ENTRY_STATE_STOPPED) {
++		pr_info("ID = %u: Injection must be stopped before rm injection\n",
++			dti_idx);
++		return -EINVAL;
++	}
++
++	for (frm_idx = dti->first_frm_idx; frm_idx > 0;
++	     frm_idx = afi->frm_tbl[frm_idx].next_idx) {
++		if (afi->frm_tbl[frm_idx].entry_type == 0) {
++			ret = sparx5_afi_frm_set_rm(sparx5, frm_idx);
++			if (ret)
++				return ret;
++			last_frm_idx = frm_idx;
++		}
++	}
++
++	spx5_rmw(AFI_DTI_FRM_NEXT_FRM_PTR_SET(dti->first_frm_idx),
++		 AFI_DTI_FRM_NEXT_FRM_PTR, sparx5, AFI_DTI_FRM(dti_idx));
++
++	if (dti->mode != 0)
++		spx5_rmw(AFI_DTI_MODE_MODE_SET(0) | AFI_DTI_MODE_FRM_INJ_CNT_SET(0),
++			 AFI_DTI_MODE_MODE | AFI_DTI_MODE_FRM_INJ_CNT,
++			 sparx5, AFI_DTI_MODE(dti_idx));
++
++	spx5_rmw(AFI_DTI_CNT_CNT_SET(1), AFI_DTI_CNT_CNT,
++		 sparx5, AFI_DTI_CNT(dti_idx));
++
++	for (frm_idx = dti->first_frm_idx; frm_idx > 0;
++	     frm_idx = afi->frm_tbl[frm_idx].next_idx) {
++		if (afi->frm_tbl[frm_idx].entry_type == 1)
++			spx5_wr(0, sparx5, AFI_FRM_ENTRY_PART0(frm_idx));
++	}
++
++	spx5_wr(0, sparx5, AFI_DTI_CNT_DOWN(dti_idx));
++
++	spx5_wr(AFI_DTI_CTRL_ENA_SET(1) | AFI_DTI_CTRL_BW_SET(0),
++		sparx5, AFI_DTI_CTRL(dti_idx));
++
++	if (last_frm_idx)
++		sparx5_afi_frm_gone_wait(sparx5, dti_idx, dti->port_no,
++					 last_frm_idx, true);
++
++	return 0;
++}
++
++static int sparx5_afi_dti_seq_cnt_get(struct afi_control *afi, u32 dti_idx,
++				      u32 *seq_cnt)
++{
++	struct sparx5 *sparx5 = afi->priv;
++
++	*seq_cnt = AFI_DTI_CNT_CNT_GET(spx5_rd(sparx5, AFI_DTI_CNT(dti_idx)));
++
++	return 0;
++}
++
++struct afi_consts sparx5_afi_consts = {
++	.frm_cnt = SPARX5_AFI_FRM_CNT,
++	.slow_inj_cnt = SPARX5_AFI_SLOW_INJ_CNT,
++	.prio_super = SPARX5_PRIO_SUPER,
++	.fast_inj_bps_min = SPARX5_AFI_FAST_INJ_BPS_MIN,
++};
++
++struct afi_operations sparx5_afi_operations = {
++	.afi_enable = sparx5_afi_afi_enable,
++	.ttis_enable = sparx5_afi_ttis_enable,
++	.tick_init = sparx5_afi_tick_init,
++	.tti_frm_hijack = sparx5_afi_tti_frm_hijack,
++	.tti_frm_rm_inj = sparx5_afi_tti_frm_rm_inj,
++	.tti_start = sparx5_afi_tti_start,
++	.tti_stop = sparx5_afi_tti_stop,
++	.frm_inject = sparx5_afi_frm_inject,
++	.dti_frm_hijack = sparx5_afi_dti_frm_hijack,
++	.dti_frm_rm_inj = sparx5_afi_dti_frm_rm_inj,
++	.dti_start = sparx5_afi_dti_start,
++	.dti_stop = sparx5_afi_dti_stop,
++	.dti_seq_cnt_get = sparx5_afi_dti_seq_cnt_get,
++};
++
++static int sparx5_afi_nl_port_of(void *priv, struct net_device *ndev)
++{
++	struct sparx5 *sparx5 = priv;
++	struct sparx5_port *port;
++
++	if (!sparx5_netdevice_check(ndev))
++		return -ENODEV;
++
++	port = netdev_priv(ndev);
++	if (port->sparx5 != sparx5)
++		return -ENODEV;
++
++	return port->portno;
++}
++
++static const struct afi_nl_ops sparx5_afi_nl_ops = {
++	.port_of = sparx5_afi_nl_port_of,
++};
++
++int sparx5_afi_init(struct sparx5 *sparx5)
++{
++	struct afi_control *afi_ctrl;
++	int ret;
++
++	afi_ctrl = kzalloc(sizeof(*afi_ctrl), GFP_KERNEL);
++	if (!afi_ctrl)
++		return -ENOMEM;
++
++	/* The DTI table size and the maximum port line rate differ between
++	 * sparx5 and lan969x, so fill in the chip-specific constants here.
++	 */
++	sparx5_afi_consts.dti_cnt = is_sparx5(sparx5) ? SPARX5_AFI_DTI_CNT :
++							LAN969X_AFI_DTI_CNT;
++	sparx5_afi_consts.fast_inj_bps_max = is_sparx5(sparx5) ?
++					     SPARX5_AFI_FAST_INJ_BPS_MAX :
++					     LAN969X_AFI_FAST_INJ_BPS_MAX;
++
++	afi_ctrl->ops = &sparx5_afi_operations;
++	afi_ctrl->consts = &sparx5_afi_consts;
++	afi_ctrl->priv = sparx5;
++	sparx5->afi_ctrl = afi_ctrl;
++
++	ret = afi_init(afi_ctrl);
++	if (ret)
++		goto err_free;
++
++	ret = afi_netlink_register(afi_ctrl, sparx5, &sparx5_afi_nl_ops);
++	if (ret)
++		goto err_deinit;
++
++	return 0;
++
++err_deinit:
++	afi_deinit(afi_ctrl);
++err_free:
++	kfree(afi_ctrl);
++	sparx5->afi_ctrl = NULL;
++	return ret;
++}
++
++void sparx5_afi_deinit(struct sparx5 *sparx5)
++{
++	afi_netlink_unregister(sparx5->afi_ctrl);
++
++	afi_deinit(sparx5->afi_ctrl);
++
++	kfree(sparx5->afi_ctrl);
++}
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_main.c b/drivers/net/ethernet/microchip/sparx5/sparx5_main.c
+index cba61387f..592dd0778 100644
+--- a/drivers/net/ethernet/microchip/sparx5/sparx5_main.c
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_main.c
+@@ -200,6 +200,7 @@ static const struct sparx5_main_io_resource sparx5_main_iomap[] =  {
+ 	{ TARGET_VCAP_ES0,           0x110e0000, 2 }, /* 0x6110e0000 */
+ 	{ TARGET_CLKGEN,             0x11100000, 2 }, /* 0x611100000 */
+ 	{ TARGET_ANA_AC_POL,         0x11200000, 2 }, /* 0x611200000 */
++	{ TARGET_AFI,                0x11240000, 2 }, /* 0x611240000 */
+ 	{ TARGET_QRES,               0x11280000, 2 }, /* 0x611280000 */
+ 	{ TARGET_EACL,               0x112c0000, 2 }, /* 0x6112c0000 */
+ 	{ TARGET_ANA_CL,             0x11400000, 2 }, /* 0x611400000 */
+@@ -1121,10 +1122,16 @@ static int mchp_sparx5_probe(struct platform_device *pdev)
+ 		goto cleanup_frame_io;
+ 	}
+ 
++	err = sparx5_afi_init(sparx5);
++	if (err) {
++		dev_err(sparx5->dev, "Failed to initialize AFI\n");
++		goto cleanup_ptp;
++	}
++
+ 	err = sparx5_register_netdevs(sparx5);
+ 	if (err) {
+ 		dev_err(sparx5->dev, "Failed to register net devices\n");
+-		goto cleanup_ptp;
++		goto cleanup_afi;
+ 	}
+ 
+ 	/* L3 offload is optional, probe carries on without it. */
+@@ -1144,6 +1151,8 @@ static int mchp_sparx5_probe(struct platform_device *pdev)
+ cleanup_router:
+ 	sparx5_rr_router_deinit(sparx5);
+ 	sparx5_unregister_netdevs(sparx5);
++cleanup_afi:
++	sparx5_afi_deinit(sparx5);
+ cleanup_ptp:
+ 	sparx5_ptp_deinit(sparx5);
+ cleanup_frame_io:
+@@ -1171,6 +1180,7 @@ static void mchp_sparx5_remove(struct platform_device *pdev)
+ 	sparx5_rr_router_deinit(sparx5);
+ 	sparx5_unregister_notifier_blocks(sparx5);
+ 	sparx5_unregister_netdevs(sparx5);
++	sparx5_afi_deinit(sparx5);
+ 	sparx5_ptp_deinit(sparx5);
+ 	sparx5_frame_io_deinit(sparx5);
+ 	sparx5_stats_deinit(sparx5);
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_main.h b/drivers/net/ethernet/microchip/sparx5/sparx5_main.h
+index a5bcbfc67..283310154 100644
+--- a/drivers/net/ethernet/microchip/sparx5/sparx5_main.h
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_main.h
+@@ -22,6 +22,7 @@
+ #include <net/pkt_cls.h>
+ 
+ #include <fdma_api.h>
++#include "afi_api.h"
+ 
+ #include "sparx5_main_regs.h"
+ 
+@@ -485,6 +486,8 @@ struct sparx5 {
+ 	struct mutex ptp_lock; /* lock for ptp interface state */
+ 	u16 ptp_skbs;
+ 	int ptp_irq;
++	/* AFI */
++	struct afi_control *afi_ctrl;
+ 	/* VCAP */
+ 	struct vcap_control *vcap_ctrl;
+ 	/* PGID allocation map */
+@@ -515,6 +518,8 @@ void sparx5_xtr_flush(struct sparx5 *sparx5, u8 grp);
+ void sparx5_ifh_parse(struct sparx5 *sparx5, u32 *ifh, struct frame_info *info);
+ irqreturn_t sparx5_xtr_handler(int irq, void *_priv);
+ netdev_tx_t sparx5_port_xmit_impl(struct sk_buff *skb, struct net_device *dev);
++netdev_tx_t sparx5_port_xmit_afi(struct sparx5_port *port, struct sk_buff *skb,
++				 u32 ifh[IFH_LEN]);
+ int sparx5_manual_injection_mode(struct sparx5 *sparx5);
+ void sparx5_port_inj_timer_setup(struct sparx5_port *port);
+ 
+@@ -640,12 +645,17 @@ void sparx5_set_port_ifh_pdu_type(struct sparx5 *sparx5, void *ifh_hdr,
+ void sparx5_set_port_ifh_pdu_w16_offset(struct sparx5 *sparx5, void *ifh_hdr,
+ 					u32 pdu_w16_offset);
+ void sparx5_set_port_ifh(struct sparx5 *sparx5, void *ifh_hdr, u16 portno);
++void sparx5_set_port_ifh_afi(struct sparx5 *sparx5, void *ifh_hdr, bool afi);
+ bool sparx5_netdevice_check(const struct net_device *dev);
+ struct net_device *sparx5_create_netdev(struct sparx5 *sparx5, u32 portno);
+ int sparx5_register_netdevs(struct sparx5 *sparx5);
+ void sparx5_destroy_netdevs(struct sparx5 *sparx5);
+ void sparx5_unregister_netdevs(struct sparx5 *sparx5);
+ 
++/* sparx5_afi.c */
++int sparx5_afi_init(struct sparx5 *sparx5);
++void sparx5_afi_deinit(struct sparx5 *sparx5);
++
+ /* sparx5_ptp.c */
+ int sparx5_ptp_init(struct sparx5 *sparx5);
+ void sparx5_ptp_deinit(struct sparx5 *sparx5);
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_main_regs.h b/drivers/net/ethernet/microchip/sparx5/sparx5_main_regs.h
+index 81faa8de6..2a0993a30 100644
+--- a/drivers/net/ethernet/microchip/sparx5/sparx5_main_regs.h
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_main_regs.h
+@@ -18,6 +18,7 @@
+ #include "sparx5_regs.h"
+ 
+ enum sparx5_target {
++	TARGET_AFI = 0,
+ 	TARGET_ANA_AC = 1,
+ 	TARGET_ANA_ACL = 2,
+ 	TARGET_ANA_AC_POL = 4,
+@@ -74,6 +75,457 @@ extern const struct sparx5_regs *regs;
+ 
+ #define __REG(...)    __VA_ARGS__
+ 
++/* AFI:MISC:MISC_CTRL */
++#define AFI_MISC_CTRL                                                          \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_MISC], 0, 1, 32, 0, 0, 1, 4)
++
++#define AFI_MISC_CTRL_AFI_ENA                    BIT(0)
++#define AFI_MISC_CTRL_AFI_ENA_SET(x)\
++	FIELD_PREP(AFI_MISC_CTRL_AFI_ENA, x)
++#define AFI_MISC_CTRL_AFI_ENA_GET(x)\
++	FIELD_GET(AFI_MISC_CTRL_AFI_ENA, x)
++
++/* AFI:MISC:NEW_FRM_CTRL */
++#define AFI_NEW_FRM_CTRL                                                       \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_MISC], 0, 1, 32, 4, 0, 1, 4)
++
++#define AFI_NEW_FRM_CTRL_VLD                     BIT(0)
++#define AFI_NEW_FRM_CTRL_VLD_SET(x)\
++	FIELD_PREP(AFI_NEW_FRM_CTRL_VLD, x)
++#define AFI_NEW_FRM_CTRL_VLD_GET(x)\
++	FIELD_GET(AFI_NEW_FRM_CTRL_VLD, x)
++
++/* AFI:MISC:NEW_FRM_INFO */
++#define AFI_NEW_FRM_INFO                                                       \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_MISC], 0, 1, 32, 8, 0, 1, 4)
++
++#define AFI_NEW_FRM_INFO_FRM_INFO\
++	GENMASK(regs->fsize[FW_AFI_NEW_FRM_INFO_FRM_INFO] + 0 - 1, 0)
++#define AFI_NEW_FRM_INFO_FRM_INFO_SET(x)\
++	spx5_field_prep(AFI_NEW_FRM_INFO_FRM_INFO, x)
++#define AFI_NEW_FRM_INFO_FRM_INFO_GET(x)\
++	spx5_field_get(AFI_NEW_FRM_INFO_FRM_INFO, x)
++
++/* AFI:FRM_TBL:FRM_NEXT_AND_TYPE */
++#define AFI_FRM_NXT_AND_TYPE(g)                                                \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_FRM_TBL], g,                \
++	      regs->gcnt[GC_AFI_FRM_TBL], 16, 0, 0, 1, 4)
++
++#define AFI_FRM_NXT_AND_TYPE_NEXT_PTR\
++	GENMASK(regs->fsize[FW_AFI_FRM_NXT_AND_TYPE_NEXT_PTR] + 0 - 1, 0)
++#define AFI_FRM_NXT_AND_TYPE_NEXT_PTR_SET(x)\
++	spx5_field_prep(AFI_FRM_NXT_AND_TYPE_NEXT_PTR, x)
++#define AFI_FRM_NXT_AND_TYPE_NEXT_PTR_GET(x)\
++	spx5_field_get(AFI_FRM_NXT_AND_TYPE_NEXT_PTR, x)
++
++#define AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE          BIT(16)
++#define AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE_SET(x)\
++	FIELD_PREP(AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE, x)
++#define AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE_GET(x)\
++	FIELD_GET(AFI_FRM_NXT_AND_TYPE_ENTRY_TYPE, x)
++
++/* AFI:FRM_TBL:FRM_ENTRY_PART0 */
++#define AFI_FRM_ENTRY_PART0(g)                                                 \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_FRM_TBL], g,                \
++	      regs->gcnt[GC_AFI_FRM_TBL], 16, 4, 0, 1, 4)
++
++#define AFI_FRM_ENTRY_PART0_PART0                GENMASK(29, 0)
++#define AFI_FRM_ENTRY_PART0_PART0_SET(x)\
++	FIELD_PREP(AFI_FRM_ENTRY_PART0_PART0, x)
++#define AFI_FRM_ENTRY_PART0_PART0_GET(x)\
++	FIELD_GET(AFI_FRM_ENTRY_PART0_PART0, x)
++
++/* AFI:FRM_TBL:FRM_ENTRY_PART1 */
++#define AFI_FRM_ENTRY_PART1(g)                                                 \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_FRM_TBL], g,                \
++	      regs->gcnt[GC_AFI_FRM_TBL], 16, 8, 0, 1, 4)
++
++#define AFI_FRM_ENTRY_PART1_PART1                GENMASK(5, 0)
++#define AFI_FRM_ENTRY_PART1_PART1_SET(x)\
++	FIELD_PREP(AFI_FRM_ENTRY_PART1_PART1, x)
++#define AFI_FRM_ENTRY_PART1_PART1_GET(x)\
++	FIELD_GET(AFI_FRM_ENTRY_PART1_PART1, x)
++
++/* AFI:DTI_TBL:DTI_MODE */
++#define AFI_DTI_MODE(g)                                                        \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_TBL], g,                \
++	      regs->gcnt[GC_AFI_DTI_TBL], 32, 0, 0, 1, 4)
++
++#define AFI_DTI_MODE_MODE                        GENMASK(1, 0)
++#define AFI_DTI_MODE_MODE_SET(x)\
++	FIELD_PREP(AFI_DTI_MODE_MODE, x)
++#define AFI_DTI_MODE_MODE_GET(x)\
++	FIELD_GET(AFI_DTI_MODE_MODE, x)
++
++#define AFI_DTI_MODE_TRAILING_DELAY_SEQ_CNT      GENMASK(7, 2)
++#define AFI_DTI_MODE_TRAILING_DELAY_SEQ_CNT_SET(x)\
++	FIELD_PREP(AFI_DTI_MODE_TRAILING_DELAY_SEQ_CNT, x)
++#define AFI_DTI_MODE_TRAILING_DELAY_SEQ_CNT_GET(x)\
++	FIELD_GET(AFI_DTI_MODE_TRAILING_DELAY_SEQ_CNT, x)
++
++#define AFI_DTI_MODE_FRM_INJ_CNT                 GENMASK(15, 8)
++#define AFI_DTI_MODE_FRM_INJ_CNT_SET(x)\
++	FIELD_PREP(AFI_DTI_MODE_FRM_INJ_CNT, x)
++#define AFI_DTI_MODE_FRM_INJ_CNT_GET(x)\
++	FIELD_GET(AFI_DTI_MODE_FRM_INJ_CNT, x)
++
++#define AFI_DTI_MODE_FC_POSTPONE_LEN             GENMASK(23, 16)
++#define AFI_DTI_MODE_FC_POSTPONE_LEN_SET(x)\
++	FIELD_PREP(AFI_DTI_MODE_FC_POSTPONE_LEN, x)
++#define AFI_DTI_MODE_FC_POSTPONE_LEN_GET(x)\
++	FIELD_GET(AFI_DTI_MODE_FC_POSTPONE_LEN, x)
++
++#define AFI_DTI_MODE_DTI_NEXT\
++	GENMASK(regs->fsize[FW_AFI_DTI_MODE_DTI_NEXT] + 24 - 1, 24)
++#define AFI_DTI_MODE_DTI_NEXT_SET(x)\
++	spx5_field_prep(AFI_DTI_MODE_DTI_NEXT, x)
++#define AFI_DTI_MODE_DTI_NEXT_GET(x)\
++	spx5_field_get(AFI_DTI_MODE_DTI_NEXT, x)
++
++#define AFI_DTI_MODE_FC_POSTPONE_MODE            BIT(31)
++#define AFI_DTI_MODE_FC_POSTPONE_MODE_SET(x)\
++	FIELD_PREP(AFI_DTI_MODE_FC_POSTPONE_MODE, x)
++#define AFI_DTI_MODE_FC_POSTPONE_MODE_GET(x)\
++	FIELD_GET(AFI_DTI_MODE_FC_POSTPONE_MODE, x)
++
++/* AFI:DTI_TBL:DTI_PORT_QU */
++#define AFI_DTI_PORT_QU(g)                                                     \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_TBL], g,                \
++	      regs->gcnt[GC_AFI_DTI_TBL], 32, 4, 0, 1, 4)
++
++#define AFI_DTI_PORT_QU_PORT_NUM\
++	GENMASK(regs->fsize[FW_AFI_DTI_PORT_QU_PORT_NUM] + 0 - 1, 0)
++#define AFI_DTI_PORT_QU_PORT_NUM_SET(x)\
++	spx5_field_prep(AFI_DTI_PORT_QU_PORT_NUM, x)
++#define AFI_DTI_PORT_QU_PORT_NUM_GET(x)\
++	spx5_field_get(AFI_DTI_PORT_QU_PORT_NUM, x)
++
++#define AFI_DTI_PORT_QU_QU_NUM\
++	GENMASK(regs->fsize[FW_AFI_DTI_PORT_QU_QU_NUM] + 8 - 1, 8)
++#define AFI_DTI_PORT_QU_QU_NUM_SET(x)\
++	spx5_field_prep(AFI_DTI_PORT_QU_QU_NUM, x)
++#define AFI_DTI_PORT_QU_QU_NUM_GET(x)\
++	spx5_field_get(AFI_DTI_PORT_QU_QU_NUM, x)
++
++/* AFI:DTI_TBL:DTI_FRM */
++#define AFI_DTI_FRM(g)                                                         \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_TBL], g,                \
++	      regs->gcnt[GC_AFI_DTI_TBL], 32, 8, 0, 1, 4)
++
++#define AFI_DTI_FRM_FIRST_FRM_PTR\
++	GENMASK(regs->fsize[FW_AFI_DTI_FRM_FIRST_FRM_PTR] + 0 - 1, 0)
++#define AFI_DTI_FRM_FIRST_FRM_PTR_SET(x)\
++	spx5_field_prep(AFI_DTI_FRM_FIRST_FRM_PTR, x)
++#define AFI_DTI_FRM_FIRST_FRM_PTR_GET(x)\
++	spx5_field_get(AFI_DTI_FRM_FIRST_FRM_PTR, x)
++
++#define AFI_DTI_FRM_NEXT_FRM_PTR\
++	GENMASK(regs->fsize[FW_AFI_DTI_FRM_NEXT_FRM_PTR] + 16 - 1, 16)
++#define AFI_DTI_FRM_NEXT_FRM_PTR_SET(x)\
++	spx5_field_prep(AFI_DTI_FRM_NEXT_FRM_PTR, x)
++#define AFI_DTI_FRM_NEXT_FRM_PTR_GET(x)\
++	spx5_field_get(AFI_DTI_FRM_NEXT_FRM_PTR, x)
++
++/* AFI:DTI_TBL:DTI_CNT */
++#define AFI_DTI_CNT(g)                                                         \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_TBL], g,                \
++	      regs->gcnt[GC_AFI_DTI_TBL], 32, 12, 0, 1, 4)
++
++#define AFI_DTI_CNT_CNT                          GENMASK(30, 0)
++#define AFI_DTI_CNT_CNT_SET(x)\
++	FIELD_PREP(AFI_DTI_CNT_CNT, x)
++#define AFI_DTI_CNT_CNT_GET(x)\
++	FIELD_GET(AFI_DTI_CNT_CNT, x)
++
++/* AFI:DTI_TBL:DTI_DURATION */
++#define AFI_DTI_DURATION(g)                                                    \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_TBL], g,                \
++	      regs->gcnt[GC_AFI_DTI_TBL], 32, 16, 0, 1, 4)
++
++#define AFI_DTI_DURATION_DURATION                GENMASK(30, 0)
++#define AFI_DTI_DURATION_DURATION_SET(x)\
++	FIELD_PREP(AFI_DTI_DURATION_DURATION, x)
++#define AFI_DTI_DURATION_DURATION_GET(x)\
++	FIELD_GET(AFI_DTI_DURATION_DURATION, x)
++
++/* AFI:DTI_MISC:DTI_FC_CNT_DOWN */
++#define AFI_DTI_FC_CNT_DOWN(g)                                                 \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_MISC], g,               \
++	      regs->gcnt[GC_AFI_DTI_MISC], 12, 0, 0, 1, 4)
++
++#define AFI_DTI_FC_CNT_DOWN_FC_CNT_DOWN          GENMASK(7, 0)
++#define AFI_DTI_FC_CNT_DOWN_FC_CNT_DOWN_SET(x)\
++	FIELD_PREP(AFI_DTI_FC_CNT_DOWN_FC_CNT_DOWN, x)
++#define AFI_DTI_FC_CNT_DOWN_FC_CNT_DOWN_GET(x)\
++	FIELD_GET(AFI_DTI_FC_CNT_DOWN_FC_CNT_DOWN, x)
++
++/* AFI:DTI_MISC:DTI_CNT_DOWN */
++#define AFI_DTI_CNT_DOWN(g)                                                    \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_MISC], g,               \
++	      regs->gcnt[GC_AFI_DTI_MISC], 12, 4, 0, 1, 4)
++
++#define AFI_DTI_CNT_DOWN_CNT_DOWN                GENMASK(30, 0)
++#define AFI_DTI_CNT_DOWN_CNT_DOWN_SET(x)\
++	FIELD_PREP(AFI_DTI_CNT_DOWN_CNT_DOWN, x)
++#define AFI_DTI_CNT_DOWN_CNT_DOWN_GET(x)\
++	FIELD_GET(AFI_DTI_CNT_DOWN_CNT_DOWN, x)
++
++/* AFI:DTI_MISC:DTI_CTRL */
++#define AFI_DTI_CTRL(g)                                                        \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_DTI_MISC], g,               \
++	      regs->gcnt[GC_AFI_DTI_MISC], 12, 8, 0, 1, 4)
++
++#define AFI_DTI_CTRL_ENA                         BIT(0)
++#define AFI_DTI_CTRL_ENA_SET(x)\
++	FIELD_PREP(AFI_DTI_CTRL_ENA, x)
++#define AFI_DTI_CTRL_ENA_GET(x)\
++	FIELD_GET(AFI_DTI_CTRL_ENA, x)
++
++#define AFI_DTI_CTRL_BW                          BIT(1)
++#define AFI_DTI_CTRL_BW_SET(x)\
++	FIELD_PREP(AFI_DTI_CTRL_BW, x)
++#define AFI_DTI_CTRL_BW_GET(x)\
++	FIELD_GET(AFI_DTI_CTRL_BW, x)
++
++/* AFI:TTI_TBL:TTI_PORT_QU */
++#define AFI_TTI_PORT_QU(g)                                                     \
++	__REG(TARGET_AFI, 0, 1, 0, g, regs->gcnt[GC_AFI_TTI_TBL], 32, 0, 0, 1, \
++	      4)
++
++#define AFI_TTI_PORT_QU_PORT_NUM\
++	GENMASK(regs->fsize[FW_AFI_TTI_PORT_QU_PORT_NUM] + 0 - 1, 0)
++#define AFI_TTI_PORT_QU_PORT_NUM_SET(x)\
++	spx5_field_prep(AFI_TTI_PORT_QU_PORT_NUM, x)
++#define AFI_TTI_PORT_QU_PORT_NUM_GET(x)\
++	spx5_field_get(AFI_TTI_PORT_QU_PORT_NUM, x)
++
++#define AFI_TTI_PORT_QU_QU_NUM\
++	GENMASK(regs->fsize[FW_AFI_TTI_PORT_QU_QU_NUM] + 8 - 1, 8)
++#define AFI_TTI_PORT_QU_QU_NUM_SET(x)\
++	spx5_field_prep(AFI_TTI_PORT_QU_QU_NUM, x)
++#define AFI_TTI_PORT_QU_QU_NUM_GET(x)\
++	spx5_field_get(AFI_TTI_PORT_QU_QU_NUM, x)
++
++/* AFI:TTI_TBL:TTI_TIMER */
++#define AFI_TTI_TIMER(g)                                                       \
++	__REG(TARGET_AFI, 0, 1, 0, g, regs->gcnt[GC_AFI_TTI_TBL], 32, 4, 0, 1, \
++	      4)
++
++#define AFI_TTI_TIMER_TICK_IDX                   GENMASK(2, 0)
++#define AFI_TTI_TIMER_TICK_IDX_SET(x)\
++	FIELD_PREP(AFI_TTI_TIMER_TICK_IDX, x)
++#define AFI_TTI_TIMER_TICK_IDX_GET(x)\
++	FIELD_GET(AFI_TTI_TIMER_TICK_IDX, x)
++
++#define AFI_TTI_TIMER_JITTER                     GENMASK(5, 4)
++#define AFI_TTI_TIMER_JITTER_SET(x)\
++	FIELD_PREP(AFI_TTI_TIMER_JITTER, x)
++#define AFI_TTI_TIMER_JITTER_GET(x)\
++	FIELD_GET(AFI_TTI_TIMER_JITTER, x)
++
++#define AFI_TTI_TIMER_TIMER_ENA                  BIT(6)
++#define AFI_TTI_TIMER_TIMER_ENA_SET(x)\
++	FIELD_PREP(AFI_TTI_TIMER_TIMER_ENA, x)
++#define AFI_TTI_TIMER_TIMER_ENA_GET(x)\
++	FIELD_GET(AFI_TTI_TIMER_TIMER_ENA, x)
++
++#define AFI_TTI_TIMER_TIMER_LEN                  GENMASK(24, 16)
++#define AFI_TTI_TIMER_TIMER_LEN_SET(x)\
++	FIELD_PREP(AFI_TTI_TIMER_TIMER_LEN, x)
++#define AFI_TTI_TIMER_TIMER_LEN_GET(x)\
++	FIELD_GET(AFI_TTI_TIMER_TIMER_LEN, x)
++
++/* AFI:TTI_TBL:TTI_FRM */
++#define AFI_TTI_FRM(g)                                                         \
++	__REG(TARGET_AFI, 0, 1, 0, g, regs->gcnt[GC_AFI_TTI_TBL], 32, 8, 0, 1, \
++	      4)
++
++#define AFI_TTI_FRM_FRM_PTR\
++	GENMASK(regs->fsize[FW_AFI_TTI_FRM_FRM_PTR] + 0 - 1, 0)
++#define AFI_TTI_FRM_FRM_PTR_SET(x)\
++	spx5_field_prep(AFI_TTI_FRM_FRM_PTR, x)
++#define AFI_TTI_FRM_FRM_PTR_GET(x)\
++	spx5_field_get(AFI_TTI_FRM_FRM_PTR, x)
++
++/* AFI:TTI_TBL:TTI_TICKS */
++#define AFI_TTI_TICKS(g)                                                       \
++	__REG(TARGET_AFI, 0, 1, 0, g, regs->gcnt[GC_AFI_TTI_TBL], 32, 12, 0, 1,\
++	      4)
++
++#define AFI_TTI_TICKS_TICK_CNT                   GENMASK(8, 0)
++#define AFI_TTI_TICKS_TICK_CNT_SET(x)\
++	FIELD_PREP(AFI_TTI_TICKS_TICK_CNT, x)
++#define AFI_TTI_TICKS_TICK_CNT_GET(x)\
++	FIELD_GET(AFI_TTI_TICKS_TICK_CNT, x)
++
++#define AFI_TTI_TICKS_LAST_TICK_ERA              BIT(16)
++#define AFI_TTI_TICKS_LAST_TICK_ERA_SET(x)\
++	FIELD_PREP(AFI_TTI_TICKS_LAST_TICK_ERA, x)
++#define AFI_TTI_TICKS_LAST_TICK_ERA_GET(x)\
++	FIELD_GET(AFI_TTI_TICKS_LAST_TICK_ERA, x)
++
++/* AFI:TTI_TICKS:TTI_TICK_BASE */
++#define AFI_TTI_TICK_BASE                                                      \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_TTI_TICKS], 0, 1, 44, 0, 0, \
++	      1, 4)
++
++#define AFI_TTI_TICK_BASE_BASE_LEN               GENMASK(14, 0)
++#define AFI_TTI_TICK_BASE_BASE_LEN_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_BASE_BASE_LEN, x)
++#define AFI_TTI_TICK_BASE_BASE_LEN_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_BASE_BASE_LEN, x)
++
++#define AFI_TTI_TICK_BASE_BASE_CNT               GENMASK(30, 16)
++#define AFI_TTI_TICK_BASE_BASE_CNT_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_BASE_BASE_CNT, x)
++#define AFI_TTI_TICK_BASE_BASE_CNT_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_BASE_BASE_CNT, x)
++
++/* AFI:TTI_TICKS:TTI_TICK_LEN_0_3 */
++#define AFI_TTI_TICK_LEN_0_3                                                   \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_TTI_TICKS], 0, 1, 44, 4, 0, \
++	      1, 4)
++
++#define AFI_TTI_TICK_LEN_0_3_LEN0                GENMASK(7, 0)
++#define AFI_TTI_TICK_LEN_0_3_LEN0_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_0_3_LEN0, x)
++#define AFI_TTI_TICK_LEN_0_3_LEN0_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_0_3_LEN0, x)
++
++#define AFI_TTI_TICK_LEN_0_3_LEN1                GENMASK(15, 8)
++#define AFI_TTI_TICK_LEN_0_3_LEN1_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_0_3_LEN1, x)
++#define AFI_TTI_TICK_LEN_0_3_LEN1_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_0_3_LEN1, x)
++
++#define AFI_TTI_TICK_LEN_0_3_LEN2                GENMASK(23, 16)
++#define AFI_TTI_TICK_LEN_0_3_LEN2_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_0_3_LEN2, x)
++#define AFI_TTI_TICK_LEN_0_3_LEN2_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_0_3_LEN2, x)
++
++#define AFI_TTI_TICK_LEN_0_3_LEN3                GENMASK(31, 24)
++#define AFI_TTI_TICK_LEN_0_3_LEN3_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_0_3_LEN3, x)
++#define AFI_TTI_TICK_LEN_0_3_LEN3_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_0_3_LEN3, x)
++
++/* AFI:TTI_TICKS:TTI_TICK_LEN_4_7 */
++#define AFI_TTI_TICK_LEN_4_7                                                   \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_TTI_TICKS], 0, 1, 44, 8, 0, \
++	      1, 4)
++
++#define AFI_TTI_TICK_LEN_4_7_LEN4                GENMASK(7, 0)
++#define AFI_TTI_TICK_LEN_4_7_LEN4_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_4_7_LEN4, x)
++#define AFI_TTI_TICK_LEN_4_7_LEN4_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_4_7_LEN4, x)
++
++#define AFI_TTI_TICK_LEN_4_7_LEN5                GENMASK(15, 8)
++#define AFI_TTI_TICK_LEN_4_7_LEN5_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_4_7_LEN5, x)
++#define AFI_TTI_TICK_LEN_4_7_LEN5_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_4_7_LEN5, x)
++
++#define AFI_TTI_TICK_LEN_4_7_LEN6                GENMASK(23, 16)
++#define AFI_TTI_TICK_LEN_4_7_LEN6_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_4_7_LEN6, x)
++#define AFI_TTI_TICK_LEN_4_7_LEN6_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_4_7_LEN6, x)
++
++#define AFI_TTI_TICK_LEN_4_7_LEN7                GENMASK(31, 24)
++#define AFI_TTI_TICK_LEN_4_7_LEN7_SET(x)\
++	FIELD_PREP(AFI_TTI_TICK_LEN_4_7_LEN7, x)
++#define AFI_TTI_TICK_LEN_4_7_LEN7_GET(x)\
++	FIELD_GET(AFI_TTI_TICK_LEN_4_7_LEN7, x)
++
++/* AFI:TTI_MISC:TTI_CTRL */
++#define AFI_TTI_CTRL                                                           \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_TTI_MISC], 0, 1, 68, 48, 0, \
++	      1, 4)
++
++#define AFI_TTI_CTRL_TTI_ENA                     BIT(0)
++#define AFI_TTI_CTRL_TTI_ENA_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL_TTI_ENA, x)
++#define AFI_TTI_CTRL_TTI_ENA_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL_TTI_ENA, x)
++
++#define AFI_TTI_CTRL_TTI_INIT                    BIT(1)
++#define AFI_TTI_CTRL_TTI_INIT_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL_TTI_INIT, x)
++#define AFI_TTI_CTRL_TTI_INIT_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL_TTI_INIT, x)
++
++#define AFI_TTI_CTRL_TTI_SERIAL_ENA              BIT(2)
++#define AFI_TTI_CTRL_TTI_SERIAL_ENA_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL_TTI_SERIAL_ENA, x)
++#define AFI_TTI_CTRL_TTI_SERIAL_ENA_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL_TTI_SERIAL_ENA, x)
++
++#define AFI_TTI_CTRL_TTI_CAL_LEN                 GENMASK(5, 4)
++#define AFI_TTI_CTRL_TTI_CAL_LEN_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL_TTI_CAL_LEN, x)
++#define AFI_TTI_CTRL_TTI_CAL_LEN_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL_TTI_CAL_LEN, x)
++
++#define AFI_TTI_CTRL_TTI_CSR_RSV                 GENMASK(15, 8)
++#define AFI_TTI_CTRL_TTI_CSR_RSV_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL_TTI_CSR_RSV, x)
++#define AFI_TTI_CTRL_TTI_CSR_RSV_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL_TTI_CSR_RSV, x)
++
++#define AFI_TTI_CTRL_TTI_CAL_PTR                 GENMASK(17, 16)
++#define AFI_TTI_CTRL_TTI_CAL_PTR_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL_TTI_CAL_PTR, x)
++#define AFI_TTI_CTRL_TTI_CAL_PTR_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL_TTI_CAL_PTR, x)
++
++#define AFI_TTI_CTRL_TTI_CAL_CNT                 GENMASK(27, 20)
++#define AFI_TTI_CTRL_TTI_CAL_CNT_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL_TTI_CAL_CNT, x)
++#define AFI_TTI_CTRL_TTI_CAL_CNT_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL_TTI_CAL_CNT, x)
++
++/* SPARX5 ONLY */
++/* AFI:TTI_MISC:TTI_CTRL2 */
++#define AFI_TTI_CTRL2                                                          \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_TTI_MISC], 0, 1, 68, 52, 0, \
++	      1, 4)
++
++#define AFI_TTI_CTRL2_TTI_TUPE_RSV               GENMASK(7, 0)
++#define AFI_TTI_CTRL2_TTI_TUPE_RSV_SET(x)\
++	FIELD_PREP(AFI_TTI_CTRL2_TTI_TUPE_RSV, x)
++#define AFI_TTI_CTRL2_TTI_TUPE_RSV_GET(x)\
++	FIELD_GET(AFI_TTI_CTRL2_TTI_TUPE_RSV, x)
++
++/* AFI:PORT_TBL:PORT_FRM_OUT */
++#define AFI_PORT_FRM_OUT(g)                                                    \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_PORT_TBL], g,               \
++	      regs->gcnt[GC_AFI_PORT_TBL], 8, 0, 0, 1, 4)
++
++#define AFI_PORT_FRM_OUT_FRM_OUT_CNT             GENMASK(26, 16)
++#define AFI_PORT_FRM_OUT_FRM_OUT_CNT_SET(x)\
++	FIELD_PREP(AFI_PORT_FRM_OUT_FRM_OUT_CNT, x)
++#define AFI_PORT_FRM_OUT_FRM_OUT_CNT_GET(x)\
++	FIELD_GET(AFI_PORT_FRM_OUT_FRM_OUT_CNT, x)
++
++/* AFI:PORT_TBL:PORT_CFG */
++#define AFI_PORT_CFG(g)                                                        \
++	__REG(TARGET_AFI, 0, 1, regs->gaddr[GA_AFI_PORT_TBL], g,               \
++	      regs->gcnt[GC_AFI_PORT_TBL], 8, 4, 0, 1, 4)
++
++#define AFI_PORT_CFG_FRM_OUT_MAX                 GENMASK(9, 0)
++#define AFI_PORT_CFG_FRM_OUT_MAX_SET(x)\
++	FIELD_PREP(AFI_PORT_CFG_FRM_OUT_MAX, x)
++#define AFI_PORT_CFG_FRM_OUT_MAX_GET(x)\
++	FIELD_GET(AFI_PORT_CFG_FRM_OUT_MAX, x)
++
++#define AFI_PORT_CFG_FC_SKIP_TTI_INJ             BIT(16)
++#define AFI_PORT_CFG_FC_SKIP_TTI_INJ_SET(x)\
++	FIELD_PREP(AFI_PORT_CFG_FC_SKIP_TTI_INJ, x)
++#define AFI_PORT_CFG_FC_SKIP_TTI_INJ_GET(x)\
++	FIELD_GET(AFI_PORT_CFG_FC_SKIP_TTI_INJ, x)
++
+ /* ANA_AC:RAM_CTRL:RAM_INIT */
+ #define ANA_AC_RAM_INIT                                                        \
+ 	__REG(TARGET_ANA_AC, 0, 1, regs->gaddr[GA_ANA_AC_RAM_CTRL], 0, 1, 4, 0,\
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_netdev.c b/drivers/net/ethernet/microchip/sparx5/sparx5_netdev.c
+index 095925752..549f192b2 100644
+--- a/drivers/net/ethernet/microchip/sparx5/sparx5_netdev.c
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_netdev.c
+@@ -76,6 +76,11 @@ void sparx5_set_port_ifh(struct sparx5 *sparx5, void *ifh_hdr, u16 portno)
+ 	ifh_encode_bitfield(ifh_hdr, 1,        is_sparx5(sparx5) ? 67 : 66, 1);
+ }
+ 
++void sparx5_set_port_ifh_afi(struct sparx5 *sparx5, void *ifh_hdr, bool afi)
++{
++	ifh_encode_bitfield(ifh_hdr, afi, is_sparx5(sparx5) ? 72 : 71, 1);
++}
++
+ void sparx5_set_port_ifh_rew_op(void *ifh_hdr, u32 rew_op)
+ {
+ 	ifh_encode_bitfield(ifh_hdr, rew_op, VSTAX + 32,  10);
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_packet.c b/drivers/net/ethernet/microchip/sparx5/sparx5_packet.c
+index 14c9ae673..db1b034bb 100644
+--- a/drivers/net/ethernet/microchip/sparx5/sparx5_packet.c
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_packet.c
+@@ -304,6 +304,29 @@ netdev_tx_t sparx5_port_xmit_impl(struct sk_buff *skb, struct net_device *dev)
+ 	return NETDEV_TX_BUSY;
+ }
+ 
++netdev_tx_t sparx5_port_xmit_afi(struct sparx5_port *port, struct sk_buff *skb,
++				 u32 ifh[IFH_LEN])
++{
++	struct sparx5 *sparx5 = port->sparx5;
++	const struct sparx5_ops *ops = sparx5->data->ops;
++	int ret;
++
++	spin_lock(&sparx5->tx_lock);
++	if (sparx5->fdma_irq > 0)
++		ret = ops->fdma_xmit(sparx5, ifh, skb, port->ndev);
++	else
++		ret = sparx5_inject(sparx5, ifh, skb, port->ndev);
++	spin_unlock(&sparx5->tx_lock);
++
++	if (ret)
++		return NETDEV_TX_BUSY;
++
++	if (is_sparx5(sparx5) || sparx5->fdma_irq <= 0)
++		dev_consume_skb_any(skb);
++
++	return NETDEV_TX_OK;
++}
++
+ static enum hrtimer_restart sparx5_injection_timeout(struct hrtimer *tmr)
+ {
+ 	struct sparx5_port *port = container_of(tmr, struct sparx5_port,
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_regs.c b/drivers/net/ethernet/microchip/sparx5/sparx5_regs.c
+index 3a382603c..7965fe4fe 100644
+--- a/drivers/net/ethernet/microchip/sparx5/sparx5_regs.c
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_regs.c
+@@ -53,6 +53,13 @@ const unsigned int sparx5_rcnt[RCNT_LAST] = {
+ };
+ 
+ const unsigned int sparx5_gaddr[GADDR_LAST] = {
++	[GA_AFI_MISC] = 198192,
++	[GA_AFI_FRM_TBL] = 131072,
++	[GA_AFI_DTI_TBL] = 196608,
++	[GA_AFI_DTI_MISC] = 198224,
++	[GA_AFI_TTI_TICKS] = 198608,
++	[GA_AFI_TTI_MISC] = 198652,
++	[GA_AFI_PORT_TBL] = 197632,
+ 	[GA_ANA_AC_RAM_CTRL] = 839108,
+ 	[GA_ANA_AC_PS_COMMON] = 894472,
+ 	[GA_ANA_AC_MIRROR_PROBE] = 893696,
+@@ -123,6 +130,11 @@ const unsigned int sparx5_gaddr[GADDR_LAST] = {
+ };
+ 
+ const unsigned int sparx5_gcnt[GCNT_LAST] = {
++	[GC_AFI_FRM_TBL] = 4096,
++	[GC_AFI_DTI_TBL] = 32,
++	[GC_AFI_DTI_MISC] = 32,
++	[GC_AFI_TTI_TBL] = 4096,
++	[GC_AFI_PORT_TBL] = 70,
+ 	[GC_ANA_AC_SRC] = 102,
+ 	[GC_ANA_AC_PGID] = 3290,
+ 	[GC_ANA_AC_TSN_SF_CFG] = 1024,
+@@ -191,6 +203,16 @@ const unsigned int sparx5_fpos[FPOS_LAST] = {
+ };
+ 
+ const unsigned int sparx5_fsize[FSIZE_LAST] = {
++	[FW_AFI_NEW_FRM_INFO_FRM_INFO] = 26,
++	[FW_AFI_FRM_NXT_AND_TYPE_NEXT_PTR] = 12,
++	[FW_AFI_DTI_MODE_DTI_NEXT] = 5,
++	[FW_AFI_DTI_PORT_QU_PORT_NUM] = 7,
++	[FW_AFI_DTI_PORT_QU_QU_NUM] = 16,
++	[FW_AFI_DTI_FRM_FIRST_FRM_PTR] = 12,
++	[FW_AFI_DTI_FRM_NEXT_FRM_PTR] = 12,
++	[FW_AFI_TTI_PORT_QU_PORT_NUM] = 7,
++	[FW_AFI_TTI_PORT_QU_QU_NUM] = 16,
++	[FW_AFI_TTI_FRM_FRM_PTR] = 12,
+ 	[FW_ANA_AC_PROBE_PORT_CFG_PROBE_PORT_MASK] = 32,
+ 	[FW_ANA_AC_SRC_CFG_PORT_MASK] = 32,
+ 	[FW_ANA_AC_PGID_CFG_PORT_MASK] = 32,
+diff --git a/drivers/net/ethernet/microchip/sparx5/sparx5_regs.h b/drivers/net/ethernet/microchip/sparx5/sparx5_regs.h
+index a9741a3e3..2aa7043fb 100644
+--- a/drivers/net/ethernet/microchip/sparx5/sparx5_regs.h
++++ b/drivers/net/ethernet/microchip/sparx5/sparx5_regs.h
+@@ -62,6 +62,13 @@ enum sparx5_rcnt_enum {
+ };
+ 
+ enum sparx5_gaddr_enum {
++	GA_AFI_MISC,
++	GA_AFI_FRM_TBL,
++	GA_AFI_DTI_TBL,
++	GA_AFI_DTI_MISC,
++	GA_AFI_TTI_TICKS,
++	GA_AFI_TTI_MISC,
++	GA_AFI_PORT_TBL,
+ 	GA_ANA_AC_RAM_CTRL,
+ 	GA_ANA_AC_PS_COMMON,
+ 	GA_ANA_AC_MIRROR_PROBE,
+@@ -133,6 +140,11 @@ enum sparx5_gaddr_enum {
+ };
+ 
+ enum sparx5_gcnt_enum {
++	GC_AFI_FRM_TBL,
++	GC_AFI_DTI_TBL,
++	GC_AFI_DTI_MISC,
++	GC_AFI_TTI_TBL,
++	GC_AFI_PORT_TBL,
+ 	GC_ANA_AC_SRC,
+ 	GC_ANA_AC_PGID,
+ 	GC_ANA_AC_TSN_SF_CFG,
+@@ -204,6 +216,16 @@ enum sparx5_fpos_enum {
+ };
+ 
+ enum sparx5_fsize_enum {
++	FW_AFI_NEW_FRM_INFO_FRM_INFO,
++	FW_AFI_FRM_NXT_AND_TYPE_NEXT_PTR,
++	FW_AFI_DTI_MODE_DTI_NEXT,
++	FW_AFI_DTI_PORT_QU_PORT_NUM,
++	FW_AFI_DTI_PORT_QU_QU_NUM,
++	FW_AFI_DTI_FRM_FIRST_FRM_PTR,
++	FW_AFI_DTI_FRM_NEXT_FRM_PTR,
++	FW_AFI_TTI_PORT_QU_PORT_NUM,
++	FW_AFI_TTI_PORT_QU_QU_NUM,
++	FW_AFI_TTI_FRM_FRM_PTR,
+ 	FW_ANA_AC_PROBE_PORT_CFG_PROBE_PORT_MASK,
+ 	FW_ANA_AC_SRC_CFG_PORT_MASK,
+ 	FW_ANA_AC_PGID_CFG_PORT_MASK,

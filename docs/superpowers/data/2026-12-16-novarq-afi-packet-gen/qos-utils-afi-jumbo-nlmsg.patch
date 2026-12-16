@@ -1,0 +1,13 @@
+diff --git a/src/afi.c b/src/afi.c
+index 95c2c29..1d15353 100644
+--- a/src/afi.c
++++ b/src/afi.c
+@@ -196,7 +196,7 @@ static struct nl_msg *afi_msg(struct nl_ctx *ctx, uint8_t cmd, int flags)
+ {
+ 	struct nl_msg *msg;
+ 
+-	msg = nlmsg_alloc();
++	msg = nlmsg_alloc_size(AFI_FRAME_MAX + 1024);
+ 	if (!msg)
+ 		return NULL;
+ 
