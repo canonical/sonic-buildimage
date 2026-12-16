@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400">
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #191919; }
+  .title { font-size: 16px; font-weight: 600; }
+  .subtitle { font-size: 12px; fill: #666666; }
+  .panel-title { font-size: 13px; font-weight: 600; }
+  .axis-label { font-size: 11px; fill: #666666; }
+  .tick { font-size: 11px; fill: #666666; font-variant-numeric: tabular-nums; }
+  .val-label { font-size: 11px; font-weight: 600; fill: #191919; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 11.5px; fill: #191919; }
+  .note { font-size: 10.5px; fill: #666666; }
+  .port-num { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+<rect x="0" y="0" width="980" height="400" fill="#ffffff" rx="6"/>
+<text x="28" y="34" class="title">10G SFP28 Uplinks Full-Duplex Verification (All 4 Uplinks, 60 s per Frame Size)</text>
+<text x="28" y="54" class="subtitle">Round 1 Eth49/52 (Bridge Ring, 10,000 Mbps/dir) vs. Round 2 Eth50/51 (LAN9696 AFI, 9,990 Mbps/dir) — 0 drops, exact 1:1 match</text>
+<rect x="28" y="71" width="12" height="10" rx="2" fill="#257de0"/>
+<text x="46" y="80" class="legend">Round 1: Eth49 / Eth52 (Bridge Ring, 10,000 Mbps/dir)</text>
+<rect x="410" y="71" width="12" height="10" rx="2" fill="#f47230"/>
+<text x="428" y="80" class="legend">Round 2: Eth50 / Eth51 (LAN9696 AFI, 9,990 Mbps/dir)</text>
+<text x="28" y="108" class="panel-title">A. 60-Second Aggregate L2 Volume (2 Ports Summed)</text>
+<line x1="72" y1="320.0" x2="462" y2="320.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="64" y="324.0" text-anchor="end" class="tick">0</text>
+<line x1="72" y1="265.9" x2="462" y2="265.9" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="269.9" text-anchor="end" class="tick">100</text>
+<line x1="72" y1="211.8" x2="462" y2="211.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="215.8" text-anchor="end" class="tick">200</text>
+<line x1="72" y1="157.6" x2="462" y2="157.6" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="161.6" text-anchor="end" class="tick">300</text>
+<text x="64" y="130" text-anchor="end" class="axis-label">GB</text>
+<path d="M 114.00 320.00 L 114.00 200.36 Q 114.00 196.36 118.00 196.36 L 132.00 196.36 Q 136.00 196.36 136.00 200.36 L 136.00 320.00 Z" fill="#257de0"/>
+<path d="M 138.00 320.00 L 138.00 200.43 Q 138.00 196.43 142.00 196.43 L 156.00 196.43 Q 160.00 196.43 160.00 200.43 L 160.00 320.00 Z" fill="#f47230"/>
+<text x="137.0" y="338" text-anchor="middle" class="tick">64 B</text>
+<text x="137.0" y="190.4" text-anchor="middle" class="val-label">228.5 / 228.3</text>
+<path d="M 244.00 320.00 L 244.00 163.82 Q 244.00 159.82 248.00 159.82 L 262.00 159.82 Q 266.00 159.82 266.00 163.82 L 266.00 320.00 Z" fill="#257de0"/>
+<path d="M 268.00 320.00 L 268.00 163.92 Q 268.00 159.92 272.00 159.92 L 286.00 159.92 Q 290.00 159.92 290.00 163.92 L 290.00 320.00 Z" fill="#f47230"/>
+<text x="267.0" y="338" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 374.00 320.00 L 374.00 162.09 Q 374.00 158.09 378.00 158.09 L 392.00 158.09 Q 396.00 158.09 396.00 162.09 L 396.00 320.00 Z" fill="#257de0"/>
+<path d="M 398.00 320.00 L 398.00 162.18 Q 398.00 158.18 402.00 158.18 L 416.00 158.18 Q 420.00 158.18 420.00 162.18 L 420.00 320.00 Z" fill="#f47230"/>
+<text x="397.0" y="338" text-anchor="middle" class="tick">9000 B</text>
+<text x="397.0" y="152.1" text-anchor="middle" class="val-label">299.2 / 299.0</text>
+<text x="267.0" y="358" text-anchor="middle" class="axis-label">Ethernet Frame Size (L2 incl. 4 B FCS)</text>
+<text x="504" y="108" class="panel-title">B. Bidirectional Packet Rate (2 Ports Summed)</text>
+<line x1="548" y1="320.0" x2="938" y2="320.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="540" y="324.0" text-anchor="end" class="tick">0</text>
+<line x1="548" y1="267.4" x2="938" y2="267.4" stroke="#e7e7e7" stroke-width="1"/>
+<text x="540" y="271.4" text-anchor="end" class="tick">10</text>
+<line x1="548" y1="214.9" x2="938" y2="214.9" stroke="#e7e7e7" stroke-width="1"/>
+<text x="540" y="218.9" text-anchor="end" class="tick">20</text>
+<line x1="548" y1="162.3" x2="938" y2="162.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="540" y="166.3" text-anchor="end" class="tick">30</text>
+<text x="540" y="130" text-anchor="end" class="axis-label">Mpps</text>
+<path d="M 590.00 320.00 L 590.00 167.55 Q 590.00 163.55 594.00 163.55 L 608.00 163.55 Q 612.00 163.55 612.00 167.55 L 612.00 320.00 Z" fill="#257de0"/>
+<path d="M 614.00 320.00 L 614.00 167.71 Q 614.00 163.71 618.00 163.71 L 632.00 163.71 Q 636.00 163.71 636.00 167.71 L 636.00 320.00 Z" fill="#f47230"/>
+<text x="613.0" y="338" text-anchor="middle" class="tick">64 B</text>
+<text x="613.0" y="157.5" text-anchor="middle" class="val-label">29.8 / 29.7</text>
+<path d="M 720.00 320.00 L 720.00 315.43 Q 720.00 311.43 724.00 311.43 L 738.00 311.43 Q 742.00 311.43 742.00 315.43 L 742.00 320.00 Z" fill="#257de0"/>
+<path d="M 744.00 320.00 L 744.00 315.48 Q 744.00 311.48 748.00 311.48 L 762.00 311.48 Q 766.00 311.48 766.00 315.48 L 766.00 320.00 Z" fill="#f47230"/>
+<text x="743.0" y="338" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 850.00 320.00 L 850.00 320.00 Q 850.00 318.53 851.47 318.53 L 870.53 318.53 Q 872.00 318.53 872.00 320.00 L 872.00 320.00 Z" fill="#257de0"/>
+<path d="M 874.00 320.00 L 874.00 320.00 Q 874.00 318.53 875.47 318.53 L 894.53 318.53 Q 896.00 318.53 896.00 320.00 L 896.00 320.00 Z" fill="#f47230"/>
+<text x="873.0" y="338" text-anchor="middle" class="tick">9000 B</text>
+<text x="873.0" y="312.5" text-anchor="middle" class="val-label">0.28 / 0.28</text>
+<text x="743.0" y="358" text-anchor="middle" class="axis-label">Ethernet Frame Size (L2 incl. 4 B FCS)</text>
+<text x="28" y="388" class="note">Source: r1-10g-fullduplex.log (823.63 GB total) and r2-10g-afi-fullduplex.log (823.16 GB total; Novarq FDMA IRQs: 88–156 per 60 s run).</text>
+</svg>

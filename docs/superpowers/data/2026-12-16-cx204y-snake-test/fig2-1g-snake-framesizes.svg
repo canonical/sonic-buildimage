@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 390" width="980" height="390">
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #191919; }
+  .title { font-size: 16px; font-weight: 600; }
+  .subtitle { font-size: 12px; fill: #666666; }
+  .panel-title { font-size: 13px; font-weight: 600; }
+  .axis-label { font-size: 11px; fill: #666666; }
+  .tick { font-size: 11px; fill: #666666; font-variant-numeric: tabular-nums; }
+  .val-label { font-size: 11px; font-weight: 600; fill: #191919; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 11.5px; fill: #191919; }
+  .note { font-size: 10.5px; fill: #666666; }
+  .port-num { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+<rect x="0" y="0" width="980" height="390" fill="#ffffff" rx="6"/>
+<text x="28" y="34" class="title">26-Port 1G Snake Forwarding Rate and L2 Goodput by Frame Size</text>
+<text x="28" y="54" class="subtitle">CX204Y-48GT-M-S aggregate across 26 active ports (RFC 2544 64 B – 1518 B + 9000 B Jumbo) — 100% line rate, 0 drops</text>
+<text x="28" y="84" class="panel-title">A. Aggregate Packet Rate (26 Ports Summed)</text>
+<line x1="72" y1="312.0" x2="466" y2="312.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="64" y="316.0" text-anchor="end" class="tick">0</text>
+<line x1="72" y1="264.9" x2="466" y2="264.9" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="268.9" text-anchor="end" class="tick">20</text>
+<line x1="72" y1="217.9" x2="466" y2="217.9" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="221.9" text-anchor="end" class="tick">40</text>
+<line x1="72" y1="170.8" x2="466" y2="170.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="174.8" text-anchor="end" class="tick">60</text>
+<line x1="72" y1="123.8" x2="466" y2="123.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="127.8" text-anchor="end" class="tick">80</text>
+<text x="64" y="106" text-anchor="end" class="axis-label">Mpps</text>
+<path d="M 85.62 312.00 L 85.62 133.93 Q 85.62 129.93 89.62 129.93 L 103.62 129.93 Q 107.62 129.93 107.62 133.93 L 107.62 312.00 Z" fill="#257de0"/>
+<text x="96.6" y="330" text-anchor="middle" class="tick">64 B</text>
+<text x="96.6" y="123.9" text-anchor="middle" class="val-label">77.4</text>
+<path d="M 134.88 312.00 L 134.88 212.66 Q 134.88 208.66 138.88 208.66 L 152.88 208.66 Q 156.88 208.66 156.88 212.66 L 156.88 312.00 Z" fill="#257de0"/>
+<text x="145.9" y="330" text-anchor="middle" class="tick">128 B</text>
+<path d="M 184.12 312.00 L 184.12 260.59 Q 184.12 256.59 188.12 256.59 L 202.12 256.59 Q 206.12 256.59 206.12 260.59 L 206.12 312.00 Z" fill="#257de0"/>
+<text x="195.1" y="330" text-anchor="middle" class="tick">256 B</text>
+<path d="M 233.38 312.00 L 233.38 287.25 Q 233.38 283.25 237.38 283.25 L 251.38 283.25 Q 255.38 283.25 255.38 287.25 L 255.38 312.00 Z" fill="#257de0"/>
+<text x="244.4" y="330" text-anchor="middle" class="tick">512 B</text>
+<path d="M 282.62 312.00 L 282.62 301.34 Q 282.62 297.34 286.62 297.34 L 300.62 297.34 Q 304.62 297.34 304.62 301.34 L 304.62 312.00 Z" fill="#257de0"/>
+<text x="293.6" y="330" text-anchor="middle" class="tick">1024 B</text>
+<path d="M 331.88 312.00 L 331.88 304.24 Q 331.88 300.24 335.88 300.24 L 349.88 300.24 Q 353.88 300.24 353.88 304.24 L 353.88 312.00 Z" fill="#257de0"/>
+<text x="342.9" y="330" text-anchor="middle" class="tick">1280 B</text>
+<path d="M 381.12 312.00 L 381.12 306.05 Q 381.12 302.05 385.12 302.05 L 399.12 302.05 Q 403.12 302.05 403.12 306.05 L 403.12 312.00 Z" fill="#257de0"/>
+<text x="392.1" y="330" text-anchor="middle" class="tick">1518 B</text>
+<text x="392.1" y="296.0" text-anchor="middle" class="val-label">4.23</text>
+<path d="M 430.38 312.00 L 430.38 312.00 Q 430.38 310.31 432.07 310.31 L 450.68 310.31 Q 452.38 310.31 452.38 312.00 L 452.38 312.00 Z" fill="#257de0"/>
+<text x="441.4" y="330" text-anchor="middle" class="tick">9000 B</text>
+<text x="441.4" y="304.3" text-anchor="middle" class="val-label">0.72</text>
+<text x="269.0" y="350" text-anchor="middle" class="axis-label">Ethernet Frame Size (L2 incl. 4 B FCS)</text>
+<text x="466" y="132" text-anchor="end" class="note">64 B stresses forwarding pipeline 107× harder</text>
+<text x="466" y="146" text-anchor="end" class="note">in packets/s than 9000 B Jumbo</text>
+<text x="508" y="84" class="panel-title">B. Aggregate L2 Goodput (26 Ports Summed)</text>
+<line x1="552" y1="312.0" x2="938" y2="312.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="544" y="316.0" text-anchor="end" class="tick">0</text>
+<line x1="552" y1="278.7" x2="938" y2="278.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="544" y="282.7" text-anchor="end" class="tick">10</text>
+<line x1="552" y1="245.3" x2="938" y2="245.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="544" y="249.3" text-anchor="end" class="tick">20</text>
+<line x1="552" y1="212.0" x2="938" y2="212.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="544" y="216.0" text-anchor="end" class="tick">30</text>
+<line x1="552" y1="178.7" x2="938" y2="178.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="544" y="182.7" text-anchor="end" class="tick">40</text>
+<line x1="552" y1="145.3" x2="938" y2="145.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="544" y="149.3" text-anchor="end" class="tick">50</text>
+<line x1="552" y1="112.0" x2="938" y2="112.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="544" y="116.0" text-anchor="end" class="tick">60</text>
+<text x="544" y="106" text-anchor="end" class="axis-label">Gbps</text>
+<line x1="552" y1="138.7" x2="938" y2="138.7" stroke="#666666" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="556" y="132.7" text-anchor="start" class="note">52.0 Gbps L1 wire ceiling (26× 2 Gbps)</text>
+<path d="M 565.12 312.00 L 565.12 184.00 Q 565.12 180.00 569.12 180.00 L 583.12 180.00 Q 587.12 180.00 587.12 184.00 L 587.12 312.00 Z" fill="#257de0"/>
+<text x="576.1" y="330" text-anchor="middle" class="tick">64 B</text>
+<text x="576.1" y="174.0" text-anchor="middle" class="val-label">39.6</text>
+<path d="M 613.38 312.00 L 613.38 166.37 Q 613.38 162.37 617.38 162.37 L 631.38 162.37 Q 635.38 162.37 635.38 166.37 L 635.38 312.00 Z" fill="#257de0"/>
+<text x="624.4" y="330" text-anchor="middle" class="tick">128 B</text>
+<path d="M 661.62 312.00 L 661.62 155.57 Q 661.62 151.57 665.62 151.57 L 679.62 151.57 Q 683.62 151.57 683.62 155.57 L 683.62 312.00 Z" fill="#257de0"/>
+<text x="672.6" y="330" text-anchor="middle" class="tick">256 B</text>
+<path d="M 709.88 312.00 L 709.88 149.57 Q 709.88 145.57 713.88 145.57 L 727.88 145.57 Q 731.88 145.57 731.88 149.57 L 731.88 312.00 Z" fill="#257de0"/>
+<text x="720.9" y="330" text-anchor="middle" class="tick">512 B</text>
+<path d="M 758.12 312.00 L 758.12 146.43 Q 758.12 142.43 762.12 142.43 L 776.12 142.43 Q 780.12 142.43 780.12 146.43 L 780.12 312.00 Z" fill="#257de0"/>
+<text x="769.1" y="330" text-anchor="middle" class="tick">1024 B</text>
+<path d="M 806.38 312.00 L 806.38 145.80 Q 806.38 141.80 810.38 141.80 L 824.38 141.80 Q 828.38 141.80 828.38 145.80 L 828.38 312.00 Z" fill="#257de0"/>
+<text x="817.4" y="330" text-anchor="middle" class="tick">1280 B</text>
+<path d="M 854.62 312.00 L 854.62 145.03 Q 854.62 141.03 858.62 141.03 L 872.62 141.03 Q 876.62 141.03 876.62 145.03 L 876.62 312.00 Z" fill="#257de0"/>
+<text x="865.6" y="330" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 902.88 312.00 L 902.88 143.37 Q 902.88 139.37 906.88 139.37 L 920.88 139.37 Q 924.88 139.37 924.88 143.37 L 924.88 312.00 Z" fill="#257de0"/>
+<text x="913.9" y="330" text-anchor="middle" class="tick">9000 B</text>
+<text x="913.9" y="133.4" text-anchor="middle" class="val-label">51.8</text>
+<text x="745.0" y="350" text-anchor="middle" class="axis-label">Ethernet Frame Size (L2 incl. 4 B FCS)</text>
+<text x="28" y="378" class="note">Source: Round 1 RFC 2544 wire-speed sweep (r1-rfc2544.log); Round 1 and Round 2 AFI sweeps (64/256/512/1518/9000 B at 999 Mbps L1) match within 0.1%.</text>
+</svg>
