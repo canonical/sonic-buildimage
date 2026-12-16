@@ -44,21 +44,21 @@ runs:
     - name: Build image (supervisord pass)
       shell: bash
       env:
-        PLATFORM: ${{ inputs.platform }}
-        PLATFORM_ARCH: ${{ inputs.platform-arch }}
-        TARGET: ${{ inputs.target }}
+        SONIC_PLATFORM: ${{ inputs.platform }}
+        SONIC_PLATFORM_ARCH: ${{ inputs.platform-arch }}
+        SONIC_TARGET: ${{ inputs.target }}
       run: |
         make init
-        make configure PLATFORM="$PLATFORM" ${PLATFORM_ARCH:+PLATFORM_ARCH="$PLATFORM_ARCH"}
-        SONIC_BUILD_RETRY_COUNT=3 make "$TARGET"
+        make configure PLATFORM="$SONIC_PLATFORM" ${SONIC_PLATFORM_ARCH:+PLATFORM_ARCH="$SONIC_PLATFORM_ARCH"}
+        SONIC_BUILD_RETRY_COUNT=3 make "$SONIC_TARGET"
 
     - name: Free disk space before packing rocks
       shell: bash
       env:
-        PLATFORM: ${{ inputs.platform }}
-        TARGET: ${{ inputs.target }}
+        SONIC_PLATFORM: ${{ inputs.platform }}
+        SONIC_TARGET: ${{ inputs.target }}
       run: |
-        sudo rm -rf --one-file-system "fsroot-$PLATFORM" fs.zip fs.squashfs dockerfs.tar.gz "$TARGET"
+        sudo rm -rf --one-file-system "fsroot-$SONIC_PLATFORM" fs.zip fs.squashfs dockerfs.tar.gz "$SONIC_TARGET"
         sudo rm -rf --one-file-system fsroot.docker.resolute
 
     - name: Pack service containers as rocks
@@ -68,10 +68,10 @@ runs:
     - name: Rebuild image with rock containers
       shell: bash
       env:
-        TARGET: ${{ inputs.target }}
+        SONIC_TARGET: ${{ inputs.target }}
       run: |
-        rm -f "$TARGET"
-        SONIC_BUILD_RETRY_COUNT=3 make "$TARGET"
+        rm -f "$SONIC_TARGET"
+        SONIC_BUILD_RETRY_COUNT=3 make "$SONIC_TARGET"
 
     - name: Check the rock images were not overwritten
       shell: bash
@@ -89,9 +89,9 @@ runs:
       if: startsWith(github.ref, 'refs/tags/v') && inputs.release-file != ''
       shell: bash
       env:
-        TARGET: ${{ inputs.target }}
+        SONIC_TARGET: ${{ inputs.target }}
         RELEASE_FILE: ${{ inputs.release-file }}
-      run: cp "$TARGET" "$RELEASE_FILE"
+      run: cp "$SONIC_TARGET" "$RELEASE_FILE"
 
     - name: Attach to release
       if: startsWith(github.ref, 'refs/tags/v')
