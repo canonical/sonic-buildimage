@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 418" width="980" height="418">
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #191919; }
+  .title { font-size: 16px; font-weight: 600; }
+  .subtitle { font-size: 12px; fill: #666666; }
+  .panel-title { font-size: 13px; font-weight: 600; }
+  .axis-label { font-size: 11px; fill: #666666; }
+  .tick { font-size: 11px; fill: #666666; font-variant-numeric: tabular-nums; }
+  .val-label { font-size: 11px; font-weight: 600; fill: #191919; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 11.5px; fill: #191919; }
+  .note { font-size: 10.5px; fill: #666666; }
+  .port-num { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+<rect x="0" y="0" width="980" height="418" fill="#ffffff" rx="6"/>
+<text x="28" y="34" class="title">Full 50-Port Simultaneous Snake vs. 26-Port Half-Bank (999 Mbps/Dir AFI)</text>
+<text x="28" y="54" class="subtitle">All 48× 1G RJ45 + 2× 10G SFP28 active simultaneously (99.90 Gbps L1 aggregate) — 0 drops, 0 mismatches, peak Q0 watermark ≤ 512 B</text>
+<rect x="28" y="71" width="12" height="10" rx="2" fill="#257de0"/>
+<text x="46" y="80" class="legend">50-Port Simultaneous (Eth1–48 + Eth50/51 · 25 VLAN hops · 99.90 Gbps L1)</text>
+<rect x="526" y="71" width="12" height="10" rx="2" fill="#f47230"/>
+<text x="544" y="80" class="legend">26-Port Half-Bank (13 VLAN hops · 51.95 Gbps L1)</text>
+<text x="28" y="108" class="panel-title">A. Aggregate L2 Goodput (All Active Ports Summed)</text>
+<line x1="72" y1="326.0" x2="462" y2="326.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="64" y="330.0" text-anchor="end" class="tick">0</text>
+<line x1="72" y1="284.7" x2="462" y2="284.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="288.7" text-anchor="end" class="tick">25</text>
+<line x1="72" y1="243.4" x2="462" y2="243.4" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="247.4" text-anchor="end" class="tick">50</text>
+<line x1="72" y1="202.1" x2="462" y2="202.1" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="206.1" text-anchor="end" class="tick">75</text>
+<line x1="72" y1="160.8" x2="462" y2="160.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="164.8" text-anchor="end" class="tick">100</text>
+<text x="64" y="130" text-anchor="end" class="axis-label">Gbps</text>
+<line x1="72" y1="160.9" x2="462" y2="160.9" stroke="#666666" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="76" y="154.9" text-anchor="start" class="note">99.90 Gbps L1 (50-port ceiling)</text>
+<path d="M 88.00 326.00 L 88.00 204.24 Q 88.00 200.24 92.00 200.24 L 106.00 200.24 Q 110.00 200.24 110.00 204.24 L 110.00 326.00 Z" fill="#257de0"/>
+<path d="M 112.00 326.00 L 112.00 264.61 Q 112.00 260.61 116.00 260.61 L 130.00 260.61 Q 134.00 260.61 134.00 264.61 L 134.00 326.00 Z" fill="#f47230"/>
+<text x="111.0" y="344" text-anchor="middle" class="tick">64 B</text>
+<text x="99.0" y="194.2" text-anchor="middle" class="val-label">76.1</text>
+<text x="123.0" y="254.6" text-anchor="middle" class="val-label">39.6</text>
+<path d="M 166.00 326.00 L 166.00 177.39 Q 166.00 173.39 170.00 173.39 L 184.00 173.39 Q 188.00 173.39 188.00 177.39 L 188.00 326.00 Z" fill="#257de0"/>
+<path d="M 190.00 326.00 L 190.00 250.65 Q 190.00 246.65 194.00 246.65 L 208.00 246.65 Q 212.00 246.65 212.00 250.65 L 212.00 326.00 Z" fill="#f47230"/>
+<text x="189.0" y="344" text-anchor="middle" class="tick">256 B</text>
+<path d="M 244.00 326.00 L 244.00 171.66 Q 244.00 167.66 248.00 167.66 L 262.00 167.66 Q 266.00 167.66 266.00 171.66 L 266.00 326.00 Z" fill="#257de0"/>
+<path d="M 268.00 326.00 L 268.00 247.66 Q 268.00 243.66 272.00 243.66 L 286.00 243.66 Q 290.00 243.66 290.00 247.66 L 290.00 326.00 Z" fill="#f47230"/>
+<text x="267.0" y="344" text-anchor="middle" class="tick">512 B</text>
+<path d="M 322.00 326.00 L 322.00 167.56 Q 322.00 163.56 326.00 163.56 L 340.00 163.56 Q 344.00 163.56 344.00 167.56 L 344.00 326.00 Z" fill="#257de0"/>
+<path d="M 346.00 326.00 L 346.00 245.54 Q 346.00 241.54 350.00 241.54 L 364.00 241.54 Q 368.00 241.54 368.00 245.54 L 368.00 326.00 Z" fill="#f47230"/>
+<text x="345.0" y="344" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 400.00 326.00 L 400.00 165.86 Q 400.00 161.86 404.00 161.86 L 418.00 161.86 Q 422.00 161.86 422.00 165.86 L 422.00 326.00 Z" fill="#257de0"/>
+<path d="M 424.00 326.00 L 424.00 244.65 Q 424.00 240.65 428.00 240.65 L 442.00 240.65 Q 446.00 240.65 446.00 244.65 L 446.00 326.00 Z" fill="#f47230"/>
+<text x="423.0" y="344" text-anchor="middle" class="tick">9000 B</text>
+<text x="411.0" y="155.9" text-anchor="middle" class="val-label">99.3</text>
+<text x="435.0" y="234.6" text-anchor="middle" class="val-label">51.7</text>
+<text x="267.0" y="364" text-anchor="middle" class="axis-label">Ethernet Frame Size (L2 incl. 4 B FCS)</text>
+<text x="504" y="108" class="panel-title">B. AC5X Hardware L2 Forwarding Rate (ASIC Hops/s)</text>
+<line x1="548" y1="326.0" x2="938" y2="326.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="540" y="330.0" text-anchor="end" class="tick">0</text>
+<line x1="548" y1="281.3" x2="938" y2="281.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="540" y="285.3" text-anchor="end" class="tick">20</text>
+<line x1="548" y1="236.6" x2="938" y2="236.6" stroke="#e7e7e7" stroke-width="1"/>
+<text x="540" y="240.6" text-anchor="end" class="tick">40</text>
+<line x1="548" y1="191.9" x2="938" y2="191.9" stroke="#e7e7e7" stroke-width="1"/>
+<text x="540" y="195.9" text-anchor="end" class="tick">60</text>
+<line x1="548" y1="147.2" x2="938" y2="147.2" stroke="#e7e7e7" stroke-width="1"/>
+<text x="540" y="151.2" text-anchor="end" class="tick">80</text>
+<text x="540" y="130" text-anchor="end" class="axis-label">Mpps</text>
+<path d="M 564.00 326.00 L 564.00 163.85 Q 564.00 159.85 568.00 159.85 L 582.00 159.85 Q 586.00 159.85 586.00 163.85 L 586.00 326.00 Z" fill="#257de0"/>
+<path d="M 588.00 326.00 L 588.00 243.61 Q 588.00 239.61 592.00 239.61 L 606.00 239.61 Q 610.00 239.61 610.00 243.61 L 610.00 326.00 Z" fill="#f47230"/>
+<text x="587.0" y="344" text-anchor="middle" class="tick">64 B</text>
+<text x="575.0" y="153.9" text-anchor="middle" class="val-label">74.3</text>
+<text x="599.0" y="233.6" text-anchor="middle" class="val-label">38.6</text>
+<path d="M 642.00 326.00 L 642.00 279.59 Q 642.00 275.59 646.00 275.59 L 660.00 275.59 Q 664.00 275.59 664.00 279.59 L 664.00 326.00 Z" fill="#257de0"/>
+<path d="M 666.00 326.00 L 666.00 303.78 Q 666.00 299.78 670.00 299.78 L 684.00 299.78 Q 688.00 299.78 688.00 303.78 L 688.00 326.00 Z" fill="#f47230"/>
+<text x="665.0" y="344" text-anchor="middle" class="tick">256 B</text>
+<path d="M 720.00 326.00 L 720.00 303.85 Q 720.00 299.85 724.00 299.85 L 738.00 299.85 Q 742.00 299.85 742.00 303.85 L 742.00 326.00 Z" fill="#257de0"/>
+<path d="M 744.00 326.00 L 744.00 316.41 Q 744.00 312.41 748.00 312.41 L 762.00 312.41 Q 766.00 312.41 766.00 316.41 L 766.00 326.00 Z" fill="#f47230"/>
+<text x="743.0" y="344" text-anchor="middle" class="tick">512 B</text>
+<path d="M 798.00 326.00 L 798.00 320.95 Q 798.00 316.95 802.00 316.95 L 816.00 316.95 Q 820.00 316.95 820.00 320.95 L 820.00 326.00 Z" fill="#257de0"/>
+<path d="M 822.00 326.00 L 822.00 325.31 Q 822.00 321.31 826.00 321.31 L 840.00 321.31 Q 844.00 321.31 844.00 325.31 L 844.00 326.00 Z" fill="#f47230"/>
+<text x="821.0" y="344" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 876.00 326.00 L 876.00 326.00 Q 876.00 324.46 877.54 324.46 L 896.46 324.46 Q 898.00 324.46 898.00 326.00 L 898.00 326.00 Z" fill="#257de0"/>
+<path d="M 900.00 326.00 L 900.00 326.00 Q 900.00 325.20 900.80 325.20 L 921.20 325.20 Q 922.00 325.20 922.00 326.00 L 922.00 326.00 Z" fill="#f47230"/>
+<text x="899.0" y="344" text-anchor="middle" class="tick">9000 B</text>
+<text x="899.0" y="318.5" text-anchor="middle" class="val-label">0.69 / 0.36</text>
+<text x="743.0" y="364" text-anchor="middle" class="axis-label">Ethernet Frame Size (L2 incl. 4 B FCS)</text>
+<text x="938" y="156" text-anchor="end" class="note">64 B 50-port steady state: 74.33 Mpps ASIC</text>
+<text x="938" y="170" text-anchor="end" class="note">(148.67 Mpps port RX+TX) · Q0 max wm 384 B</text>
+<text x="28" y="406" class="note">Source: r4-afi-snake-50p.json (1.15 TB agg. L2, 5.59B VLAN hops, Q0 wm 0–512 B) &amp; r3-afi-snake-20261216.json. 64 B: 60 s run; 256–9000 B: 10 s.</text>
+</svg>

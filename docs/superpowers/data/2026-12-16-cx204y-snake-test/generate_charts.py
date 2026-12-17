@@ -71,11 +71,11 @@ def rounded_top_rect(x, y, w, h, r=4, fill=C_S1):
 
 
 def build_fig1_cabling():
-    W, H = 1080, 740
+    W, H = 1080, 1054
     out = svg_header(W, H)
 
-    out.append(f'<text x="28" y="34" class="title">Physical Cabling and L2 VLAN Snake Topology (Two-Round Full 52-Port Coverage)</text>')
-    out.append(f'<text x="28" y="54" class="subtitle">Novarq Tactical 1000 v3 (LAN9696 AFI) drives bidirectional traffic through 26 active CX204Y-48GT-M-S ports per round (12× RJ45 loops + 13 isolated untagged VLANs)</text>')
+    out.append(f'<text x="28" y="34" class="title">Physical Cabling and L2 VLAN Snake Topology (Two-Round 52-Port &amp; Full 50-Port Simultaneous)</text>')
+    out.append(f'<text x="28" y="54" class="subtitle">Novarq Tactical 1000 v3 (LAN9696 AFI) drives bidirectional traffic through 26 ports/round (R1/R2) or 50 ports simultaneously (48× 1G + 2× 10G)</text>')
 
     # Legend row — spaced to fit well within W=1080
     ly = 78
@@ -100,7 +100,7 @@ def build_fig1_cabling():
         out.append(f'<text x="{tx}" y="{ly}" class="legend">{label}</text>')
         lx = tx + len(label) * 6.4 + 20
 
-    def draw_round_card(y0, round_num, title_str, subtitle_str, active_copper_range, sfp_map, cascade_range):
+    def draw_round_card(y0, round_num, title_str, subtitle_str, active_copper_range, sfp_map, cascade_ranges):
         ch = 296
         out.append(f'<rect x="24" y="{y0}" width="{W - 48}" height="{ch}" rx="8" fill="{C_CARD}" stroke="{C_BORDER}" stroke-width="1"/>')
         out.append(f'<text x="42" y="{y0 + 26}" class="panel-title">{title_str}</text>')
@@ -187,14 +187,15 @@ def build_fig1_cabling():
             out.append(f'<rect x="{spx}" y="{spy - 2}" width="{sw}" height="{sh}" rx="3" fill="{fill}" stroke="{stroke}" stroke-width="1"/>')
             out.append(f'<text x="{spx + sw/2:.1f}" y="{spy + 12.5:.1f}" text-anchor="middle" style="font-size:10px;font-weight:600;fill:{tfill};">Eth{pnum}</text>')
 
-        # Highlight 88E1780 clock-cascade group cleanly below ports
-        x_cs = port_pos[cascade_range[0]][2] - 2
-        x_ce = port_pos[cascade_range[1]][2] + pw + 2
-        by = bot_y + ph + 10
-        out.append(f'<path d="M {x_cs} {by - 3} L {x_cs} {by} L {x_ce} {by} L {x_ce} {by - 3}" fill="none" stroke="{C_SUB}" stroke-width="1.1"/>')
-        out.append(f'<text x="{(x_cs + x_ce)/2:.1f}" y="{by + 13}" text-anchor="middle" class="note">Ports {cascade_range[0]}–{cascade_range[1]} (88E1780 cascade)</text>')
+        # Highlight 88E1780 clock-cascade group(s) cleanly below ports
+        for c_start, c_end in cascade_ranges:
+            x_cs = port_pos[c_start][2] - 2
+            x_ce = port_pos[c_end][2] + pw + 2
+            by = bot_y + ph + 10
+            out.append(f'<path d="M {x_cs} {by - 3} L {x_cs} {by} L {x_ce} {by} L {x_ce} {by - 3}" fill="none" stroke="{C_SUB}" stroke-width="1.1"/>')
+            out.append(f'<text x="{(x_cs + x_ce)/2:.1f}" y="{by + 13}" text-anchor="middle" class="note">Ports {c_start}–{c_end} (88E1780 cascade)</text>')
 
-        # Internal entry/exit VLAN hops: Vlan1000 & Vlan1001 routed cleanly without colliding with any text
+        # Internal entry/exit VLAN hops routed cleanly without colliding with any text
         if round_num == 1:
             x_e = sfp_coords[49][0] + 24
             x_1 = port_pos[1][0]
@@ -208,7 +209,7 @@ def build_fig1_cabling():
             vy_bot = bot_y + ph + 34
             out.append(f'<path d="M {x_24:.1f} {bot_y + ph} L {x_24:.1f} {vy_bot} L {x_x:.1f} {vy_bot} L {x_x:.1f} {y_x}" fill="none" stroke="{C_S2}" stroke-width="1.6" stroke-dasharray="4 3"/>')
             out.append(f'<text x="{(x_24 + x_x)/2:.1f}" y="{vy_bot + 14}" text-anchor="middle" class="note">Vlan1001 (Eth24 ↔ Eth52)</text>')
-        else:
+        elif round_num == 2:
             x_25 = port_pos[25][0]
             vy_top = top_y - 16
             x_turn = sfp_coords[50][0] - 10
@@ -220,6 +221,19 @@ def build_fig1_cabling():
             x_right = sfp_coords[51][0] + sw + 8
             out.append(f'<path d="M {x_48:.1f} {bot_y + ph} L {x_48:.1f} {vy_bot} L {x_right:.1f} {vy_bot} L {x_right:.1f} {top_y + 9} L {sfp_coords[51][0] + sw:.1f} {top_y + 9}" fill="none" stroke="{C_S2}" stroke-width="1.6" stroke-dasharray="4 3"/>')
             out.append(f'<text x="{(sfp_coords[50][0] + x_right)/2 - 12:.1f}" y="{vy_bot + 14}" text-anchor="middle" class="note">Vlan1001 (Eth48 ↔ Eth51)</text>')
+        else:
+            x_1 = port_pos[1][0]
+            x_51 = sfp_coords[51][0] + 24
+            vy_top = top_y - 16
+            out.append(f'<path d="M {x_1:.1f} {top_y} L {x_1:.1f} {vy_top} L {x_51:.1f} {vy_top} L {x_51:.1f} {top_y - 2}" fill="none" stroke="{C_S2}" stroke-width="1.6" stroke-dasharray="4 3"/>')
+            out.append(f'<text x="{(port_pos[23][0] + port_pos[25][0])/2:.1f}" y="{vy_top - 4}" text-anchor="middle" class="note">Vlan100 (Eth51 ↔ Eth1)</text>')
+
+            x_48 = port_pos[48][0]
+            x_50 = sfp_coords[50][0] + 24
+            y_50 = sfp_coords[50][1] + sh - 2
+            vy_bot = bot_y + ph + 34
+            out.append(f'<path d="M {x_48:.1f} {bot_y + ph} L {x_48:.1f} {vy_bot} L {x_50:.1f} {vy_bot} L {x_50:.1f} {y_50}" fill="none" stroke="{C_S2}" stroke-width="1.6" stroke-dasharray="4 3"/>')
+            out.append(f'<text x="{sfp_coords[50][0] + 44:.1f}" y="{vy_bot + 14}" text-anchor="middle" class="note">Vlan124 (Eth48 ↔ Eth50)</text>')
 
         # 2× 10G SFP+ DAC cables
         if round_num == 1:
@@ -236,13 +250,19 @@ def build_fig1_cabling():
         96, 1,
         "Round 1 — Copper Ports Ethernet1–24 + Uplinks Ethernet49, Ethernet52 (26 Active Ports)",
         "CW flow: sfp1 → Eth49 → [Vlan1000] → Eth1 ═ Eth2 → [Vlan101] → … → Eth23 ═ Eth24 → [Vlan1001] → Eth52 → sfp4 (CCW exact reverse)",
-        (1, 24), {"sfp1": 49, "sfp4": 52}, (9, 16)
+        (1, 24), {"sfp1": 49, "sfp4": 52}, [(9, 16)]
     )
     draw_round_card(
         410, 2,
         "Round 2 — Copper Ports Ethernet25–48 + Uplinks Ethernet50, Ethernet51 (26 Active Ports)",
         "CW flow: sfp1 → Eth51 → [Vlan1001] → Eth48 ═ Eth47 → [Vlan111] → … → Eth26 ═ Eth25 → [Vlan1000] → Eth50 → sfp4 (CCW exact reverse)",
-        (25, 48), {"sfp1": 51, "sfp4": 50}, (41, 48)
+        (25, 48), {"sfp1": 51, "sfp4": 50}, [(41, 48)]
+    )
+    draw_round_card(
+        724, 3,
+        "Full 50-Port Simultaneous Snake — All Copper Ports Ethernet1–48 + Uplinks Ethernet50, Ethernet51 (50 Active Ports)",
+        "CW flow: sfp1 → Eth51 → [Vlan100] → Eth1 ═ Eth2 → [Vlan101] → … → Eth47 ═ Eth48 → [Vlan124] → Eth50 → sfp4 (24× RJ45 loops + 25 VLANs)",
+        (1, 48), {"sfp1": 51, "sfp4": 50}, [(9, 16), (41, 48)]
     )
 
     out.append(f'<text x="28" y="{H - 12}" class="note">Note: Each external 1G RJ45 cable pairs an odd/even port (1↔2, 3↔4, …); isolated untagged VLANs pair each even port to the next odd port (2↔3, 4↔5, …). No L2 loop is formed.</text>')
@@ -522,9 +542,97 @@ def build_fig4_soak8h():
     return path
 
 
+def build_fig5_50port_snake():
+    W, H = 980, 418
+    out = svg_header(W, H)
+
+    out.append(f'<text x="28" y="34" class="title">Full 50-Port Simultaneous Snake vs. 26-Port Half-Bank (999 Mbps/Dir AFI)</text>')
+    out.append(f'<text x="28" y="54" class="subtitle">All 48× 1G RJ45 + 2× 10G SFP28 active simultaneously (99.90 Gbps L1 aggregate) — 0 drops, 0 mismatches, peak Q0 watermark ≤ 512 B</text>')
+
+    ly = 80
+    out.append(f'<rect x="28" y="{ly - 9}" width="12" height="10" rx="2" fill="{C_S1}"/>')
+    out.append(f'<text x="46" y="{ly}" class="legend">50-Port Simultaneous (Eth1–48 + Eth50/51 · 25 VLAN hops · 99.90 Gbps L1)</text>')
+    out.append(f'<rect x="526" y="{ly - 9}" width="12" height="10" rx="2" fill="{C_S2}"/>')
+    out.append(f'<text x="544" y="{ly}" class="legend">26-Port Half-Bank (13 VLAN hops · 51.95 Gbps L1)</text>')
+
+    cats = ["64 B", "256 B", "512 B", "1518 B", "9000 B"]
+    # Measured from r4-afi-snake-50p.json (50p) and r3-afi-snake-20261216.json (26p); 64 B from 60 s run, 256–9000 B from 10 s sweep
+    gbps_50 = [76.12, 92.37, 95.84, 98.32, 99.35]
+    gbps_26 = [39.58, 48.03, 49.84, 51.12, 51.66]
+    # AC5X ASIC L2 forwarding decisions/sec (25 VLAN hops * 2 dirs for 50p; 13 VLAN hops * 2 dirs for 26p)
+    mpps_50 = [74.33, 22.55, 11.70, 4.05, 0.69]
+    mpps_26 = [38.65, 11.73, 6.08, 2.10, 0.36]
+
+    def draw_grouped_panel(px, py, pw, ph, ptitle, unit, v1, v2, ymax, yticks, label_idxs, ref_line=None):
+        out.append(f'<text x="{px}" y="{py - 12}" class="panel-title">{ptitle}</text>')
+        ml, mr, mt, mb = 44, 14, 16, 44
+        gx, gy = px + ml, py + mt
+        gw, gh = pw - ml - mr, ph - mt - mb
+
+        for yt in yticks:
+            yy = gy + gh - (yt / ymax) * gh
+            stroke = C_AXIS if yt == 0 else C_GRID
+            out.append(f'<line x1="{gx}" y1="{yy:.1f}" x2="{gx + gw}" y2="{yy:.1f}" stroke="{stroke}" stroke-width="1"/>')
+            out.append(f'<text x="{gx - 8}" y="{yy + 4:.1f}" text-anchor="end" class="tick">{yt}</text>')
+        out.append(f'<text x="{gx - 8}" y="{gy - 6}" text-anchor="end" class="axis-label">{unit}</text>')
+
+        if ref_line is not None:
+            rval, rtxt = ref_line
+            ry = gy + gh - (rval / ymax) * gh
+            out.append(f'<line x1="{gx}" y1="{ry:.1f}" x2="{gx + gw}" y2="{ry:.1f}" stroke="{C_SUB}" stroke-width="1" stroke-dasharray="4 3"/>')
+            out.append(f'<text x="{gx + 4}" y="{ry - 6:.1f}" text-anchor="start" class="note">{rtxt}</text>')
+
+        n = len(cats)
+        slot = gw / n
+        bw = 22
+        gap = 2
+        for i, cat in enumerate(cats):
+            cx = gx + (i + 0.5) * slot
+            x1 = cx - bw - gap / 2.0
+            x2 = cx + gap / 2.0
+            h1 = (v1[i] / ymax) * gh
+            h2 = (v2[i] / ymax) * gh
+            y1 = gy + gh - h1
+            y2 = gy + gh - h2
+            out.append(rounded_top_rect(x1, y1, bw, h1, r=4, fill=C_S1))
+            out.append(rounded_top_rect(x2, y2, bw, h2, r=4, fill=C_S2))
+            out.append(f'<text x="{cx:.1f}" y="{gy + gh + 18}" text-anchor="middle" class="tick">{cat}</text>')
+            if i in label_idxs:
+                f1 = f"{v1[i]:.1f}" if v1[i] >= 10 else f"{v1[i]:.2f}"
+                f2 = f"{v2[i]:.1f}" if v2[i] >= 10 else f"{v2[i]:.2f}"
+                if abs(v1[i] - v2[i]) / ymax < 0.05:
+                    out.append(f'<text x="{cx:.1f}" y="{min(y1, y2) - 6:.1f}" text-anchor="middle" class="val-label">{f1} / {f2}</text>')
+                else:
+                    out.append(f'<text x="{x1 + bw/2:.1f}" y="{y1 - 6:.1f}" text-anchor="middle" class="val-label">{f1}</text>')
+                    out.append(f'<text x="{x2 + bw/2:.1f}" y="{y2 - 6:.1f}" text-anchor="middle" class="val-label">{f2}</text>')
+
+        out.append(f'<text x="{gx + gw/2:.1f}" y="{gy + gh + 38}" text-anchor="middle" class="axis-label">Ethernet Frame Size (L2 incl. 4 B FCS)</text>')
+
+    draw_grouped_panel(
+        28, 120, 448, 250,
+        "A. Aggregate L2 Goodput (All Active Ports Summed)", "Gbps",
+        gbps_50, gbps_26, 115, [0, 25, 50, 75, 100], {0, 4},
+        ref_line=(99.90, "99.90 Gbps L1 (50-port ceiling)"),
+    )
+    draw_grouped_panel(
+        504, 120, 448, 250,
+        "B. AC5X Hardware L2 Forwarding Rate (ASIC Hops/s)", "Mpps",
+        mpps_50, mpps_26, 85, [0, 20, 40, 60, 80], {0, 4},
+    )
+    out.append(f'<text x="938" y="156" text-anchor="end" class="note">64 B 50-port steady state: 74.33 Mpps ASIC</text>')
+    out.append(f'<text x="938" y="170" text-anchor="end" class="note">(148.67 Mpps port RX+TX) · Q0 max wm 384 B</text>')
+
+    out.append(f'<text x="28" y="{H - 12}" class="note">Source: r4-afi-snake-50p.json (1.15 TB agg. L2, 5.59B VLAN hops, Q0 wm 0–512 B) &amp; r3-afi-snake-20261216.json. 64 B: 60 s run; 256–9000 B: 10 s.</text>')
+    out.append("</svg>")
+    path = os.path.join(OUT_DIR, "fig5-50port-full-snake.svg")
+    with open(path, "w") as f:
+        f.write("\n".join(out) + "\n")
+    return path
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    for fn in (build_fig1_cabling, build_fig2_1g_framesizes, build_fig3_10g, build_fig4_soak8h):
+    for fn in (build_fig1_cabling, build_fig2_1g_framesizes, build_fig3_10g, build_fig4_soak8h, build_fig5_50port_snake):
         p = fn()
         print("WROTE", p)
 

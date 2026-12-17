@@ -2,7 +2,7 @@
 
 - **日期：** 2026-12-16
 - **被测设备（DUT）：** Asterfusion CX204Y-48GT-M-S（`arm64-asterfusion_cx204y_48gt_d-r0`，Marvell Prestera AC5X ASIC，48× 1G RJ45 + 4× 25G SFP28）
-- **DUT 软件版本：** `SONiC.feat_resolute-cx204y-24gt.0-15c16b6d8`（Ubuntu 26.04 Resolute Rock 变体，Linux `7.0.0-1002-sonic`，官方 Marvell SAI `1.17.1-13`，已签名板级 ASK XML）
+- **DUT 软件版本：** `SONiC.feat_resolute-cx204y-24gt.0-15c16b6d8`（Ubuntu 26.04 Resolute Rock 变体，已设为 ESP GRUB 默认引导项并完成无人值守重启验证；Linux `7.0.0-1002-sonic`，官方 Marvell SAI `1.17.1-13`，已签名板级 ASK XML 且启用硬件队列丢包/水位计数）
 - **硬件发包仪：** Novarq Tactical 1000 v3（Microchip LAN9696 ASIC，Linux `7.4.0-rc6-next-20261209-tac1-afi`，硬件 AFI 快速注入引擎 `mchp_afi`，静态链接 aarch64 `afi` 工具）
 - **图表与生成脚本：** [data/2026-12-16-cx204y-snake-test/](data/2026-12-16-cx204y-snake-test/)
 - **英文版本：** [2026-12-16-cx204y-52port-snake-test-report-en.md](2026-12-16-cx204y-52port-snake-test-report-en.md)
@@ -11,23 +11,25 @@
 
 ## 0. 核心结论
 
-Asterfusion CX204Y-48GT-M-S 的全部 **52 个前面板业务口**（48 个 1G RJ45 电口——包含两组 88E1780 时钟级联口 `Ethernet9–16` 与 `Ethernet41–48`——以及全部 4 个 SFP28 上行口 `Ethernet49–52`），已在 Ubuntu 26.04 Resolute SONiC Rock 镜像下，通过 Novarq Tactical 1000 v3 硬件发包仪配合两轮 L2 隔离 VLAN 蛇形（Snake）拓扑完成硬件线速验证。
+Asterfusion CX204Y-48GT-M-S 的全部 **52 个前面板业务口**（48 个 1G RJ45 电口——包含两组 88E1780 时钟级联口 `Ethernet9–16` 与 `Ethernet41–48`——以及全部 4 个 SFP28 上行口 `Ethernet49–52`），已在 Ubuntu 26.04 Resolute SONiC Rock 镜像下，通过 Novarq Tactical 1000 v3 硬件发包仪配合 L2 隔离 VLAN 蛇形（Snake）拓扑完成两轮分半全覆盖及 **50 口同时满插（全部 48× 1G + 2× 10G）** 硬件线速验证。
 
-| 测试项 | 覆盖端口 | 帧长 | 实测速率（L1 / 方向） | 聚合 L2 流量 | 校验帧数 | 丢包 / 错包 / 计数偏差 | 结果 |
-|---|---|---|---|---:|---:|---:|---|
-| **Round 1 RFC 2544 + 巨帧（桥环）** | `Eth1–24`、`Eth49`、`Eth52`（26 口） | 64 B – 9,000 B（8 档） | 1,000.0 Mbps | 1.53 TB | ~2.354 亿 | 0 / 0 / — | **PASS** |
-| **Round 1 AFI 快速全帧长** | `Eth1–24`、`Eth49`、`Eth52`（26 口） | 64、256、512、1518、9000 B | 999.0 Mbps | 301.06 GB | 45,374,070 | **0 / 0 / 0** | **PASS** |
-| **Round 1 10G 全双工（桥环）** | `Eth49`、`Eth52`（2× 10G） | 64、1518、9000 B（各 60 s） | 10,000.0 Mbps | 823.63 GB | 1,898,940,352 | **0 / 0 / 0** | **PASS** |
-| **Round 1 8 小时 64 B 稳定性烤机（AFI）** | `Eth1–24`、`Eth49`、`Eth52`（26 口） | 64 B（连续 8.00 小时） | 999.31 Mbps | **142.55 TB** | **85,667,400,331** | **0 / 0 / 0** | **PASS** |
-| **Round 2 AFI 快速全帧长** | `Eth25–48`、`Eth50`、`Eth51`（26 口） | 64、256、512、1518、9000 B | 999.0 Mbps | 301.06 GB | 45,374,070 | **0 / 0 / 0** | **PASS** |
-| **Round 2 10G 全双工（AFI）** | `Eth50`、`Eth51`（2× 10G） | 64、1518、9000 B（各 60 s） | 9,990.0 Mbps | 823.16 GB | 1,897,962,120 | **0 / 0 / 0** | **PASS** |
-| **Round 2 30 分钟 64 B 小包压测（AFI）** | `Eth25–48`、`Eth50`、`Eth51`（26 口） | 64 B（连续 30 分钟） | 999.32 Mbps | **8.93 TB** | **5,367,195,519** | **0 / 0 / 0** | **PASS** |
+| 测试项 | 覆盖端口 | 帧长 | 实测速率（L1 / 方向） | 聚合 L2 流量 | 校验帧数 | 丢包 / 错包 / 计数偏差 | Q0 硬件水位 | 结果 |
+|---|---|---|---|---:|---:|---:|---:|---|
+| **Round 1 RFC 2544 + 巨帧（桥环）** | `Eth1–24`、`Eth49`、`Eth52`（26 口） | 64 B – 9,000 B（8 档） | 1,000.0 Mbps | 1.53 TB | ~2.354 亿 | 0 / 0 / — | — | **PASS** |
+| **Round 1 AFI 快速全帧长** | `Eth1–24`、`Eth49`、`Eth52`（26 口） | 64、256、512、1518、9000 B | 999.0 Mbps | 301.06 GB | 45,375,070 | **0 / 0 / 0** | — | **PASS** |
+| **Round 1 10G 全双工（桥环）** | `Eth49`、`Eth52`（2× 10G） | 64、1518、9000 B（各 60 s） | 10,000.0 Mbps | 823.63 GB | 1,898,940,352 | **0 / 0 / 0** | — | **PASS** |
+| **Round 1 8 小时 64 B 稳定性烤机（AFI）** | `Eth1–24`、`Eth49`、`Eth52`（26 口） | 64 B（连续 8.00 小时） | 999.31 Mbps | **142.55 TB** | **85,667,400,331** | **0 / 0 / 0** | — | **PASS** |
+| **Round 2 AFI 快速全帧长** | `Eth25–48`、`Eth50`、`Eth51`（26 口） | 64、256、512、1518、9000 B | 999.0 Mbps | 301.06 GB | 45,375,070 | **0 / 0 / 0** | — | **PASS** |
+| **Round 2 10G 全双工（AFI + Q0 水位）** | `Eth50`、`Eth51`（2× 10G） | 64、1518、9000 B（各 60 s） | 9,990.1–9,990.5 Mbps | 823.16 GB | 1,897,962,120 | **0 / 0 / 0** | 384–1,536 B | **PASS** |
+| **Round 2 30 分钟 64 B 小包压测（AFI）** | `Eth25–48`、`Eth50`、`Eth51`（26 口） | 64 B（连续 30 分钟） | 999.32 Mbps | **8.93 TB** | **5,367,195,519** | **0 / 0 / 0** | — | **PASS** |
+| **全 50 口同时满插蛇形（AFI + Q0 水位）** | `Eth1–48`、`Eth50`、`Eth51`（**50 口同时**） | 64–9,000 B（×10 s）+ 64 B（×60 s） | 999.0 Mbps | **1.15 TB** | **223,767,174**（55.94 亿跳） | **0 / 0 / 0** | **0–512 B** | **PASS** |
 
 主要发现：
 
-- **全 52 口零丢包覆盖：** 所有电口与 SFP28 上行口均在 64 B 最小帧（26 口聚合 77.3 Mpps；双 10G 口双向 29.7 Mpps）至 9,000 B 巨帧范围内全双工线速转发，零 CRC 错包、零丢包，且每口收发计数逐帧一致。
-- **双组 64 B 持续压测稳定无衰减：** Round 1 连续 8.00 小时（**85,667,400,331 帧 / 142.55 TB L2**）与 Round 2 连续 30 分钟（**5,367,195,519 帧 / 8.93 TB L2**）满压测试中，全 52 个端口均做到 **0 丢包、0 错包、0 计数偏差**；AC5X 芯片温度稳定在 `36.0–39.0 °C`（远低于 `75 °C` 高温告警阈值），宿主可用内存无泄漏趋势，内核日志零新增告警。
-- **零 CPU 硬件发包仪落地：** 移植 Microchip LAN9696 AFI 驱动后，Novarq 交换机可直接作为确定性双口硬件发包仪工作（64 B 与 9,000 B 均可稳定输出 9.99 Gbps / 14.87 Mpps 每口），同时宿主 CPU 负载维持 `0.00`，`sparx5-fdma` 中断仅约 2 次/秒（背景控制帧）。
+- **全 52 口零丢包覆盖 + 50 口同时满载验证：** 两轮分半覆盖全部 52 个前面板口；24 根 RJ45 短线全插后，**全部 48 个电口（6 颗 88E1780 八口 PHY）+ 2 个 10G SFP28 共 50 口同时串联**在 `99.90 Gbps` 双向聚合 L1 线速下零丢包通过，64 B × 60 s 持续达成 **74.33 Mpps** AC5X 芯片内 L2 转发（50 口双向 RX+TX 聚合 **148.67 Mpps** / 聚合 L2 **76.12 Gbps**，9,000 B 达 **99.35 Gbps**），全部 50 口收发单播计数逐帧 100% 吻合。
+- **硬件队列零尾丢与极低缓冲水位：** 在板级 XML 启用 `queue-pass-drop-counter` 与 `queue-watermark-counter` 后，50 口全蛇 6 组压测全程 **Q0 队列丢包为 0**，共享缓冲峰值水位仅 **`0–512 B`**（≤ 4 个 128 B cell，不足默认 559 KB 尾丢阈值的 0.1%）；双 10G 全双工 60 s 压测 Q0 丢包同样为 0，峰值水位 **`384–1,536 B`**。
+- **双组 64 B 长时烤机稳定无衰减：** Round 1 连续 8.00 小时（**85,667,400,331 帧 / 142.55 TB L2**）与 Round 2 连续 30 分钟（**5,367,195,519 帧 / 8.93 TB L2**）满压测试中，全 52 个端口均做到 **0 丢包、0 错包、0 计数偏差**；AC5X 芯片温度稳定在 `36.0–39.0 °C`（远低于 `75 °C` 高温告警阈值），宿主可用内存无泄漏趋势，内核日志零新增告警。
+- **默认引导与零 CPU 硬件发包仪落地：** Rock 镜像已设为 ESP GRUB 默认引导项并通过纯无人值守重启验证；移植 Microchip LAN9696 AFI 驱动后，Novarq 交换机可直接作为确定性双口硬件发包仪工作（64 B 与 9,000 B 均可稳定输出 9.99 Gbps / 14.87 Mpps 每口），宿主 CPU 负载维持 `0.00`，`sparx5-fdma` 中断仅约 0.8–2 次/秒。
 
 ---
 
@@ -37,71 +39,74 @@ Asterfusion CX204Y-48GT-M-S 的全部 **52 个前面板业务口**（48 个 1G R
 
 | 组件 | 角色 | 硬件 / 芯片规格 | 软件与关键配置 |
 |---|---|---|---|
-| **Asterfusion CX204Y-48GT-M-S** | 被测交换机（DUT） | Marvell Prestera AC5X（ARM64），48× 1G RJ45 + 4× 25G SFP28 | `SONiC.feat_resolute-cx204y-24gt.0-15c16b6d8`（Ubuntu 26.04 Rock），Linux `7.0.0-1002-sonic`，官方 Marvell SAI `1.17.1-13`，MTU `9216`，SFP28 强制 `10G / autoneg off / fec none` |
-| **Novarq Tactical 1000 v3** | 硬件发包仪与接收端 | Microchip LAN9696（单核 Cortex-A53 1 GHz，2 GB 内存），24× 1G + 4× 10G SFP+ | Ubuntu 24.04 Noble（`noble-lan969x`），Linux `7.4.0-rc6-next-20261209-tac1-afi`，`sfp1`/`sfp4` 独立模式（`10000Mb/s Full`、`autoneg off`、MTU `9000`），`/usr/local/bin/afi`（`be0de70-dirty`） |
-| **线缆** | 物理互连 | 12 根 RJ45 短网线 + 2 根 10G SFP+ 无源 DAC | 分两轮（每轮 24× 1G + 2× 10G = 26 口）覆盖全部 52 个业务口 |
-| **控制与采集面** | 编排与遥测 | 测试主机经 SSH（CX204Y `eth0`）与 USB 串口 + IPv6 HTTP（Novarq `mgmt`）接入 | CX204Y VLAN 仅修改运行态内存配置（`/etc/sonic/config_db.json` 保持未改）；DUT 经 Redis 管道采集 `COUNTERS_DB`，Novarq 采集 `ethtool -S --groups eth-mac` |
+| **Asterfusion CX204Y-48GT-M-S** | 被测交换机（DUT） | Marvell Prestera AC5X（ARM64），48× 1G RJ45 + 4× 25G SFP28 | `SONiC.feat_resolute-cx204y-24gt.0-15c16b6d8`（Ubuntu 26.04 Rock，ESP GRUB 默认启动项），Linux `7.0.0-1002-sonic`，官方 Marvell SAI `1.17.1-13`，板级 XML 启用队列/水位计数并重签 `.md5`，MTU `9216`，SFP28 强制 `10G / autoneg off / fec none` |
+| **Novarq Tactical 1000 v3** | 硬件发包仪与接收端 | Microchip LAN9696（单核 Cortex-A53 1 GHz，2 GB 内存），24× 1G + 4× 10G SFP+ | Ubuntu 24.04 Noble（`noble-lan969x`），Linux `7.4.0-rc6-next-20261209-tac1-afi`，`sfp1`/`sfp4` 独立模式（`10000Mb/s Full`、`autoneg off`、MTU `9216`/`9000`），`/usr/local/bin/afi`（`be0de70-dirty`） |
+| **线缆** | 物理互连 | 12 根（分两轮）或 24 根（全 50 口同时）RJ45 短网线 + 2 根 10G SFP+ 无源 DAC | 分两轮（每轮 26 口）覆盖全 52 口；24 根短线全插实现 48× 1G + 2× 10G = 50 口同时满载 |
+| **控制与采集面** | 编排与遥测 | 测试主机经 SSH（CX204Y `eth0`）与 USB 串口 + IPv6 HTTP（Novarq `mgmt`）接入 | 全 50 口蛇形配置持久化在 `/etc/sonic/config_db.json`（原配置备份至 `.bak-orig`）并关闭前面板口 IPv6；DUT 经 Redis 管道采集 `COUNTERS_DB` 端口与 Q0 队列计数，Novarq 采集 `ethtool -S --groups eth-mac` |
 
 ### 1.2 前面板物理接线与蛇形拓扑示意图
 
-借助 12 根 RJ45 短网线与 2 根 10G SFP+ DAC，将 CX204Y 全部 52 个前面板口拆分为对称的两轮（每轮 26 口）。每轮中，外部 RJ45 短网线将前面板上下相邻的奇偶口成对直连（`1↔2`、`3↔4`…），而 AC5X ASIC 内部通过隔离的 untagged 2 口 VLAN 将每个偶口与下一个奇口相连（`2↔3`、`4↔5`…）。外部跳线与内部 VLAN 交替串联，迫使每个报文依次穿越全部 26 个活跃口，同时绝不构成 L2 广播环路。
+外部 RJ45 短网线将前面板上下相邻的奇偶口成对直连（`1↔2`、`3↔4`…），AC5X ASIC 内部通过隔离的 untagged 2 口 VLAN 将每个偶口与下一个奇口相连（`2↔3`、`4↔5`…）。外部跳线与内部 VLAN 交替串联，迫使每个报文依次穿越全部活跃口，同时绝不构成 L2 广播环路。两轮 12 根短线分别覆盖左半框（`Eth1–24` + `Eth49/52`）与右半框（`Eth25–48` + `Eth50/51`）；24 根短线全插后将全部 48 个电口与 `Eth50/51` 串联为一条 25 跳的 50 口全蛇。
 
 ![前面板物理接线与 L2 VLAN 蛇形拓扑示意图](data/2026-12-16-cx204y-snake-test/fig1-cabling-topology.svg)
 
-### 1.3 单轮逻辑转发链
+### 1.3 逻辑转发链
 
 ```mermaid
 flowchart LR
-    S1["Novarq sfp1<br/>10G AFI 收发"] <==>|"10G DAC"| U1["DUT 上行口 A<br/>R1: Eth49 · R2: Eth51"]
-    U1 -.->|"Vlan1000 (R1)<br/>Vlan1001 (R2)"| P1["电口 A<br/>R1: Eth1 · R2: Eth48"]
-    P1 <==>|"RJ45 #1"| P2["电口 B<br/>R1: Eth2 · R2: Eth47"]
-    P2 -.->|"Vlan101 (R1)<br/>Vlan111 (R2)"| P3["电口 C<br/>R1: Eth3 · R2: Eth46"]
-    P3 <==>|"RJ45 #2..#11<br/>+ Vlan102..110"| P4["电口 Y<br/>R1: Eth23 · R2: Eth26"]
-    P4 <==>|"RJ45 #12"| P5["电口 Z<br/>R1: Eth24 · R2: Eth25"]
-    P5 -.->|"Vlan1001 (R1)<br/>Vlan1000 (R2)"| U2["DUT 上行口 B<br/>R1: Eth52 · R2: Eth50"]
+    S1["Novarq sfp1<br/>10G AFI 收发"] <==>|"10G DAC"| U1["DUT 上行口 A<br/>R1: Eth49 · R2/50p: Eth51"]
+    U1 -.->|"R1: Vlan1000 · R2: Vlan1001<br/>50p: Vlan100"| P1["起始电口<br/>R1/50p: Eth1 · R2: Eth48"]
+    P1 <==>|"RJ45 #1"| P2["相邻电口<br/>R1/50p: Eth2 · R2: Eth47"]
+    P2 -.->|"内部隔离 VLAN<br/>R1/R2: Vlan101..111<br/>50p: Vlan101..123"| P3["中间串联电口 +<br/>RJ45 跳线链"]
+    P3 <==>|"末根 RJ45<br/>R1/R2: #12 · 50p: #24"| P5["终止电口<br/>R1: Eth24 · R2: Eth25 · 50p: Eth48"]
+    P5 -.->|"R1: Vlan1001 · R2: Vlan1000<br/>50p: Vlan124"| U2["DUT 上行口 B<br/>R1: Eth52 · R2/50p: Eth50"]
     U2 <==>|"10G DAC"| S4["Novarq sfp4<br/>10G AFI 收发"]
 ```
 
 ### 1.4 端口、跳线与隔离 VLAN 映射表
 
-| 连接类型 | Round 1（`Eth1–24` + `Eth49/52`） | Round 2（`Eth25–48` + `Eth50/51`） | 说明 |
-|---|---|---|---|
-| **10G DAC #1** | `Novarq sfp1` ↔ `CX204Y Ethernet49` | `Novarq sfp1` ↔ `CX204Y Ethernet51` | 10G、`autoneg off`、`fec none`、MTU 9216/9000 |
-| **10G DAC #2** | `Novarq sfp4` ↔ `CX204Y Ethernet52` | `Novarq sfp4` ↔ `CX204Y Ethernet50` | 10G、`autoneg off`、`fec none`、MTU 9216/9000 |
-| **出入口隔离 VLAN** | `Vlan1000`：`{Eth49, Eth1}`<br/>`Vlan1001`：`{Eth24, Eth52}` | `Vlan1000`：`{Eth50, Eth25}`<br/>`Vlan1001`：`{Eth48, Eth51}` | untagged 隔离 VLAN（`ASIC_VLAN=14`、`ASIC_VLAN_MEMBER=26`） |
-| **中间串联 VLAN（`101–111`）** | `Vlan101` `{2,3}`、`Vlan102` `{4,5}` … `Vlan111` `{22,23}` | `Vlan101` `{26,27}`、`Vlan102` `{28,29}` … `Vlan111` `{46,47}` | 每轮 11 个 untagged 2 口隔离 VLAN |
-| **外部 RJ45 短网线（#1–#12）** | `1↔2`、`3↔4`、`5↔6`、`7↔8`、`9↔10`、`11↔12`、`13↔14`、`15↔16`、`17↔18`、`19↔20`、`21↔22`、`23↔24` | `25↔26`、`27↔28`、`29↔30`、`31↔32`、`33↔34`、`35↔36`、`37↔38`、`39↔40`、`41↔42`、`43↔44`、`45↔46`、`47↔48` | `9–16`（R1）与 `41–48`（R2）分别覆盖两组 88E1780 时钟级联口 |
-| **10G 直通测试 VLAN** | `Vlan2000`：`{Eth49, Eth52}`（临时） | `Vlan2000`：`{Eth50, Eth51}`（临时） | 10G 测完即恢复回 `Vlan1000`/`Vlan1001` |
+| 连接类型 | Round 1（26 口） | Round 2（26 口） | 全 50 口同时满插（50 口） | 说明 |
+|---|---|---|---|---|
+| **10G DAC #1** | `sfp1` ↔ `Ethernet49` | `sfp1` ↔ `Ethernet51` | `sfp1` ↔ `Ethernet51` | 10G、`autoneg off`、`fec none`、MTU 9216 |
+| **10G DAC #2** | `sfp4` ↔ `Ethernet52` | `sfp4` ↔ `Ethernet50` | `sfp4` ↔ `Ethernet50` | 10G、`autoneg off`、`fec none`、MTU 9216 |
+| **出入口隔离 VLAN** | `Vlan1000` `{49,1}`<br/>`Vlan1001` `{24,52}` | `Vlan1000` `{50,25}`<br/>`Vlan1001` `{48,51}` | `Vlan100` `{51,1}`<br/>`Vlan124` `{48,50}` | untagged 隔离 VLAN（50p 态：`ASIC_VLAN=26`、`ASIC_VLAN_MEMBER=50`） |
+| **中间串联 VLAN** | `Vlan101–111`：`{2,3}`..`{22,23}`（11 个） | `Vlan101–111`：`{26,27}`..`{46,47}`（11 个） | `Vlan101–123`：`{2,3}`..`{46,47}`（23 个） | 全部为 untagged 2 口隔离 VLAN |
+| **外部 RJ45 短网线** | `1↔2` .. `23↔24`（12 根） | `25↔26` .. `47↔48`（12 根） | `1↔2` .. `47↔48`（**24 根**） | 同时覆盖 `9–16` 与 `41–48` 两组 88E1780 时钟级联口 |
+| **10G 直通测试 VLAN** | `Vlan2000`：`{Eth49, Eth52}` | `Vlan2000`：`{Eth50, Eth51}` | `Vlan2000`：`{Eth50, Eth51}` | 10G 测完即恢复回蛇形 VLAN |
 
 ---
 
-## 2. 硬件发包方案
+## 2. 硬件发包与遥测方案
 
-本次验证在 Novarq Tactical 1000 v3（LAN9696 ASIC）上先后使用了两种纯硬件转发/发包机制：
+本次验证在 Novarq Tactical 1000 v3（LAN9696 ASIC）上采用两种纯硬件转发/发包机制，并在 CX204Y 上启用 ASIC 硬件队列与缓冲水位遥测：
 
 ### 2.1 主方案：Microchip LAN9696 AFI 硬件包生成器
 
 Novarq 运行自编译移植的 Linux `7.4` 内核，启用 Microchip AFI（Automatic Frame Injector，`mchp_afi` Generic Netlink）驱动。AFI 劫持 CPU 注入的单帧模板至 LAN9696 片上缓存，由最多 16 条硬件延迟触发注入（DTI）引擎直接以最高 10 Gbps 的精确 Layer-1 速率在 ASIC 内重复发包：
 
-- **零 CPU 硬件接收丢弃（Hardware RX Sink）：** `sfp1` 与 `sfp4` 均脱离网桥独立运行（`nomaster`）。`sfp1` 发送自定义单播帧（`SMAC=02:aa:00:00:00:01`、`DMAC=02:bb:00:00:00:02`、`EtherType=0x88b5`），`sfp4` 同时反向发包。穿过 CX204Y 蛇形链路到达对端独立口后，因目的 MAC 非本口 MAC，LAN9696 在 MAC 硬件计数（`ethtool -S --groups eth-mac`：`FramesReceivedOK` 扣除组播/广播）后直接在 ASIC 内丢弃、不上送 CPU（`sparx5-fdma` 中断保持约 2 次/秒，仅含背景 LLDP/控制帧，CPU 负载 `0.00`）。
-- **逐帧精确核对：** 有限帧长测试通过 `--seq N` 让 31 位硬件计数器（`AFI_DTI_CNT`）发送精确序列倍数（`seq_actual`）。经 `afi wait-done` 与 `afi stop` 后，将 CX204Y 全部 26 口的 `SAI_PORT_STAT_IF_IN_UCAST_PKTS` / `OUT_UCAST_PKTS` 与 `seq_actual` 及 Novarq 硬件单播计数逐口比对，实现 **1 帧不差的零丢包校验**。
+- **零 CPU 硬件接收丢弃（Hardware RX Sink）：** `sfp1` 与 `sfp4` 均脱离网桥独立运行（`nomaster`）。`sfp1` 发送自定义单播帧（`SMAC=02:aa:00:00:00:01`、`DMAC=02:bb:00:00:00:02`、`EtherType=0x88b5`），`sfp4` 同时反向发包。穿过 CX204Y 蛇形链路到达对端独立口后，因目的 MAC 非本口 MAC，LAN9696 在 MAC 硬件计数（`ethtool -S --groups eth-mac`：`FramesReceivedOK` 扣除组播/广播）后直接在 ASIC 内丢弃、不上送 CPU（`sparx5-fdma` 中断保持约 0.8–2 次/秒，CPU 负载 `0.00`）。
+- **逐帧精确核对：** 有限帧长测试通过 `--seq N` 让 31 位硬件计数器（`AFI_DTI_CNT`）发送精确序列倍数（`seq_actual`）。经 `afi wait-done` 与 `afi stop` 后，将 CX204Y 全部活跃口（26 口或 50 口）的 `SAI_PORT_STAT_IF_IN_UCAST_PKTS` / `OUT_UCAST_PKTS` 与 `seq_actual` 及 Novarq 硬件单播计数逐口比对，实现 **1 帧不差的零丢包校验**。
 - **晶振频偏裕量（`99.9%` L1）：** 面对 10G→1G 电口收敛或跨设备独立晶振（±100 ppm），AFI 分别按 **`999.0 Mbps` L1**（1G 蛇形）和 **`9,990.0 Mbps` L1**（10G 全双工）限速，既压满 >99.9% 线速，又避免晶振微小频差引发队列缓积。
-- **巨帧 Netlink 缓冲区修复：** 用户态 `afi.c` 原调用 `nlmsg_alloc()` 仅分配默认 4 KB 页缓冲，导致超过 4 KB 的巨帧在构造消息阶段报错（尽管内核 `AFI_NL_FRAME_MAX = 10240` 已放开）。修改为 `nlmsg_alloc_size(AFI_FRAME_MAX + 1024)` 重编静态 `afi` 后，1G 与 10G 均顺利解锁 9,000 B 巨帧。
+- **巨帧 Netlink 缓冲区修复：** 用户态 `afi.c` 将 `nlmsg_alloc()` 改为 `nlmsg_alloc_size(AFI_FRAME_MAX + 1024)` 重编静态 `afi`（突破 libnl 默认 4 KB 页限制），在 1G 与 10G 下均完整支持 9,000 B 巨帧。
 - **安全约束：** 驱动 `sparx5_phylink_mac_link_down()` 不会在端口 down 时自动停掉运行中的 DTI 流；所有脚本的 `finally` 块、信号处理及看门狗均强制在停口或拔线前执行 `afi stop`。
 
 ### 2.2 对比基线：LAN9696 硬件网桥自循环环（Round 1 早期基线）
 
-在装入 AFI 内核之前，Round 1 的 8 档完整 RFC 2544 扫描和 `Ethernet49`/`Ethernet52` 10G 全双工测试采用 Novarq 硬件网桥（关闭泛洪 + 静态 FDB）注入种子帧实现 100.0% 硬件线速自循环（1,000.0 Mbps / 10,000.0 Mbps）。停止时通过拆桥清空环路，会产生约 20–90 帧的端口排空微差。两套方案测得的线速转发能力完全吻合，而 AFI 方案消除了拆环误差，可做到全链路逐帧 1:1 校验。
+Round 1 的 8 档完整 RFC 2544 扫描和 `Ethernet49`/`Ethernet52` 10G 全双工测试采用 Novarq 硬件网桥（关闭泛洪 + 静态 FDB）注入种子帧实现 100.0% 硬件线速自循环（1,000.0 Mbps / 10,000.0 Mbps）。停止时通过拆桥清空环路，会产生约 20–90 帧的端口排空微差。两套方案测得的线速转发能力完全吻合，而 AFI 方案消除了拆环误差，可做到全链路逐帧 1:1 校验。
+
+### 2.3 CX204Y 硬件队列与共享缓冲水位遥测
+
+CX204Y 板级 XML（`/usr/share/sonic/device/arm64-asterfusion_cx204y_48gt_d-r0/CX204Y-48GT-M-S/SAI-AC5X-CX204Y-48x1G-4x25G.xml` 第 494–495 行）将 `queue-pass-drop-counter` 与 `queue-watermark-counter` 设为 `Enabled` 并重签 `.md5` 后，配合 `FLEX_COUNTER_TABLE`（`QUEUE` / `QUEUE_WATERMARK` 启用），可从 `COUNTERS_DB` 直接读取每口 `Q0` 的硬件尾丢计数（`SAI_QUEUE_STAT_DROPPED_PACKETS`）与 128 B 粒度共享缓冲水位（`SAI_QUEUE_STAT_SHARED_WATERMARK_BYTES`）。
 
 ---
 
-## 3. 全帧长 1G 蛇形测试结果（覆盖全 52 口）
+## 3. 全帧长 1G 蛇形测试结果（分半全 52 口与 50 口同时满载）
 
-从 64 B 最小帧到 9,000 B 巨帧，CX204Y-48GT-M-S 在两轮测试中均以 26 口全双工 1G 线速（单轮聚合 52 Gbps L1）零丢包转发。64 B 帧下 26 口聚合包转发率达 **77.38 Mpps**（包转发压力是 9,000 B 巨帧的 **107 倍**）；L2 有效吞吐随 20 B 物理层开销占比下降，从 64 B 时的 **39.60 Gbps** 平滑升至 9,000 B 时的 **51.79 Gbps**（99.6% L2 效率）。
+从 64 B 最小帧到 9,000 B 巨帧，CX204Y-48GT-M-S 在两轮 26 口分半测试和 50 口同时满插测试中均零丢包线速转发。26 口分半态聚合 L1 为 `52 Gbps`（64 B 端口双向 RX+TX 聚合 `77.38 Mpps` / ASIC L2 转发 `38.69 Mpps`）；50 口同时满载态聚合 L1 提升至 **`99.90 Gbps`**（64 B 端口双向 RX+TX 聚合 **`148.67 Mpps`** / ASIC L2 转发 **`74.33 Mpps`**，L2 有效吞吐从 64 B 的 **`76.12 Gbps`** 平滑升至 9,000 B 的 **`99.35 Gbps`**）。
 
 ![26 口 1G 蛇形链路各帧长转发率与 L2 有效吞吐量](data/2026-12-16-cx204y-snake-test/fig2-1g-snake-framesizes.svg)
 
-### 3.1 Round 1 完整 RFC 2544 + 9,000 B 巨帧线速扫描（硬件桥环）
+### 3.1 Round 1 完整 RFC 2544 + 9,000 B 巨帧线速扫描（硬件桥环，26 口）
 
 测试对象：`Ethernet1–24`、`Ethernet49`、`Ethernet52`，100.0% 1G 全双工线速（日志 `r1-rfc2544.log`，累计 **1.53 TB L2**）：
 
@@ -116,7 +121,7 @@ Novarq 运行自编译移植的 Linux `7.4` 内核，启用 Microchip AFI（Auto
 | **1518 B** | 60 s | 1,000.0 / 1,000.0 Mbps | 81,275 | 4.23 Mpps / 51.29 Gbps | 4,872,926 .. 4,873,013 | 384.65 GB | 0 | **PASS** |
 | **9000 B** | 60 s | 1,000.0 / 1,000.0 Mbps | 13,859 | 0.72 Mpps / **51.79 Gbps** | 829,897 .. 829,989 | 388.41 GB | 0 | **PASS** |
 
-### 3.2 Round 1 与 Round 2 逐帧精确双向 AFI 扫描
+### 3.2 Round 1 与 Round 2 逐帧精确双向 AFI 扫描（分半覆盖全 52 口）
 
 两轮 26 口均使用 LAN9696 AFI 在 **999.0 Mbps L1 / 方向**（每档 ~10.03 s，精确 `--seq`）独立完成验证。全部 10 组测试（5 档帧长 × 2 轮 = 52 个独立端口）中，**CX204Y 每个端口的收发单播计数均与 `seq_actual` 一帧不差（`exact_mismatches = 0`）**：
 
@@ -128,30 +133,48 @@ Novarq 运行自编译移植的 Linux `7.4` 内核，启用 Microchip AFI（Auto
 | **1518 B** | 999.00 Mbps | 812,032 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 64.10 GB | 22 / 16 | **PASS** |
 | **9000 B** | 999.00 Mbps | 138,414 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 64.78 GB | 18 / 19 | **PASS** |
 
+### 3.3 全 50 口同时满插蛇形（48× 1G + 2× 10G，含硬件 Q0 水位校验）
+
+接入全部 24 根 RJ45 短网线（`Eth1↔2` .. `Eth47↔48`）及 2 根 10G DAC（`sfp1↔Eth51`、`sfp4↔Eth50`），在 25 个隔离 VLAN（`Vlan100–124`）构成的单一 50 口蛇形链路上执行全帧长双向满速测试（日志 `r4-afi-snake-50p.log` / `r4-afi-snake-50p.json`，**50 口同时活跃、覆盖全部 6 颗 88E1780 PHY**）：
+
+![50 口同时满插与 26 口半框吞吐及转发率对比](data/2026-12-16-cx204y-snake-test/fig5-50port-full-snake.svg)
+
+| 测试项 | 实测耗时 | L1 速率（CW / CCW） | 单向精确帧数（`seq_actual`） | 端到端丢包 | 50 口偏差 / 错包 / Q0 丢包 | Q0 峰值水位 | AC5X L2 转发率（ASIC 跳/秒） | 50 口聚合 L2（吞吐） | Novarq `FDMA_IRQ` | 结果 |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **64 B × 10 s** | 10.03 s | 999.00 / 999.00 Mbps | 14,866,050 | 0 / 0 | **0 / 0 / 0** | 0 B | 74.11 Mpps | 95.14 GB（75.89 Gbps） | 7 | **PASS** |
+| **256 B × 10 s** | 10.03 s | 999.00 / 999.00 Mbps | 4,524,000 | 0 / 0 | **0 / 0 / 0** | 0 B | 22.55 Mpps | 115.81 GB（92.37 Gbps） | 11 | **PASS** |
+| **512 B × 10 s** | 10.03 s | 999.00 / 999.00 Mbps | 2,347,039 | 0 / 0 | **0 / 0 / 0** | 512 B | 11.70 Mpps | 120.17 GB（95.84 Gbps） | 11 | **PASS** |
+| **1518 B × 10 s** | 10.03 s | 999.00 / 999.00 Mbps | 812,032 | 0 / 0 | **0 / 0 / 0** | 512 B | 4.05 Mpps | 123.27 GB（98.32 Gbps） | 6 | **PASS** |
+| **9000 B × 10 s** | 10.03 s | 999.00 / 999.00 Mbps | 138,414 | 0 / 0 | **0 / 0 / 0** | 512 B | 0.69 Mpps | 124.57 GB（**99.35 Gbps**） | 11 | **PASS** |
+| **64 B × 60 s** | 60.00 s | 999.00 / 999.00 Mbps | 89,196,052 | 0 / 0 | **0 / 0 / 0** | **384 B** | **74.33 Mpps** | **570.86 GB（76.12 Gbps）** | 56 | **PASS** |
+
+- **6 组累计压测总量：** 双向共注入 **`223,767,174` 帧**，AC5X 芯片内完成 **`5,594,179,350` 次 L2 转发（25 跳/帧）**，50 口聚合 L2 总流量 **`1,149.82 GB`（1.150 TB）**，全部 50 个业务口双向 100 条端口方向计数与 Novarq 收发计数 **1 帧不差**。
+- **缓冲裕量验证：** 50 口同时压满 `99.90 Gbps` L1 双向负载下，AC5X 单口 Q0 共享缓冲峰值水位最高仅 **`512 B`**（64 B × 60 s 稳态仅 **`384 B`**），表明 AC5X 交换矩阵在全 48 电口满载并发转发时几乎无排队积压。
+
 ---
 
 ## 4. 全四口 SFP28 上行口 10G 全双工线速验证
 
-由于 1G 电口蛇形链路会将上行口吞吐限制在 1 Gbps，额外将全部四个 25G SFP28 口（`Ethernet49–52`，配置 `10G / autoneg off / fec none`）分两组临时切入隔离 `Vlan2000`，逐一进行 **64 B / 1518 B / 9000 B 各 60 秒的 10G 全双工线速压测**。
+由于 1G 电口蛇形链路会将上行口吞吐限制在 1 Gbps，额外将全部四个 25G SFP28 口（`Ethernet49–52`，配置 `10G / autoneg off / fec none`）分两组切入隔离 `Vlan2000`，逐一进行 **64 B / 1518 B / 9000 B 各 60 秒的 10G 全双工线速压测**。
 
 ![全四口 10G SFP28 上行口全双工验证对比](data/2026-12-16-cx204y-snake-test/fig3-10g-fullduplex.svg)
 
-| 上行口组与方案 | 线速帧长 | 时长 | 实测 L1 速率（CW / CCW） | 双向帧率（双口合计） | CW 帧数 | CCW 帧数 | 丢包 / 偏差 / 错包 | 双口聚合 L2 | Novarq `FDMA_IRQ` | 结果 |
-|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---|
-| **R1 `Eth49 / Eth52`**（桥环） | **64 B** | 60.01 s | 10,000.5 / 10,000.8 Mbps | 29.76 Mpps | 892,415,357 | 892,414,412 | 0 / 0 / 0 | 228.46 GB | — | **PASS** |
-| **R1 `Eth49 / Eth52`**（桥环） | **1518 B** | 60.01 s | 10,000.0 / 10,000.2 Mbps | 1.63 Mpps | 48,745,301 | 48,744,447 | 0 / 0 / 0 | 295.98 GB | — | **PASS** |
-| **R1 `Eth49 / Eth52`**（桥环） | **9000 B** | 60.01 s | 9,999.3 / 9,999.5 Mbps | 0.28 Mpps | 8,311,377 | 8,310,458 | 0 / 0 / 0 | 299.19 GB | — | **PASS** |
-| **R2 `Eth50 / Eth51`**（AFI） | **64 B** | 60.00 s | 9,990.3 / 9,990.3 Mbps | 29.73 Mpps | 891,960,008 | 891,960,008 | **0 / 0 / 0** | 228.34 GB | 97 | **PASS** |
-| **R2 `Eth50 / Eth51`**（AFI） | **1518 B** | 59.99 s | 9,990.7 / 9,990.7 Mbps | 1.62 Mpps | 48,715,012 | 48,715,012 | **0 / 0 / 0** | 295.80 GB | 88 | **PASS** |
-| **R2 `Eth50 / Eth51`**（AFI） | **9000 B** | 60.00 s | 9,989.6 / 9,989.6 Mbps | 0.28 Mpps | 8,306,040 | 8,306,040 | **0 / 0 / 0** | 299.02 GB | 156 | **PASS** |
+| 上行口组与方案 | 线速帧长 | 时长 | 实测 L1 速率（CW / CCW） | 双向帧率（双口合计） | CW 帧数 | CCW 帧数 | 丢包 / 偏差 / 错包 / Q0 丢包 | Q0 峰值水位 | 双口聚合 L2 | Novarq `FDMA_IRQ` | 结果 |
+|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **R1 `Eth49 / Eth52`**（桥环） | **64 B** | 60.01 s | 10,000.5 / 10,000.8 Mbps | 29.76 Mpps | 892,415,357 | 892,414,412 | 0 / 0 / 0 / — | — | 228.46 GB | — | **PASS** |
+| **R1 `Eth49 / Eth52`**（桥环） | **1518 B** | 60.01 s | 10,000.0 / 10,000.2 Mbps | 1.63 Mpps | 48,745,301 | 48,744,447 | 0 / 0 / 0 / — | — | 295.98 GB | — | **PASS** |
+| **R1 `Eth49 / Eth52`**（桥环） | **9000 B** | 60.01 s | 9,999.3 / 9,999.5 Mbps | 0.28 Mpps | 8,311,377 | 8,310,458 | 0 / 0 / 0 / — | — | 299.19 GB | — | **PASS** |
+| **`Eth50 / Eth51`**（AFI + Q0 水位） | **64 B** | 60.00 s | 9,990.5 / 9,990.5 Mbps | 29.73 Mpps | 891,960,008 | 891,960,008 | **0 / 0 / 0 / 0** | 512 B | 228.34 GB | 47 | **PASS** |
+| **`Eth50 / Eth51`**（AFI + Q0 水位） | **1518 B** | 60.00 s | 9,990.2 / 9,990.2 Mbps | 1.62 Mpps | 48,715,012 | 48,715,012 | **0 / 0 / 0 / 0** | 1,536 B (`Eth51`) / 512 B (`Eth50`) | 295.80 GB | 47 | **PASS** |
+| **`Eth50 / Eth51`**（AFI + Q0 水位） | **9000 B** | 60.00 s | 9,990.1 / 9,990.1 Mbps | 0.28 Mpps | 8,306,040 | 8,306,040 | **0 / 0 / 0 / 0** | 384 B | 299.02 GB | 48 | **PASS** |
 
-值得注意的是，LAN9696 AFI 在 64 B 最小包下也能直接打满 **9,990.29 Mbps L1 / 方向（14.866 Mpps/向，双向 29.73 Mpps）**，60 秒内让 **1,783,920,016 帧** 零丢包、零错包穿越 `Ethernet50`/`Ethernet51`，发包侧仅触发 **97 次** FDMA 中断。
+LAN9696 AFI 在 64 B 最小包下直接打满 **9,990.45 Mbps L1 / 方向（14.867 Mpps/向，双向 29.73 Mpps）**，60 秒内让 **1,783,920,016 帧** 零丢包、零错包穿越 `Ethernet50`/`Ethernet51`（三组 60 s 累计 **`1,897,962,120` 帧 / `823.16 GB` L2**，日志 `r3-10g-afi-fullduplex.json`），Q0 共享缓冲峰值水位最高仅 **1,536 B**（1518 B 帧恰好对应单个帧在队），发包侧每 60 s 仅触发 **47–48 次** FDMA 中断（约 0.8 次/秒）。
 
 ---
 
 ## 5. 长时 64 B 小包稳定性烤机测试
 
-64 B 最小包长时满载可持续最大化 AC5X 转发流水线（26 口聚合 ~77.3 Mpps）、电口 PHY 链路、整机热稳态及 SONiC 控制面进程（`syncd`、`swss`、`pmon`、Redis 计数轮询）的长期压力。
+64 B 最小包长时满载可持续最大化 AC5X 转发流水线、电口 PHY 链路、整机热稳态及 SONiC 控制面进程（`syncd`、`swss`、`pmon`、Redis 计数轮询）的长期压力。
 
 ### 5.1 Round 1 — 8 小时 64 B 双向持续烤机（已完成：PASS）
 
@@ -204,45 +227,53 @@ Novarq 运行自编译移植的 Linux `7.4` 内核，启用 Microchip AFI（Auto
 
 ## 6. 复现参考命令
 
-### 6.1 CX204Y 运行态隔离 VLAN 配置（不落盘）
+### 6.1 CX204Y 全 50 口蛇形 VLAN 配置
 
-所有测试 VLAN 与 SFP28 速率变更均只在运行态 `CONFIG_DB` 中生效（不执行 `config save`），保留原始 `/etc/sonic/config_db.json` 不变（测试前已备份至 `/etc/sonic/config_db.json.orig-before-snake`）。
+全 50 口蛇形拓扑已持久化在 `/etc/sonic/config_db.json`（原始出厂默认配置备份于 `/etc/sonic/config_db.json.bak-orig`），并在运行态禁用前面板接口 IPv6 避免控制面组播干扰：
 
 ```bash
-# 示例：Round 2 蛇形 VLAN 配置（Ethernet25-48 + Ethernet50/51）
-sudo config vlan add 1000
-sudo config vlan member add -u 1000 Ethernet50
-sudo config vlan member add -u 1000 Ethernet25
-for i in $(seq 1 11); do
+# 全 50 口蛇形 VLAN（Vlan100–Vlan124，共 25 个两口 untagged 隔离 VLAN）
+sudo config vlan add 100
+sudo config vlan member add -u 100 Ethernet51
+sudo config vlan member add -u 100 Ethernet1
+for i in $(seq 1 23); do
   vid=$((100 + i))
   sudo config vlan add "$vid"
-  sudo config vlan member add -u "$vid" "Ethernet$((24 + 2*i))"
-  sudo config vlan member add -u "$vid" "Ethernet$((24 + 2*i + 1))"
+  sudo config vlan member add -u "$vid" "Ethernet$((2*i))"
+  sudo config vlan member add -u "$vid" "Ethernet$((2*i + 1))"
 done
-sudo config vlan add 1001
-sudo config vlan member add -u 1001 Ethernet48
-sudo config vlan member add -u 1001 Ethernet51
+sudo config vlan add 124
+sudo config vlan member add -u 124 Ethernet48
+sudo config vlan member add -u 124 Ethernet50
 
 sudo config interface speed Ethernet50 10000
 sudo config interface speed Ethernet51 10000
+for i in $(seq 1 52); do
+  sudo sysctl -qw "net.ipv6.conf.Ethernet${i}.disable_ipv6=1"
+done
 ```
 
 ### 6.2 Novarq AFI 独立口与发包命令
 
 ```bash
-# 配置独立 10G 口（脱离网桥）
+# 配置独立 10G 口（脱离网桥并禁用 IPv6）
 ip link set sfp1 nomaster 2>/dev/null || true
 ip link set sfp4 nomaster 2>/dev/null || true
-ip link set sfp1 mtu 9000 up
-ip link set sfp4 mtu 9000 up
+sysctl -qw net.ipv6.conf.sfp1.disable_ipv6=1 net.ipv6.conf.sfp4.disable_ipv6=1
+ip link set sfp1 mtu 9216 up
+ip link set sfp4 mtu 9216 up
 ethtool -s sfp1 speed 10000 duplex full autoneg off
 ethtool -s sfp4 speed 10000 duplex full autoneg off
 
-# 示例：999 Mbps L1 双向 64 B（不含 FCS 60 B）精确有限帧测试
+# 有限帧精确校验：999 Mbps L1 双向 64 B（不含 FCS 60 B）
 afi start sfp1 --frame-file /tmp/afi_f1_60.bin --bps 999000000 --seq 14866000
 afi start sfp4 --frame-file /tmp/afi_f4_60.bin --bps 999000000 --seq 14866000
 afi wait-done sfp1 --id 0 --timeout 30 --poll 0.1
 afi wait-done sfp4 --id 1 --timeout 30 --poll 0.1
+
+# 持续烤机（--seq 0 连续注入，停流时必须先停 AFI 再操作端口）
+afi start sfp1 --frame-file /tmp/afi_soak_f1.bin --bps 999000000 --seq 0
+afi start sfp4 --frame-file /tmp/afi_soak_f4.bin --bps 999000000 --seq 0
 
 # 停口或拔线前务必先停 AFI 流
 afi stop sfp1 --id 0
