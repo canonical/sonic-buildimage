@@ -1,5 +1,3 @@
-# Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
-# docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
 name: docker-fpm-frr
 summary: SONiC fpm-frr container
 description: A Chiselled rock for SONiC fpm-frr container
@@ -58,21 +56,7 @@ parts:
         base-files_release-info \
         base-passwd_data \
         bash_bins \
-        coreutils_cat \
-        coreutils_chmod \
-        coreutils_chown \
-        coreutils_cp-bin \
-        coreutils_date \
-        coreutils_echo \
-        coreutils_env \
-        coreutils_ls-bin \
-        coreutils_mkdir \
-        coreutils_operating-on-sorted-files \
-        coreutils_rm-bin \
-        coreutils_sleep \
-        coreutils_tail \
-        coreutils_timeout \
-        coreutils_touch \
+        coreutils_bins \
         grep_deprecated \
         iproute2_config \
         iproute2_ip-bin \
@@ -129,21 +113,7 @@ parts:
   #     - base-files_release-info
   #     - base-passwd_data
   #     - bash_bins
-  #     - coreutils_cat
-  #     - coreutils_chmod
-  #     - coreutils_chown
-  #     - coreutils_cp-bin
-  #     - coreutils_date
-  #     - coreutils_echo
-  #     - coreutils_env
-  #     - coreutils_ls-bin
-  #     - coreutils_mkdir
-  #     - coreutils_operating-on-sorted-files
-  #     - coreutils_rm-bin
-  #     - coreutils_sleep
-  #     - coreutils_tail
-  #     - coreutils_timeout
-  #     - coreutils_touch
+  #     - coreutils_bins
   #     - grep_deprecated
   #     - iproute2_config
   #     - iproute2_ip-bin
