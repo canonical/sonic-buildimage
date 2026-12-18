@@ -534,10 +534,17 @@ rockcraft **没有**一个指向自定义 chisel release 的配置字段——`s
 |---|---|---|
 | 派生配置文件 | `mutate:` 用 Starlark 模仿 postinst（26.04 上 9 个 SDF 这么做） | 写新 SDF 时照做 |
 | alternatives 符号链接 | 显式 `symlink:` 条目 | 统一用 gawk 即可绕开 |
-| ldconfig / `ld.so.cache` | 只提供工具不生成缓存 | **每容器抽查一次**，见下 |
+| ldconfig / `ld.so.cache` | 只提供工具不生成缓存 | **每容器抽查一次**；有 `find_library` 短名查库的必须生成，见下 |
 | pycache / binfmt | 完全不管 | 可选优化 |
 
-**`ld.so.cache`**：`ld.so` 的内建回退搜索路径含 `/lib/x86_64-linux-gnu`、`/usr/lib/x86_64-linux-gnu`、`/lib`、`/usr/lib`，而 SONiC 自建库全装在 `/usr/lib/x86_64-linux-gnu`。宿主机上用 `--inhibit-cache` 模拟缺失后 `python3 -c "import ssl"` 照常工作。**但这个测试是在宿主机做的，不是在切出来的 rootfs 里，也没覆盖 53 个自建包和 6 个第三方二进制**，所以按「每容器抽查一次」对待，不要当成已关闭的议题。会踩的情形是库装在非默认目录并依赖 `ld.so.conf.d`。
+**`ld.so.cache`**：`ld.so` 的内建回退搜索路径含 `/lib/x86_64-linux-gnu`、`/usr/lib/x86_64-linux-gnu`、`/lib`、`/usr/lib`，而 SONiC 自建库全装在 `/usr/lib/x86_64-linux-gnu`。宿主机上用 `--inhibit-cache` 模拟缺失后 `python3 -c "import ssl"` 照常工作。**但这个测试是在宿主机做的，不是在切出来的 rootfs 里，也没覆盖 53 个自建包和 6 个第三方二进制**，所以按「每容器抽查一次」对待，不要当成已关闭的议题。会踩的情形有两种：
+
+1. 库装在非默认目录，依赖 `ld.so.conf.d`。
+2. **Python 用 `ctypes.util.find_library("<短名>")` 查库**（2026-12-18 在 orchagent 实测）。上面的回退只对 `ld.so` 本身成立：按 `DT_NEEDED` 加载和 `ctypes.CDLL("libfoo.so.N")` 这类完整 soname 的 dlopen 都不需要缓存；`find_library` 在 Linux 上却只认 `/sbin/ldconfig -p` 的输出（读 `/etc/ld.so.cache`），另两条后备路径要 `gcc` 或 `ld`，rock 里都没有，于是返回 `None`。orchagent 的 scapy 编译 BPF 过滤条件时用 `find_library("pcap")` 找 libpcap（`scapy/libs/winpcapy.py`），DualToR 上的 `tunnel_packet_handler.py` 因此报 `libpcap is not available. Cannot compile filter !`，尽管 `libpcap.so.0.8` 就在 rootfs 里。
+
+   **检查**：在 rock 的 Python 代码（自建 wheel、PyPI 包、容器脚本）里 grep `find_library(`，只看按短名查、且所在代码路径在该容器里会运行的。`find_library("c")` 返回 `None` 后通常接 `CDLL(None)`，会拿到进程自身、碰巧可用，可以不管。2026-12 扫过一遍：只有 orchagent 的 scapy 命中；platform-monitor 的 PyPI `libpci` 写的是 `LoadLibrary("libpci.so.3")`，不受影响；PyPI 包的间接依赖没有逐个扫。
+
+   **修复**（PR #60 的 orchagent 配方）：slice 列表加 `libc-bin_ldconfig`，让运行时有 `/sbin/ldconfig`；在所有带库的 part 之后 prime 的那个 part 的 `override-prime` 里执行 `ldconfig -X -r ${CRAFT_PRIME}` 生成缓存。这一步等于补上 libc-bin 的 ldconfig trigger（`libc-bin.postinst` 的 `ldconfig -r "$DPKG_ROOT/"`）；`-X` 不动 slice 已经提供的 soname 链接，rootfs 只多出 `etc/ld.so.cache`。缓存是构建时快照，之后 prime 进来的库不在里面。
 
 **pycache**：任何 python deb 都不附带 `.pyc`，一个装好的系统上那几百个全是 postinst 现场生成的。切出来的 rootfs 没有字节码，解释器每次启动重新编译。这是性能问题不是正确性问题，在意就在构建步骤跑 `python3 -m compileall`。
 

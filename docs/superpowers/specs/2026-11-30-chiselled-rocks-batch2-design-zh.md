@@ -73,7 +73,7 @@
 
 **已核对的方法风险**：自建 deb 与 archive 包同名（libteam5、lldpd、frr、wpasupplicant、lm-sensors、libsensors5、isc-dhcp-relay、libyang3、socat）时，文件可能被误判为 archive 文件而漏掉起点。核对结果：这些同名 archive 包都不在候选集合里，`wpa_supplicant`、`lldpd`、`vtysh`、`dhcrelay`、`teamd`、`sensors` 都被当作起点分析了。
 
-**已知盲区**（每批开工时由 trace 补齐，第 6.4 节）：dlopen 或配置加载的插件（rsyslog 的 `omrelp`、frr 的 snmp 模块、pmon 运行期挂载的 vendor 插件）；maintainer script 生成的文件；“文件名出现在文本里”会把从不运行的程序也当成起点（例如 `orchagent`）。
+**已知盲区**（每批开工时由 trace 补齐，第 6.4 节）：dlopen 或配置加载的插件（rsyslog 的 `omrelp`、frr 的 snmp 模块、pmon 运行期挂载的 vendor 插件）；maintainer script 生成的文件；“文件名出现在文本里”会把从不运行的程序也当成起点（例如 `orchagent`）；Python 用 `ctypes.util.find_library("<短名>")` 查找的库：静态分析只看 `DT_NEEDED`，库在不在 rootfs 里也不决定成败，没有 `ld.so.cache` 和 `/sbin/ldconfig` 就找不到（蓝图 7.2）。这一类 trace 也补不齐：只在特定拓扑运行的代码（如 DualToR 的 `tunnel_packet_handler`）在 VS 和 dut2 上根本不跑。
 
 ### 4.2 关键发现：libprotobuf32t64
 
@@ -191,8 +191,9 @@
 1. 基线先行：dut2 与 VS 上冷启动、`config reload`、warm reboot、容器重启四条路径。
 2. 依赖识别：静态 ∪ dut2 trace ∪ VS trace。第 4 节的校准报告是起点，不是结论。trace 脚本在第一批 commit `76157abbb` 的 `scripts/rock-deps/`，后来从仓库删掉了。这个 commit 只在本机分支 `backup/chiselled-rocks-pre-rewrite` 上，远端没有；需要时从本机取回（`git show 76157abbb:scripts/rock-deps/<file>`）。
 3. 测试框架依赖：sonic-mgmt 测试在这些容器里 `docker exec` 执行的命令也算消费者（第一批设计 6.2 “测试框架依赖”），开工时按容器 grep 一遍 sonic-mgmt。
-4. 配方：`base: bare`，`slices-interim` 加注释掉的 `ubuntu-slices`，建用户改成 `-R ${CRAFT_PRIME}` 的写法，删掉 python3-venv。
-5. 验证：第一批设计 6.7 的 1–8 步。syncd-brcm 只在 broadcom 上验证。
+4. `find_library` 检查：在 rock 的 Python 代码（自建 wheel、PyPI 包、容器脚本）里 grep `find_library(`。命中按短名查库、且代码路径在该容器里会运行的，就在配方里加 `libc-bin_ldconfig`，并在 `override-prime` 里执行 `ldconfig -X -r ${CRAFT_PRIME}`；判定方法和修复写法见蓝图 7.2。
+5. 配方：`base: bare`，`slices-interim` 加注释掉的 `ubuntu-slices`，建用户改成 `-R ${CRAFT_PRIME}` 的写法，删掉 python3-venv。
+6. 验证：第一批设计 6.7 的 1–8 步。syncd-brcm 只在 broadcom 上验证。
 
 ### 6.5 deb 自建用户换成 `_daemon_`
 
