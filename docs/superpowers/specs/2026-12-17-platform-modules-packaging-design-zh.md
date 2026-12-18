@@ -15,7 +15,7 @@ Canonical ToR Networking 团队在 Ubuntu 26.04（Resolute）上同时交付两�
 
 本设计承接 [2026-12-15-nos-ppa-repo-maintenance-design-zh.md](2026-12-15-nos-ppa-repo-maintenance-design-zh.md) 的类别一规范（GitHub `canonical/` 公开仓 → Launchpad Code Import → Launchpad Recipe `build_daily = False`、`{debversion}`），目标如下：
 
-1. 建立按**厂商 + ASIC 芯片族**划分的独立团队仓库体系，作为 Ubuntu NOS 与 Ubuntu-SONiC 的唯一源码与二进制真源。
+1. 平台模块按**厂商 + ASIC 芯片族**分仓，所有厂商的设备数据统一由一个独立仓库维护。Ubuntu NOS 与 Ubuntu-SONiC 共享这两类源码和发布包。
 2. 为有 SONiC 上游历史的平台（Dell）建立保留上游 git 历史的自动化镜像同步机制，同时消除 `canonical/sonic-buildimage` 树内分叉与上游同步冲突。
 3. 为 Asterfusion AC5X 建立驱动合一、多二进制包分层的打包结构，同时满足 Ubuntu NOS 一键 `apt install` 与 Ubuntu-SONiC 的 `INSTALLS` / `LAZY_INSTALLS` 分层约束。
 4. 建立零重基建的本地开发联调闭环，将日常迭代压在秒级至分钟级，仅在定版发布时触发一次 Launchpad 构建。
@@ -25,17 +25,18 @@ Canonical ToR Networking 团队在 Ubuntu 26.04（Resolute）上同时交付两�
 
 ## 2. 仓库划分与命名规范
 
-### 2.1 分仓原则：一仓对应一个 `(厂商, ASIC 系列)`
+### 2.1 平台模块与设备数据的仓库边界
 
-仓库与 Debian 源码包按 **厂商 + ASIC 系列** 划分，严格对应 SONiC 上游的二维目录模型 `platform/<asic>/sonic-platform-modules-<vendor>`：
+平台模块仓库及其 Debian 源码包按 **厂商 + ASIC 系列** 划分，对应上游 `platform/<asic>/sonic-platform-modules-<vendor>`。设备数据仓库覆盖完整的 `device/` 子树，包括各厂商目录、`common/` 和 `virtual/`。
 
 | 仓库名（GitHub `canonical/`） | 源码包名 | 目标架构 | 覆盖机型 | 源码来源 |
 |---|---|---|---|---|
+| `canonical/device-data`（暂定名） | `device-data`（拟沿用） | `all` | 全部厂商、共享配置与 VS | 从 `sonic-net/sonic-buildimage` 提取完整 `device/` 历史，整合 `henrymao-zz/device-data` 的下游配置 |
 | `canonical/platform-modules-dell-broadcom` | `platform-modules-dell-broadcom` | `amd64` | Dell 18 款 Broadcom 交换机 | 从 `sonic-net/sonic-buildimage` 子树镜像同步（取代 `henrymao-zz/platform-modules`） |
 | `canonical/platform-modules-asterfusion-ac5x` | `platform-modules-asterfusion-ac5x` | `arm64` | Asterfusion CX204Y-48GT / 24GT（Marvell AC5X） | 团队自维护（重命名/重整现有 `canonical/asterfusion-platform-modules`） |
 | `canonical/platform-modules-asterfusion-teralynx`（预留） | `platform-modules-asterfusion-teralynx` | `amd64` | Asterfusion CX864E 等 Teralynx 机型 | 团队自维护（按需新建） |
 
-### 2.2 为什么不跨厂商合并，也不跨 ASIC 合并
+### 2.2 平台模块按厂商与 ASIC 分仓的原因
 
 - **不跨厂商合进同一个源码包**：
   - 架构正交（Dell 全 `amd64`、CX204Y 全 `arm64`），合在一个 `debian/control` 会导致任一厂商改动触发全架构重编与版本号联动，`Build-Depends: linux-headers-<KVER>` 也会锁死所有厂商的内核升级节奏。
@@ -54,10 +55,15 @@ flowchart LR
     DELL_UP -->|PR merge| DELL_UB["ubuntu/resolute<br/>3.0 (native)"]
     DELL_UB --> LP_DELL["LP Code Import + Recipe<br/>build_daily=False, {debversion}"]
 
+    UP -->|filter-repo device/| DATA_UP["canonical/device-data<br/>upstream/202605 (read-only)"]
+    DATA_UP -->|PR merge| DATA_UB["ubuntu/resolute<br/>Architecture: all"]
+    DATA_UB --> LP_DATA["LP Code Import + Recipe"]
+
     AF_MAIN["canonical/platform-modules-asterfusion-ac5x<br/>main (3.0 native)<br/>unified x204y-cpld + mvcpss + dtb + userspace"] --> LP_AF["LP Code Import + Recipe<br/>build_daily=False, {debversion}"]
 
     LP_DELL --> PPA["ppa:tor-networking-team/nos"]
     LP_AF --> PPA
+    LP_DATA --> PPA
 
     PPA -->|"apt install"| UNOS["Ubuntu NOS<br/>(switchdevd)"]
     PPA -->|"SONIC_ONLINE_DEBS<br/>(INSTALLS + LAZY_INSTALLS)"| SONIC["Ubuntu-SONiC<br/>(canonical/sonic-buildimage)"]
@@ -65,11 +71,11 @@ flowchart LR
 
 ---
 
-## 3. Dell（`platform-modules-dell-broadcom`）：上游同步与 `3.0 (native)` 改造
+## 3. Dell 平台模块与设备数据的上游同步和打包
 
 ### 3.1 双分支模型与 GHA 确定性子树同步
 
-仓库维护两条受保护长期分支：
+Dell 平台模块仓和设备数据仓各维护两条受保护的长期分支。以下脚本以 Dell 为例。
 
 - `upstream/202605`：**只读上游镜像分支**。通过 GitHub Branch Protection 禁止人工 push 与 force-push，仅由同步 workflow 以 fast-forward 方式推进。
 - `ubuntu/resolute`：**Ubuntu 打包分支**。基于 `upstream/202605` 切出，所有 Ubuntu / Linux 7.0 适配以普通 git commit 维护；上游更新后通过 PR 执行 `git merge upstream/202605`。
@@ -143,6 +149,20 @@ git push target "refs/heads/${BRANCH}:refs/heads/${MIRROR_BRANCH}"
    ```
 4. **同步审计项**：月度 `sonic-upstream-sync` 时检查上游 `platform-modules-dell.mk` 是否新增机型，按需补入 `platform-modules-dell-ppa.mk`。
 
+### 3.4 全量设备数据与 Dell 平台模块在阶段 2 并行迁移
+
+设备数据仓暂定名为 `canonical/device-data`。复用第 3.1 节的同步流程，设置 `SUBDIR=device` 并将同步目标指向该仓。`upstream/202605` 仅快进同步完整子树历史。通过 PR 将上游更新合入 `ubuntu/resolute`，在该分支维护根目录 `debian/`、打包工具与下游配置。保留厂商目录和指向 `common/` 的符号链接，打包时再展开链接、去掉厂商层级。这样同一份共享配置可以供多个平台引用。
+
+以 `202605` 为基线，对照 `202605_resolute`、CX204Y 支持分支和 `henrymao-zz/device-data`，保留两条产品线各自的有效配置。Dell 覆盖 18 款平台，包含 S5232F、S5248F 的动态端口拆分配置和 8 份 TD3 配置中的 `l3_ecmp_levels=2` 修复。
+
+**CX204Y-48GT 和 CX204Y-24GT 的全部设备数据在阶段 2 迁移。** 在 `ubuntu/resolute` 分支整合 `device/asterfusion/` 下两个平台目录的完整内容，涵盖 HwSKU、端口、缓冲区、QoS、`sai.profile`、`profile.ini`、ASK/SAI XML 及配套 `.md5` 签名，以及 `installer.conf`、`platform_asic`、EEPROM 插件等平台文件。以两款机型现有的 48 个文件为核对基线，逐项验证安装路径、内容和权限。AC5X 三包继续提供内核模块、DTB、初始化服务和 `sonic_platform` wheel。Marvell 的 `mrvllibsai` 仍由官方提供。
+
+目标是通过 `nos` PPA 交付一个 `Architecture: all` 的全量数据包。Ubuntu NOS 通过 APT 安装，Ubuntu-SONiC 在镜像构建期预装，两者都使用 `/usr/share/sonic/device/<platform>/`。阶段 2 需验证以下三项。
+
+- `src/sonic-device-data/` 位于提取范围之外。将所需 VS HwSKU 生成逻辑与校验工具纳入打包流程，保留 `lanemap.ini`、`coreportindexmap.ini`、VS profile 和 arm64 VS 硬链接。核对校验脚本对 `platform/` 的依赖，以及 VPP 和 Mellanox SIMX 的构建差异。
+- `build_image.sh` 直接读取 `installer.conf` 和 `platform_asic`。确保 ONIE 安装器与镜像中的设备数据来自同一版本，同时检查 `docker-sonic-mgmt` 的打包依赖。
+- 验证 Ubuntu NOS 的 `device-data` 升级和 Ubuntu-SONiC 的 `sonic-device-data` 替换路径。两包有大量同名文件，切换后同一文件只由一个包管理。两条产品线验证通过后，`202605_resolute` 树内的 `device/` 与上游保持一致，后续板级差异由独立仓库维护。
+
 ---
 
 ## 4. Asterfusion AC5X（`platform-modules-asterfusion-ac5x`）：驱动合一与多二进制包设计
@@ -179,7 +199,7 @@ git push target "refs/heads/${BRANCH}:refs/heads/${MIRROR_BRANCH}"
 
 - `platform/marvell-prestera/platform-asterfusion.mk` 通过 `SONIC_ONLINE_DEBS` 拉取上述 3 个包：前两个加入 `$(SONIC_ONE_IMAGE)_INSTALLS`，单个用户态包 `platform-modules-asterfusion-cx204y` 通过多值 `_PLATFORM`（`arm64-asterfusion_cx204y_48gt_d-r0 arm64-asterfusion_cx204y_24gt_c-r0`）加入 `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS`（`slave.mk:1669` 与 `sonic_debian_extension.j2:861-880` 原生支持单 `.deb` 拷入 `platform/common/` 并为多平台建软链，参见 `platform/broadcom/platform-modules-arista.mk:19` 的 `sonic-platform-arista-all`）。配套的 `platform-asterfusion.dep` 需对各包声明 `_CACHE_MODE := GIT_CONTENT_SHA`（且不设 `SPATH`），以确保 `slave.mk` 正确触发在线下载规则。
 - `sonic-buildimage/.gitignore` 补充 `local-debs/` 条目，避免闭环 B 的本地测试包污染工作树。
-- `sonic-buildimage` 仅保留 `device/asterfusion/` 下的 SKU/端口/SAI 配置文件，不再在树内重复维护 `sonic-platform-asterfusion/` 源码。
+- 阶段 1 仅切换 AC5X 三个包，移除重复的 `sonic-platform-asterfusion/` 源码。两条产品线沿用各自现有的设备数据来源，直到阶段 2 统一迁移 CX204Y-48GT 和 CX204Y-24GT 的完整平台目录（见第 3.4 节）。
 - **零中断过渡**：切换完成前保留 `nos` PPA 内既有的 `asterfusion-cx204y-modules`（`1.0.3`）与 `sonic-dell-platform-modules`（`2.0-8~...`），待 Ubuntu-SONiC 与 Ubuntu NOS 均完成新包迁移并验证通过后再清理旧包。
 
 ---
@@ -238,9 +258,9 @@ ASTERFUSION_AC5X_VER     ?= 2.0.0~ubuntu26.04.1
   - 在 `canonical/sonic-buildimage` 提 1 行 bump PR 过正式 CI。
   - *紧急逃生门*：若 Code Import 故障或急需热修，因采用 `3.0 (native)`，可本地 `dpkg-buildpackage -S && debsign && dput ppa:tor-networking-team/nos *.changes` 跳过前两步直进 buildd（同步推送对应 git tag，且下次切回 Recipe 时递增版本号以遵守 `X~ubuntu26.04.1 < X` 比较规则）。
 
-### 5.4 工具脚本归属：`canonical/ubuntu-sonic-skills`
+### 5.4 工具脚本归属：`canonical/networking-skills`
 
-上述本地联调与 Launchpad 触发小脚本不放入任何公开平台仓或 `sonic-buildimage`，统一作为新 skill（例如 `nos-platform-modules`）合入团队内部仓 `canonical/ubuntu-sonic-skills`，复用其 `make check` 校验与跨 agent / 独立 Python CLI 分发机制：
+上述本地联调与 Launchpad 触发小脚本不放入任何公开平台仓或 `sonic-buildimage`，统一作为新 skill（例如 `nos-platform-modules`）合入团队内部仓 `canonical/networking-skills`，复用其 `make check` 校验与跨 agent / 独立 Python CLI 分发机制：
 
 1. **本地联调助手**：容器增量构建 `.deb` → 复制到 `local-debs/` → 切换/恢复 `rules/config.user` 覆写块并清理旧缓存目标。
 2. **`lp-release` 发版监控脚本**：基于 `launchpadlib` 串联 `requestImport`、`requestBuilds`、队列进度打印与 HTTP 200 发布等待。
@@ -320,15 +340,17 @@ Dell 与 Asterfusion CX204Y 在双产品线共享用户态包时的 9 项冲突�
 1. **阶段 0：对齐整体设计**
    - 团队评审本设计文档，对齐整体架构边界：按 `(Vendor, ASIC)` 拆分仓库、分支管理模型（`upstream/202605` + `ubuntu/resolute` / `main`）、`3.0 (native)` 与上游代码同步策略、本地联调与 `nos` PPA 发版策略，以及第 6 节冲突决议（仅剩 Dell 侧 `#3`/`#7` 两项 Ubuntu NOS 细节在阶段 2 最终确认）。
    - 向 Canonical 内部提单申请调高 `ppa:tor-networking-team/nos` 的 `relative_build_score`。
-2. **阶段 1：完成 `platform-modules-asterfusion-ac5x` 迁移**
+2. **阶段 1：迁移 CX204Y 的 AC5X 平台模块三包**
    - 将现有 `canonical/asterfusion-platform-modules` 重命名/重整为 `canonical/platform-modules-asterfusion-ac5x`（更新 LP Code Import URL 与 Recipe）。
    - 落地 `x204y-cpld.ko` 单驱动合一（`ports=48|24` + 标准 hwmon ABI）、3 个二进制包拆分（单用户态包 `platform-modules-asterfusion-cx204y`，运行时由 ONIE EEPROM 自动识别 48GT/24GT）与第 6 节决议（`#1–#6, #8, #9`）；在 CX204Y-48GT 与 CX204Y-24GT 两台真机上完成硬件回归与 Ubuntu NOS / Ubuntu-SONiC 双线验证。
    - 更新 CX204Y PR 栈：通过 `SONIC_ONLINE_DEBS`（含 `platform-asterfusion.dep`）消费上述 3 个包（`platform-modules-asterfusion-cx204y` 经多值 `_PLATFORM` 映射两机型），在 `.gitignore` 补入 `local-debs/`，移除树内重复的 `sonic-platform-asterfusion/` 源码。
-3. **阶段 2：完成 `platform-modules-dell-broadcom` 迁移**
+3. **阶段 2：并行迁移 Dell 平台模块和全量设备数据**
+   - 按第 3.4 节为完整 `device/` 子树建立独立仓库，配置定期上游同步、Launchpad Code Import 和 Recipe。
+   - **迁移 CX204Y-48GT 和 CX204Y-24GT 的全部设备数据**，与 Dell 及其他厂商的数据一起发布。验证 Ubuntu NOS 升级、Ubuntu-SONiC 镜像构建、VS 配置生成和 ONIE 安装器取数，并确认两个 HwSKU 的 `syncd` 均能读取配套的 SAI 配置。
    - 与 Ubuntu NOS 维护者最终确认第 6 节 Dell 侧两项待确认细节（`#3` PPA 对 `/usr/local/` 的验收策略、`#7` `n3248te` 在 Ubuntu NOS 上的 `fancontrol` 启用方式）。
-   - 用第 3.1 节脚本建仓并保护 `upstream/202605` 分支，配置定期同步 GHA。
+   - 用第 3.1 节脚本建立 `canonical/platform-modules-dell-broadcom` 并保护 `upstream/202605` 分支，配置定期同步 GHA。
    - 创建 `ubuntu/resolute` 分支，按 `3.0 (native)` 合入 `202605_resolute` 与 `henrymao-zz/platform-modules` 的有效修复并落实第 6 节决议（`#1–#4, #6–#9`），接入 `~tor-networking-team` LP Code Import + Recipe 发布首版。
    - 在 Ubuntu NOS 与 Ubuntu-SONiC 上验证新包通过后，向 `canonical/sonic-buildimage` 提 PR：新增 `platform-modules-dell-ppa.mk`、在 `rules.mk` 切换 `BLDENV=resolute`，并将树内 `sonic-platform-modules-dell/` 还原为与上游 0 diff。
 4. **阶段 3：收尾与工具沉淀**
-   - 在 `canonical/ubuntu-sonic-skills` 中新增 `nos-platform-modules` skill 及本地联调 / `lp-release` / 紧急 `dput` 辅助脚本。
+   - 在 `canonical/networking-skills` 中新增 `nos-platform-modules` skill 及本地联调 / `lp-release` / 紧急 `dput` 辅助脚本。
    - 更新 `ppa:tor-networking-team/nos` 页面顶部的源码仓索引表；确认存量消费完全切换后，归档个人仓 `henrymao-zz/platform-modules` 与旧版 PPA 包。

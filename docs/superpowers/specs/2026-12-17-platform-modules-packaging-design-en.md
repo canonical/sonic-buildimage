@@ -15,7 +15,7 @@ Current platform module maintenance has three structural issues:
 
 Building on Tier 1 of [2026-12-15-nos-ppa-repo-maintenance-design-en.md](2026-12-15-nos-ppa-repo-maintenance-design-en.md) (public `canonical/` GitHub repo → Launchpad Code Import → Launchpad Recipe with `build_daily = False` and `{debversion}`), this design aims to:
 
-1. Establish team-owned repositories scoped by **(Vendor, ASIC family)** as the single source of truth for both Ubuntu NOS and Ubuntu-SONiC.
+1. Maintain platform modules by **vendor and ASIC family** and all device data in one separate repository. Ubuntu NOS and Ubuntu-SONiC share the sources and packages for both.
 2. Preserve upstream SONiC git history for upstream-sourced vendor modules (Dell) via automated fast-forward subtree mirroring, while eliminating in-tree divergence and upstream merge conflicts in `canonical/sonic-buildimage`.
 3. Structure Asterfusion AC5X with a unified CPLD kernel driver and clean multi-binary packaging that satisfies both Ubuntu NOS `apt install` and Ubuntu-SONiC `INSTALLS` / `LAZY_INSTALLS` constraints.
 4. Provide a lightweight, zero-heavy-infra local development loop (seconds to minutes) so Launchpad is invoked only once at release time.
@@ -25,17 +25,18 @@ Building on Tier 1 of [2026-12-15-nos-ppa-repo-maintenance-design-en.md](2026-12
 
 ## 2. Repository Boundaries & Naming Convention
 
-### 2.1 Scoping Rule: One Repository per `(Vendor, ASIC Family)`
+### 2.1 Repository boundaries for platform modules and device data
 
-Each GitHub repository and Debian source package maps 1:1 to a **(Vendor, ASIC family)** pair, mirroring upstream SONiC's two-dimensional `platform/<asic>/sonic-platform-modules-<vendor>` layout:
+Each platform module repository and Debian source package covers one **vendor and ASIC family**, following `platform/<asic>/sonic-platform-modules-<vendor>` upstream. The device data repository covers the entire `device/` subtree, including every vendor, `common/` and `virtual/`.
 
 | GitHub Repository (`canonical/`) | Debian Source Package | Target Arch | Covered Hardware | Source Provenance |
 |---|---|---|---|---|
+| `canonical/device-data` (proposed) | `device-data` (proposed) | `all` | All vendors, shared profiles and VS | Extract the full `device/` history from `sonic-net/sonic-buildimage` and integrate downstream data from `henrymao-zz/device-data` |
 | `canonical/platform-modules-dell-broadcom` | `platform-modules-dell-broadcom` | `amd64` | 18 Dell Broadcom switch models | Automated subtree mirror from `sonic-net/sonic-buildimage` (replaces `henrymao-zz/platform-modules`) |
 | `canonical/platform-modules-asterfusion-ac5x` | `platform-modules-asterfusion-ac5x` | `arm64` | Asterfusion CX204Y-48GT / 24GT (Marvell AC5X) | Team-maintained (renames/restructures `canonical/asterfusion-platform-modules`) |
 | `canonical/platform-modules-asterfusion-teralynx` (reserved) | `platform-modules-asterfusion-teralynx` | `amd64` | Asterfusion CX864E and future Teralynx boards | Team-maintained (created on demand) |
 
-### 2.2 Rationale Against Multi-Vendor or Cross-ASIC Consolidation
+### 2.2 Why platform modules are scoped by vendor and ASIC family
 
 - **No multi-vendor source packages**:
   - Architectures are orthogonal (Dell is `amd64`, CX204Y is `arm64`). Merging them under one `debian/control` couples version bumps and rebuilds across unrelated vendors and locks all vendors onto a single `Build-Depends: linux-headers-<KVER>` kernel ABI timeline.
@@ -54,10 +55,15 @@ flowchart LR
     DELL_UP -->|PR merge| DELL_UB["ubuntu/resolute<br/>3.0 (native)"]
     DELL_UB --> LP_DELL["LP Code Import + Recipe<br/>build_daily=False, {debversion}"]
 
+    UP -->|filter-repo device/| DATA_UP["canonical/device-data<br/>upstream/202605 (read-only)"]
+    DATA_UP -->|PR merge| DATA_UB["ubuntu/resolute<br/>Architecture: all"]
+    DATA_UB --> LP_DATA["LP Code Import + Recipe"]
+
     AF_MAIN["canonical/platform-modules-asterfusion-ac5x<br/>main (3.0 native)<br/>unified x204y-cpld + mvcpss + dtb + userspace"] --> LP_AF["LP Code Import + Recipe<br/>build_daily=False, {debversion}"]
 
     LP_DELL --> PPA["ppa:tor-networking-team/nos"]
     LP_AF --> PPA
+    LP_DATA --> PPA
 
     PPA -->|"apt install"| UNOS["Ubuntu NOS<br/>(switchdevd)"]
     PPA -->|"SONIC_ONLINE_DEBS<br/>(INSTALLS + LAZY_INSTALLS)"| SONIC["Ubuntu-SONiC<br/>(canonical/sonic-buildimage)"]
@@ -65,11 +71,11 @@ flowchart LR
 
 ---
 
-## 3. Dell (`platform-modules-dell-broadcom`): Upstream Sync & `3.0 (native)` Migration
+## 3. Upstream sync and packaging for Dell platform modules and device data
 
 ### 3.1 Dual-Branch Model & Deterministic GHA Subtree Mirroring
 
-The repository maintains two protected long-lived branches:
+The Dell platform module and device data repositories each maintain two protected long-lived branches. The script below uses Dell as the example.
 
 - `upstream/202605`: **read-only upstream mirror branch**. Protected against manual pushes and force-pushes; advanced strictly via fast-forward by the sync workflow.
 - `ubuntu/resolute`: **Ubuntu packaging branch**. Branched from `upstream/202605`, holding Ubuntu and Linux 7.0 adaptations as regular git commits; updated by merging `upstream/202605` via PR.
@@ -143,6 +149,20 @@ To **reduce** `sonic-upstream-sync` merge conflicts after moving Dell to the `no
    ```
 4. **Sync audit note**: during monthly `sonic-upstream-sync`, check if upstream added a new Dell SKU to `platform-modules-dell.mk` and mirror it into `platform-modules-dell-ppa.mk` if needed.
 
+### 3.4 Migrate all device data alongside Dell platform modules in Phase 2
+
+Use the workflow in Section 3.1 with `SUBDIR=device` and a separate target repository, provisionally `canonical/device-data`. Advance `upstream/202605` by fast-forward only, preserving the full subtree history. Merge upstream updates into `ubuntu/resolute` by PR. Keep the root `debian/` directory, packaging tools and downstream configurations on that branch. Preserve the vendor directories and symbolic links to `common/` in Git. Dereference links and flatten the vendor level when building the package so multiple platforms can share a single source profile.
+
+Start from `202605` and compare against `202605_resolute`, the CX204Y support branch and `henrymao-zz/device-data` to retain valid configurations from each product. Cover all 18 Dell platforms, including S5232F and S5248F dynamic port breakout and the `l3_ecmp_levels=2` fix in eight TD3 configurations.
+
+**Phase 2 covers all device data for both the CX204Y-48GT and the CX204Y-24GT.** Integrate the complete contents of both platform directories under `device/asterfusion/` on the `ubuntu/resolute` branch. These include HwSKU, port, buffer and QoS data, `sai.profile`, `profile.ini`, ASK/SAI XML and matching `.md5` signatures, and platform files such as `installer.conf`, `platform_asic` and the EEPROM plugin. Use the 48 existing files across both models as a baseline to verify installed paths, contents and permissions. The three AC5X packages continue to supply the kernel modules, DTB, initialisation service and `sonic_platform` wheel. Marvell continues to supply `mrvllibsai`.
+
+The goal is one `Architecture: all` package from the `nos` PPA. Ubuntu NOS installs it via APT and Ubuntu-SONiC installs it at image build time. Both use `/usr/share/sonic/device/<platform>/`. Verify the following in Phase 2.
+
+- `src/sonic-device-data/` lies outside the extracted subtree. Include the required VS HwSKU generator and validators in the packaging workflow. Preserve `lanemap.ini`, `coreportindexmap.ini`, VS profiles and the arm64 VS hard links. Check the validators’ dependencies on `platform/` and the build differences for VPP and Mellanox SIMX.
+- `build_image.sh` reads `installer.conf` and `platform_asic` directly. Use the same data version for the ONIE installer and the image, and check the `docker-sonic-mgmt` package dependency.
+- Verify upgrades of `device-data` on Ubuntu NOS and replacement of `sonic-device-data` on Ubuntu-SONiC. The packages share many paths, so each file must have a single owner after cutover. Once both products pass validation, keep `device/` in `202605_resolute` aligned with upstream and maintain downstream board changes in the separate repository.
+
 ---
 
 ## 4. Asterfusion AC5X (`platform-modules-asterfusion-ac5x`): Unified Driver & Multi-Binary Packaging
@@ -179,7 +199,7 @@ One source package (`platform-modules-asterfusion-ac5x`) builds three cleanly la
 
 - `platform/marvell-prestera/platform-asterfusion.mk` fetches all three packages via `SONIC_ONLINE_DEBS`, adding modules + DTB to `$(SONIC_ONE_IMAGE)_INSTALLS` and the single board package `platform-modules-asterfusion-cx204y` (with multi-value `_PLATFORM = arm64-asterfusion_cx204y_48gt_d-r0 arm64-asterfusion_cx204y_24gt_c-r0`) to `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS` (`slave.mk:1669` and `sonic_debian_extension.j2:861-880` natively stage one `.deb` into `platform/common/` and symlink it into each platform directory; see `sonic-platform-arista-all` in `platform/broadcom/platform-modules-arista.mk:19`). The companion `platform-asterfusion.dep` must declare `_CACHE_MODE := GIT_CONTENT_SHA` (without `SPATH`) for each deb so `slave.mk` triggers online download rules cleanly.
 - Add `local-debs/` to `sonic-buildimage/.gitignore` so Loop B override packages never dirty the working tree.
-- `canonical/sonic-buildimage` retains only `device/asterfusion/` SKU/port/SAI data in-tree and drops the duplicated `sonic-platform-asterfusion/` source tree from the CX204Y PR stack.
+- In Phase 1, switch to the three AC5X packages and remove the duplicated `sonic-platform-asterfusion/` source tree. Both products keep their existing device data sources until Phase 2 migrates the complete CX204Y-48GT and CX204Y-24GT platform directories (Section 3.4).
 - **Zero-disruption cutover**: keep existing `asterfusion-cx204y-modules` (`1.0.3`) and `sonic-dell-platform-modules` (`2.0-8~...`) published in `nos` PPA until both product lines have migrated and verified the new packages.
 
 ---
@@ -238,9 +258,9 @@ All PPA packages set `$(deb)_SKIP_VERSION = y` so `curl` at `slave.mk:755` bypas
   - Open a 1-line version bump PR in `canonical/sonic-buildimage` for green public CI.
   - *Emergency escape hatch*: if Code Import stalls during a hotfix, `3.0 (native)` allows local `dpkg-buildpackage -S && debsign && dput ppa:tor-networking-team/nos *.changes` directly into buildd (push the matching commit/tag to GitHub and increment `debian/changelog` above it on the next Recipe build per `X~ubuntu26.04.1 < X`).
 
-### 5.4 Helper Tooling Location: `canonical/ubuntu-sonic-skills`
+### 5.4 Helper Tooling Location: `canonical/networking-skills`
 
-Keep all local-iteration and Launchpad-trigger scripts out of public `platform-modules-*` repos and `sonic-buildimage`. Package them as a focused skill (e.g., `nos-platform-modules`) inside internal `canonical/ubuntu-sonic-skills` so both agents and engineers via plain Python CLI share deterministic tooling:
+Keep all local-iteration and Launchpad-trigger scripts out of public `platform-modules-*` repos and `sonic-buildimage`. Package them as a focused skill (e.g., `nos-platform-modules`) inside internal `canonical/networking-skills` so both agents and engineers via plain Python CLI share deterministic tooling:
 
 1. **Local dev helper**: incremental container `.deb` build → stage into `local-debs/` → toggle/restore `rules/config.user` override block (with `rcache`) and clean stale deb targets.
 2. **`lp-release` helper**: `launchpadlib` driver for `requestImport()`, `requestBuilds()`, queue status logging, and HTTP 200 publication wait.
@@ -320,15 +340,17 @@ Execute in four dependency-ordered phases with zero disruption to active builds 
 1. **Phase 0 — Overall Design Alignment**
    - Review this specification and align on the overall architecture: `(Vendor, ASIC)` repository split, branch management (`upstream/202605` + `ubuntu/resolute` / `main`), `3.0 (native)` & upstream sync strategy, local iteration / `nos` PPA release strategy, and Section 6 conflict resolutions (leaving only the two Dell-specific Ubuntu NOS confirmations `#3`/`#7` for Phase 2).
    - File an internal ticket to raise `relative_build_score` on `ppa:tor-networking-team/nos`.
-2. **Phase 1 — Migrate `canonical/platform-modules-asterfusion-ac5x`**
+2. **Phase 1 — Migrate the three AC5X platform packages for CX204Y**
    - Rename/rebuild `canonical/asterfusion-platform-modules` as `canonical/platform-modules-asterfusion-ac5x` (update LP Code Import URL and Recipe).
    - Land unified `x204y-cpld.ko` (`ports=48|24` + standard hwmon ABI), the 3-package split (single userspace package `platform-modules-asterfusion-cx204y` auto-detecting 48GT/24GT at runtime from ONIE EEPROM), and Section 6 resolutions (`#1–#6, #8, #9`); validate on both CX204Y-48GT and CX204Y-24GT units under Ubuntu NOS and Ubuntu-SONiC.
    - Update the CX204Y PR stack to consume all 3 packages via `SONIC_ONLINE_DEBS` (with `platform-asterfusion.dep` and multi-value `_PLATFORM` mapping both boards to `platform-modules-asterfusion-cx204y`), add `local-debs/` to `.gitignore`, and drop the in-tree `sonic-platform-asterfusion/` source tree.
-3. **Phase 2 — Migrate `canonical/platform-modules-dell-broadcom`**
+3. **Phase 2 — Migrate Dell platform modules and all device data in parallel**
+   - Follow Section 3.4 to extract the entire `device/` subtree into its own repository. Configure scheduled upstream sync, Launchpad Code Import and a recipe.
+   - **Migrate all device data for the CX204Y-48GT and CX204Y-24GT** and publish it alongside data for Dell and other vendors. Verify Ubuntu NOS upgrades, Ubuntu-SONiC image builds, VS profile generation and ONIE installer inputs. Confirm that `syncd` can read the matching SAI configuration for each HwSKU.
    - Finalize the two remaining Dell-side Ubuntu NOS confirmations with Ubuntu NOS maintainers (`#3` PPA acceptance of `/usr/local/`, `#7` `n3248te` Ubuntu NOS `fancontrol` activation hook).
-   - Initialize the repo via Section 3.1, protect `upstream/202605`, and enable the scheduled GHA sync workflow.
+   - Initialize `canonical/platform-modules-dell-broadcom` via Section 3.1, protect `upstream/202605`, and enable the scheduled GHA sync workflow.
    - Create `ubuntu/resolute` (`3.0 (native)`), merge all valid fixes from `202605_resolute` and `henrymao-zz/platform-modules` plus Section 6 resolutions (`#1–#4, #6–#9`), wire `~tor-networking-team` LP Code Import + Recipe, and publish to `nos` PPA.
    - Validate on Ubuntu NOS and Ubuntu-SONiC, then land the `canonical/sonic-buildimage` PR adding `platform-modules-dell-ppa.mk`, switching `rules.mk` under `BLDENV=resolute`, and reverting in-tree `sonic-platform-modules-dell/` to 0 diff against upstream.
 4. **Phase 3 — Wrap-up & Legacy Cleanup**
-   - Add the `nos-platform-modules` skill and CLI helpers to `canonical/ubuntu-sonic-skills`.
+   - Add the `nos-platform-modules` skill and CLI helpers to `canonical/networking-skills`.
    - Update the `ppa:tor-networking-team/nos` Description index; once cutover is verified, archive `henrymao-zz/platform-modules` and supersede legacy PPA packages.
