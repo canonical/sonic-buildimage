@@ -153,7 +153,7 @@ git push target "refs/heads/${BRANCH}:refs/heads/${MIRROR_BRANCH}"
 
 现有 `x204y-48gt.c` 与 `x204y-24gt.c` 各 707 行，实测仅在端口起始偏移（`49` vs `25`）、sysfs 属性组前缀（`X204Y_{48,24}GT_*`）和驱动名称上有少量差异。将其合并为单一驱动 `x204y-cpld.ko`：
 
-- **板型识别**：对照厂商 `device.py`、24GT 实机寄存器转储及 48GT 实机读数确认，CPLD 寄存器 `0x22`（`device_type`）实际为软件写入的 PoE 功率档位（`0`=非 PoE、`1`=370W、`2`=740W），非 PoE 版 48GT 与 24GT 均读出 `0`，无法用于硬件自动识别。因此 `x204y-cpld.ko` 通过只读模块参数 `ports` 区分板型（默认 `48`，仅接受 `48` 或 `24`，非法值返回 `-EINVAL`），由各板型 `cx204y-init` 传入对应参数加载。
+- **板型识别**：对照厂商 `device.py`、24GT 实机寄存器转储及 48GT 实机读数确认，CPLD 寄存器 `0x22`（`device_type`）实际为软件写入的 PoE 功率档位（`0`=非 PoE、`1`=370W、`2`=740W），非 PoE 版 48GT 与 24GT 均读出 `0`，无法在内核驱动内靠 CPLD 自动识别。因此 `x204y-cpld.ko` 通过只读模块参数 `ports` 区分板型（默认 `48`，仅接受 `48` 或 `24`，非法值返回 `-EINVAL`）；而在用户态侧，由于 `at24` 驱动在加载 `x204y-cpld.ko` 前已由 DTB 绑定 `7-0050/eeprom`，统一的 `cx204y-init` 在运行时直接解析 ONIE EEPROM TLV `0x21`（`CX204Y-48GT-M-S` / `CX204Y-24GT-M-S`）或 `0x28`（平台名）自动判定 `48` 或 `24`（支持 `/etc/default/cx204y` 手工覆写）并传给 `modprobe x204y-cpld ports=...`，零 SONiC 依赖，Ubuntu NOS 与 Ubuntu-SONiC 通用。
 - **统一 sysfs 路径**：将 sysfs 属性组前缀统一为不带端口数的 `X204Y_{SYS,Reset,Sensor,Led,SFP,FAN}`（例如 `6-0040/X204Y_SFP`、`X204Y_Led`），同步更新同仓内的 `cx204y-init` 与 `sonic_platform`，消除多余分支。
 - **标准 Linux hwmon ABI 导出**：用 `hwmon_device_register_with_info()` 取代已废弃的 `hwmon_device_register()`，以设备名 `x204y_cpld` 导出标准 hwmon 节点：
   - `temp1_input`（`AC5X_LM75` 无符号字节 `0..255` × 500 毫摄氏度，避免超过 63.5°C 时发生有符号溢出）+ `temp1_label`（`LM75B / AC5X`）；
@@ -163,21 +163,21 @@ git push target "refs/heads/${BRANCH}:refs/heads/${MIRROR_BRANCH}"
 
 ### 4.2 同仓多二进制包拆分
 
-单一源码包 `platform-modules-asterfusion-ac5x` 产出 4 个职责清晰、互不冲突的二进制 `.deb`，同时满足 Ubuntu NOS 便捷安装与 Ubuntu-SONiC 的启动时序及互斥约束：
+单一源码包 `platform-modules-asterfusion-ac5x` 产出 3 个职责清晰、互不冲突的二进制 `.deb`，同时满足 Ubuntu NOS 统一安装与 Ubuntu-SONiC 的启动时序约束：
 
 | 二进制包名 | 架构 | 依赖与互斥 | 包含内容 | Ubuntu-SONiC 安装时机 | Ubuntu NOS 安装方式 |
 |---|---|---|---|---|---|
 | `asterfusion-ac5x-modules-7.0.0-1002-sonic` | `arm64` | `Depends: linux-image-7.0.0-1002-sonic`；`Conflicts/Replaces` 旧版 `asterfusion-cx204y-modules-*` | `mvcpss.ko`、`x204y-cpld.ko`、`depmod` postinst/postrm | `INSTALLS`（镜像构建期预装） | 被板级包自动拉取 |
 | `asterfusion-ac5x-dtb` | `arm64` | 无内核 ABI 依赖；`Conflicts/Replaces` 旧版 `sonic-platform-asterfusion-dtb` | `/boot/ac5-98dx35xx-asterfusion-cx204y-48gt.dtb` | `INSTALLS`（GRUB 首启内核前即需读取） | 被板级包自动拉取 |
-| `platform-modules-asterfusion-cx204y-48gt` | `arm64` | 依赖以上两包；与 `-24gt` 互设 `Conflicts`；`Conflicts/Replaces` 旧版 `sonic-platform-asterfusion-x204y-48gt`（并 `Conflicts` 旧版 `x204y-24gt`） | `/usr/sbin/cx204y-init`、`/usr/lib/systemd/system/x204y_48gt-platform-init.service`、48GT `sonic_platform` wheel | `LAZY_INSTALLS`（按平台惰性安装） | 用户执行 `apt install` 主入口 |
-| `platform-modules-asterfusion-cx204y-24gt` | `arm64` | 依赖以上两包；与 `-48gt` 互设 `Conflicts`；`Conflicts/Replaces` 旧版 `sonic-platform-asterfusion-x204y-24gt`（并 `Conflicts` 旧版 `x204y-48gt`） | `/usr/sbin/cx204y-init`、`/usr/lib/systemd/system/x204y_24gt-platform-init.service`、24GT `sonic_platform` wheel | `LAZY_INSTALLS`（按平台惰性安装） | 用户执行 `apt install` 主入口 |
+| `platform-modules-asterfusion-cx204y` | `arm64` | 依赖以上两包；`Conflicts/Replaces` 旧版 `sonic-platform-asterfusion-x204y-48gt` 与 `sonic-platform-asterfusion-x204y-24gt` | 统一 `/usr/sbin/cx204y-init`（运行时读 ONIE EEPROM `7-0050/eeprom` TLV `0x21`/`0x28` 自动判定 `48\|24`，支持 `/etc/default/cx204y` 覆写）、单一 `/usr/lib/systemd/system/cx204y-platform-init.service`、统一 `sonic_platform` wheel（运行时从 EEPROM / `/sys/module/x204y_cpld/parameters/ports` 判定铜口数，无需 `board.py.in` 模板；两平台目录各放一份相同约 11 KB 副本） | `LAZY_INSTALLS`（单包同时映射至 `arm64-asterfusion_cx204y_48gt_d-r0` 与 `arm64-asterfusion_cx204y_24gt_c-r0`） | 48GT / 24GT 统一的 `apt install` 主入口 |
 
 > [!NOTE]
-> 仓内 vendored 的 `ac5-98dx25xx.dtsi` 与 `ac5-98dx35xx.dtsi` 拷贝自 Linux 7.0，后续 `linux-sonic` 跨主版本升级时需同步核对刷新。
+> - 48GT 与 24GT 的 `sonic_platform` wheel 之所以在 `/usr/share/sonic/device/arm64-asterfusion_cx204y_48gt_d-r0/` 与 `.../arm64-asterfusion_cx204y_24gt_c-r0/` 各放一份相同副本而非跨目录符号链接，是因为 SONiC `pmon` 仅将当前平台的 `/usr/share/sonic/device/<platform>` bind-mount 为容器内 `/usr/share/sonic/platform`，跨目录符号链接在容器内会悬空。已核查 `nos` PPA 的 `device-data` 包不含 `.whl` 文件，零文件冲突。
+> - 仓内 vendored 的 `ac5-98dx25xx.dtsi` 与 `ac5-98dx35xx.dtsi` 拷贝自 Linux 7.0，后续 `linux-sonic` 跨主版本升级时需同步核对刷新。
 
 ### 4.3 `canonical/sonic-buildimage` 接入与平滑过渡
 
-- `platform/marvell-prestera/platform-asterfusion.mk` 通过 `SONIC_ONLINE_DEBS` 拉取上述 4 个包：前两个加入 `$(SONIC_ONE_IMAGE)_INSTALLS`，后两个带 `_PLATFORM` 加入 `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS`。配套的 `platform-asterfusion.dep` 需对各包声明 `_CACHE_MODE := GIT_CONTENT_SHA`（且不设 `SPATH`），以确保 `slave.mk` 正确触发在线下载规则。
+- `platform/marvell-prestera/platform-asterfusion.mk` 通过 `SONIC_ONLINE_DEBS` 拉取上述 3 个包：前两个加入 `$(SONIC_ONE_IMAGE)_INSTALLS`，单个用户态包 `platform-modules-asterfusion-cx204y` 通过多值 `_PLATFORM`（`arm64-asterfusion_cx204y_48gt_d-r0 arm64-asterfusion_cx204y_24gt_c-r0`）加入 `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS`（`slave.mk:1669` 与 `sonic_debian_extension.j2:861-880` 原生支持单 `.deb` 拷入 `platform/common/` 并为多平台建软链，参见 `platform/broadcom/platform-modules-arista.mk:19` 的 `sonic-platform-arista-all`）。配套的 `platform-asterfusion.dep` 需对各包声明 `_CACHE_MODE := GIT_CONTENT_SHA`（且不设 `SPATH`），以确保 `slave.mk` 正确触发在线下载规则。
 - `sonic-buildimage/.gitignore` 补充 `local-debs/` 条目，避免闭环 B 的本地测试包污染工作树。
 - `sonic-buildimage` 仅保留 `device/asterfusion/` 下的 SKU/端口/SAI 配置文件，不再在树内重复维护 `sonic-platform-asterfusion/` 源码。
 - **零中断过渡**：切换完成前保留 `nos` PPA 内既有的 `asterfusion-cx204y-modules`（`1.0.3`）与 `sonic-dell-platform-modules`（`2.0-8~...`），待 Ubuntu-SONiC 与 Ubuntu NOS 均完成新包迁移并验证通过后再清理旧包。
@@ -202,6 +202,8 @@ git push target "refs/heads/${BRANCH}:refs/heads/${MIRROR_BRANCH}"
 1. **开发与发版必须彻底解耦**：即便向 Canonical 内部申请调高 `ppa:tor-networking-team/nos` 的 `relative_build_score`（强烈建议提单申请，可显著缓解 3h–37h 排队堵车，同时保持 PPA 公开），**也无法消除 PPA Publisher 常态 20–40 分钟的批处理签发延迟**。Private PPA 会破坏公开 CI 与匿名 `apt`/`curl`，不适用于 `nos` PPA；自建 APT 仓库运维成本高且会割裂现有 PPA 体系，暂不引入。
 2. **不在各平台仓库内堆砌重型 CI**：公开仓仅保留极简的 `packaging-check.yml`（源码包打包检查），不做 PR 期预编译分发，也不做复杂的 reproducible build 基建。
 
+**为什么 `sonic-buildimage` 走 `SONIC_ONLINE_DEBS` 而不将 `nos` PPA 加入全局 APT 源**：Ubuntu NOS 直接将 `ppa:tor-networking-team/nos` 写入系统 APT 源；而 `canonical/sonic-buildimage` 选择在各 `*-ppa.mk` 中通过 `SONIC_ONLINE_DEBS` 指定精确 `.deb` URL，原因有三点：（1）**显式版本锁定**——版本精确固化在 git 与 `SONIC_DPKG_CACHE` 中，避免随 PPA 更新静默漂移；（2）**收敛影响半径**——同一 `nos` PPA 还托管了 `socat`、`grub-efi-*` 与 `linux-sonic`（`+cx204y1`）等包，加入全局 APT 会波及无关 SONiC 平台（`vs`、`broadcom` 等）；（3）**贴合 `LAZY_INSTALLS` 机制**——SONiC 平台包并非 `apt-get install` 进共享 rootfs，而是原样暂存为 `platform/common/` 下的 `.deb` 文件并在首次启动时安装。此外，Launchpad PPA 会在发布新版本后从 `Packages.gz` 与 `pool/` 中同步清理被取代的旧版二进制包；因此保障双产品线稳定性的关键在于通过下文本地闭环（或个人测试 PPA、以及后续按需引入的 `nos-stable` PPA）把日常开发迭代隔离在 `nos` PPA 之外。
+
 ### 5.2 `rules/config.user` 变量覆写机制
 
 在 `sonic-buildimage` 中，`Makefile.work` 拉起 Docker slave 容器时仅向 `slave.mk` 转发白名单内的固定变量，**从宿主 `make` 命令行传入自定义变量会被静默丢弃**。真正零改动生效的入口是已 `.gitignore` 的 `rules/config.user`（`slave.mk:159` 在容器内直接 `-include $(RULES_PATH)/config.user`，顺序早于 `slave.mk:299` 的 `include $(PLATFORM_PATH)/rules.mk`）。
@@ -218,7 +220,7 @@ ASTERFUSION_AC5X_VER     ?= 2.0.0~ubuntu26.04.1
 ### 5.3 三个开发与发布闭环
 
 - **闭环 A：本地改代码 → 真机验证（约 5 秒构建、1 分钟内上机，零等待 Launchpad）**
-  - **x86_64 原生交叉构建（优于 QEMU 模拟）**：对 `arm64` 包，QEMU user-mode 下执行 `apt-get` 与编译过慢，不适合日常闭环 A。标准做法是在 `debian/rules` 中加入 `DEB_BUILD_ARCH != DEB_HOST_ARCH` 判断（自动传入 `ARCH=$(DEB_HOST_ARCH_CPU) CROSS_COMPILE=$(DEB_HOST_GNU_TYPE)-`，在原生 arm64 节点与 Launchpad buildd 上完全无操作），在原生 x86_64 Ubuntu 26.04 容器中安装 `gcc-aarch64-linux-gnu`、解包 `nos` PPA 的 arm64 `linux-sonic-headers-7.0.0-1002` 与 `linux-headers-7.0.0-1002-sonic`，再用宿主 x86_64 `gcc` 仅重编 `scripts/basic/fixdep` 与 `scripts/mod/modpost` 两个宿主工具（传 `-I$K/scripts/include -I$K/scripts/mod`，切勿加 `-I$K/include` 以免在 GCC 15 C23 下遮蔽 libc 头文件；耗时 <1 秒）。实测全量产出 4 个 arm64 `.deb` 仅约 **5 秒**（amd64 包则直接本机容器原生构建）。
+  - **x86_64 原生交叉构建（优于 QEMU 模拟）**：对 `arm64` 包，QEMU user-mode 下执行 `apt-get` 与编译过慢，不适合日常闭环 A。标准做法是在 `debian/rules` 中加入 `DEB_BUILD_ARCH != DEB_HOST_ARCH` 判断（自动传入 `ARCH=$(DEB_HOST_ARCH_CPU) CROSS_COMPILE=$(DEB_HOST_GNU_TYPE)-`，在原生 arm64 节点与 Launchpad buildd 上完全无操作），在原生 x86_64 Ubuntu 26.04 容器中安装 `gcc-aarch64-linux-gnu`、解包 `nos` PPA 的 arm64 `linux-sonic-headers-7.0.0-1002` 与 `linux-headers-7.0.0-1002-sonic`，再用宿主 x86_64 `gcc` 仅重编 `scripts/basic/fixdep` 与 `scripts/mod/modpost` 两个宿主工具（传 `-I$K/scripts/include -I$K/scripts/mod`，切勿加 `-I$K/include` 以免在 GCC 15 C23 下遮蔽 libc 头文件；耗时 <1 秒）。实测全量产出 3 个 arm64 `.deb` 仅约 **5 秒**（amd64 包则直接本机容器原生构建）。
   - **debhelper 13 增量构建防坑**：直接运行 `dpkg-buildpackage -b -nc` 会命中 `debian/debhelper-build-stamp` 而静默跳过 `override_dh_auto_build`（导致 Python/DTS/C 修改未打进 `.deb`）。增量构建前必须先执行 `rm -f debian/debhelper-build-stamp`，再跑 `dpkg-buildpackage -b -nc -uc -us`（交叉构建容器内因直接解包了 arm64 headers，另加 `-d -aarm64` 跳过宿主 `Build-Depends` 检查；实测约 3 秒重编用户态，同时 kbuild 仍跳过未改动的 `.ko`）。
   - **实机原地热替换 `sonic_platform` wheel 注意事项**：SONiC 的 `pmon`（`dockers/docker-platform-monitor/start.sh`）与 `cx204y-init` 均使用固定文件名 `sonic_platform-1.0-py3-none-any.whl`，已安装同名版本时会跳过覆盖（上游假定版本升级走整镜像替换，避免每次 `pmon` 重启白耗 5–7 秒）；正常发版无需改动 `cx204y-init` 或 `pmon`。仅在闭环 A 实机原地热更 Python 代码时，手动补跑一次 `pip3 install --no-index --no-deps --force-reinstall`（`pmon` 容器内另加 `--break-system-packages`）即可生效。
 - **闭环 B：本地包 → `sonic-buildimage` 整镜像联调（2～3 分钟，零等待 Launchpad）**
@@ -267,7 +269,7 @@ Dell 与 Asterfusion CX204Y 在双产品线共享用户态包时的 9 项冲突�
 | 6 | **systemd unit 路径与依赖** | 仅改 `debian/*.install` 迁至 `/usr/lib/systemd/system/`；保留原 `Before=` | 装至 `/usr/lib/systemd/system/`；保留 `Before=config-setup.service` | 已拍板 |
 | 7 | **系统配置文件所有权（`/etc/fancontrol`）** | 共享包不占有 `/etc/fancontrol`，改放样例/设备路径 | 无 | 已定方向（阶段 2 与 Ubuntu NOS 确认启用方式） |
 | 8 | **非 root 权限（Rock 容器兼容）** | 保留 `s5232f` EEPROM 权限修复 | 保留 `cx204y-init` 对 `7-0050/eeprom` 的 `chmod 0444` | 已拍板 |
-| 9 | **`sonic_platform-*.whl` 运行时依赖** | 装至 `/usr/share/sonic/device/<platform>/`，不声明 SONiC `Depends` | 同左 | 已拍板 |
+| 9 | **`sonic_platform-*.whl` 运行时依赖** | 装至 `/usr/share/sonic/device/<platform>/`，不声明 SONiC `Depends` | 在 48GT/24GT 两平台目录各放一份相同 wheel，不声明 SONiC `Depends` | 已拍板 |
 
 ### 6.3 逐项取舍与弃用备选方案原因
 
@@ -320,8 +322,8 @@ Dell 与 Asterfusion CX204Y 在双产品线共享用户态包时的 9 项冲突�
    - 向 Canonical 内部提单申请调高 `ppa:tor-networking-team/nos` 的 `relative_build_score`。
 2. **阶段 1：完成 `platform-modules-asterfusion-ac5x` 迁移**
    - 将现有 `canonical/asterfusion-platform-modules` 重命名/重整为 `canonical/platform-modules-asterfusion-ac5x`（更新 LP Code Import URL 与 Recipe）。
-   - 落地 `x204y-cpld.ko` 单驱动合一（`ports=48|24` + 标准 hwmon ABI）、4 个二进制包拆分与第 6 节决议（`#1–#6, #8, #9`）；在 CX204Y-48GT 与 CX204Y-24GT 两台真机上完成硬件回归与 Ubuntu NOS / Ubuntu-SONiC 双线验证。
-   - 更新 CX204Y PR 栈：通过 `SONIC_ONLINE_DEBS`（含 `platform-asterfusion.dep`）消费上述 4 个包，在 `.gitignore` 补入 `local-debs/`，移除树内重复的 `sonic-platform-asterfusion/` 源码。
+   - 落地 `x204y-cpld.ko` 单驱动合一（`ports=48|24` + 标准 hwmon ABI）、3 个二进制包拆分（单用户态包 `platform-modules-asterfusion-cx204y`，运行时由 ONIE EEPROM 自动识别 48GT/24GT）与第 6 节决议（`#1–#6, #8, #9`）；在 CX204Y-48GT 与 CX204Y-24GT 两台真机上完成硬件回归与 Ubuntu NOS / Ubuntu-SONiC 双线验证。
+   - 更新 CX204Y PR 栈：通过 `SONIC_ONLINE_DEBS`（含 `platform-asterfusion.dep`）消费上述 3 个包（`platform-modules-asterfusion-cx204y` 经多值 `_PLATFORM` 映射两机型），在 `.gitignore` 补入 `local-debs/`，移除树内重复的 `sonic-platform-asterfusion/` 源码。
 3. **阶段 2：完成 `platform-modules-dell-broadcom` 迁移**
    - 与 Ubuntu NOS 维护者最终确认第 6 节 Dell 侧两项待确认细节（`#3` PPA 对 `/usr/local/` 的验收策略、`#7` `n3248te` 在 Ubuntu NOS 上的 `fancontrol` 启用方式）。
    - 用第 3.1 节脚本建仓并保护 `upstream/202605` 分支，配置定期同步 GHA。
