@@ -19,7 +19,7 @@ Canonical ToR Networking 团队在 Ubuntu 26.04（Resolute）上同时交付两�
 2. 为有 SONiC 上游历史的平台（Dell）建立保留上游 git 历史的自动化镜像同步机制，同时消除 `canonical/sonic-buildimage` 树内分叉与上游同步冲突。
 3. 为 Asterfusion AC5X 建立驱动合一、多二进制包分层的打包结构，同时满足 Ubuntu NOS 一键 `apt install` 与 Ubuntu-SONiC 的 `INSTALLS` / `LAZY_INSTALLS` 分层约束。
 4. 建立零重基建的本地开发联调闭环，将日常迭代压在秒级至分钟级，仅在定版发布时触发一次 Launchpad 构建。
-5. 列出全部 Ubuntu NOS 与 Ubuntu-SONiC 的用户态冲突项，供团队在实施前逐项决议。
+5. 明确 Ubuntu NOS 与 Ubuntu-SONiC 全部用户态冲突项的决议与取舍依据（仅剩两项 Dell 侧 Ubuntu NOS 打包细节留待阶段 2 确认）。
 
 ---
 
@@ -117,7 +117,7 @@ git push target "refs/heads/${BRANCH}:refs/heads/${MIRROR_BRANCH}"
   - FPGA 驱动修复（`0eae6e19`）：1 个文件（`common/dell_fpga_ocores.c`），`+2/-1` 行；
   - `s5232f` 非 root EEPROM 权限（`4c4551f3`、`510f83d9`）：1 个文件，`+11/-1` 行。
 - 此前 `henrymao-zz/platform-modules` 中 `0005` 补丁触碰的 10 个子板 `dell_*_fpga_ocores.c` 实为构建期由 `common/dell_fpga_ocores.c` 拷贝生成的副本，只需修改 `common/dell_fpga_ocores.c` 一处。
-- 若团队决定将 `/usr/local/bin` 统一迁至 `/usr/bin`，可在 `debian/rules` 的 `override_dh_auto_install` 中对暂存目录内的 `.service` 文件做构建期替换，保持上游 27 个 `.service` 源文件 **0 diff**。
+- Dell 保留上游 `/usr/local/bin` 安装路径（配 `override_dh_usrlocal:`），而仅在 `debian/*.install` 中将 systemd unit 安装目标改为 `/usr/lib/systemd/system/`（详见第 6 节 `#3` 与 `#6`），从而保持上游 27 个 `.service` 源文件 **0 diff**，且无需脆弱的构建期路径替换。
 
 建仓与迁入改造清单：
 
@@ -153,27 +153,32 @@ git push target "refs/heads/${BRANCH}:refs/heads/${MIRROR_BRANCH}"
 
 现有 `x204y-48gt.c` 与 `x204y-24gt.c` 各 707 行，实测仅在端口起始偏移（`49` vs `25`）、sysfs 属性组前缀（`X204Y_{48,24}GT_*`）和驱动名称上有少量差异。将其合并为单一驱动 `x204y-cpld.ko`：
 
-- **板型识别**：优先确认 48GT 与 24GT 真机 CPLD 的 `device_type` 寄存器值是否不同；若不同则在 `probe()` 中自动识别（零参数），若相同则提供模块参数（如 `ports=48` / `24`）。
-- **统一 sysfs 路径**：将 sysfs 属性组前缀统一为不带端口数的 `X204Y_*`（如 `6-0040/X204Y_SFP`、`X204Y_Led`），同步更新同仓内的 `cx204y-init` 与 `sonic_platform`，消除多余分支。
-- **硬件回归**：合并后在 CX204Y-48GT 与 CX204Y-24GT 真机分别完整验证 CPLD sysfs 节点、SFP TX 控制、LED、风扇与温度读取。
+- **板型识别**：对照厂商 `device.py`、24GT 实机寄存器转储及 48GT 实机读数确认，CPLD 寄存器 `0x22`（`device_type`）实际为软件写入的 PoE 功率档位（`0`=非 PoE、`1`=370W、`2`=740W），非 PoE 版 48GT 与 24GT 均读出 `0`，无法用于硬件自动识别。因此 `x204y-cpld.ko` 通过只读模块参数 `ports` 区分板型（默认 `48`，仅接受 `48` 或 `24`，非法值返回 `-EINVAL`），由各板型 `cx204y-init` 传入对应参数加载。
+- **统一 sysfs 路径**：将 sysfs 属性组前缀统一为不带端口数的 `X204Y_{SYS,Reset,Sensor,Led,SFP,FAN}`（例如 `6-0040/X204Y_SFP`、`X204Y_Led`），同步更新同仓内的 `cx204y-init` 与 `sonic_platform`，消除多余分支。
+- **标准 Linux hwmon ABI 导出**：用 `hwmon_device_register_with_info()` 取代已废弃的 `hwmon_device_register()`，以设备名 `x204y_cpld` 导出标准 hwmon 节点：
+  - `temp1_input`（`AC5X_LM75` 无符号字节 `0..255` × 500 毫摄氏度，避免超过 63.5°C 时发生有符号溢出）+ `temp1_label`（`LM75B / AC5X`）；
+  - `fan1..N_input`（`FAN{1..3}_OUTLET_RPM` × 60 RPM）+ `fan1..N_label`（`Fan 1..3`），其中 `N = (FAN_NUM == 2) ? 2 : 3`（寄存器 `0x24` 在 48GT 读出 `0` 对应 3 风扇，24GT 读出 `2` 对应 2 风扇）。
+  - 由此彻底移除旧版 `/usr/local/bin/sensors` 脚本，Ubuntu NOS 的 `lm-sensors` 与 Ubuntu-SONiC 的 `sensors` / `show environment` 均可直接读取主板温度与风扇转速。
+- **硬件回归**：在 CX204Y-48GT 与 CX204Y-24GT 两款真机分别完整验证 CPLD sysfs 节点、模块参数校验、SFP TX 控制、LED、标准 hwmon 温度与风扇读取。
 
 ### 4.2 同仓多二进制包拆分
 
 单一源码包 `platform-modules-asterfusion-ac5x` 产出 4 个职责清晰、互不冲突的二进制 `.deb`，同时满足 Ubuntu NOS 便捷安装与 Ubuntu-SONiC 的启动时序及互斥约束：
 
-| 二进制包名 | 架构 | 依赖 | 包含内容 | Ubuntu-SONiC 安装时机 | Ubuntu NOS 安装方式 |
+| 二进制包名 | 架构 | 依赖与互斥 | 包含内容 | Ubuntu-SONiC 安装时机 | Ubuntu NOS 安装方式 |
 |---|---|---|---|---|---|
-| `asterfusion-ac5x-modules-7.0.0-1002-sonic` | `arm64` | `linux-image-7.0.0-1002-sonic` | `mvcpss.ko`、`x204y-cpld.ko`、`depmod` postinst/postrm | `INSTALLS`（镜像构建期预装） | 被板级包自动拉取 |
-| `asterfusion-ac5x-dtb` | `arm64` | 无内核 ABI 依赖 | `/boot/ac5-98dx35xx-asterfusion-cx204y-48gt.dtb` | `INSTALLS`（GRUB 首启内核前即需读取） | 被板级包自动拉取 |
-| `platform-modules-asterfusion-cx204y-48gt` | `arm64` | 依赖以上两包 | `cx204y-init`、`x204y_48gt-platform-init.service`、48GT `sonic_platform` wheel 等 | `LAZY_INSTALLS`（按平台惰性安装） | 用户执行 `apt install` 主入口 |
-| `platform-modules-asterfusion-cx204y-24gt` | `arm64` | 依赖以上两包 | `cx204y-init`、`x204y_24gt-platform-init.service`、24GT `sonic_platform` wheel 等 | `LAZY_INSTALLS`（按平台惰性安装） | 用户执行 `apt install` 主入口 |
+| `asterfusion-ac5x-modules-7.0.0-1002-sonic` | `arm64` | `Depends: linux-image-7.0.0-1002-sonic`；`Conflicts/Replaces` 旧版 `asterfusion-cx204y-modules-*` | `mvcpss.ko`、`x204y-cpld.ko`、`depmod` postinst/postrm | `INSTALLS`（镜像构建期预装） | 被板级包自动拉取 |
+| `asterfusion-ac5x-dtb` | `arm64` | 无内核 ABI 依赖；`Conflicts/Replaces` 旧版 `sonic-platform-asterfusion-dtb` | `/boot/ac5-98dx35xx-asterfusion-cx204y-48gt.dtb` | `INSTALLS`（GRUB 首启内核前即需读取） | 被板级包自动拉取 |
+| `platform-modules-asterfusion-cx204y-48gt` | `arm64` | 依赖以上两包；与 `-24gt` 互设 `Conflicts`；`Conflicts/Replaces` 旧版 `sonic-platform-asterfusion-x204y-48gt`（并 `Conflicts` 旧版 `x204y-24gt`） | `/usr/sbin/cx204y-init`、`/usr/lib/systemd/system/x204y_48gt-platform-init.service`、48GT `sonic_platform` wheel | `LAZY_INSTALLS`（按平台惰性安装） | 用户执行 `apt install` 主入口 |
+| `platform-modules-asterfusion-cx204y-24gt` | `arm64` | 依赖以上两包；与 `-48gt` 互设 `Conflicts`；`Conflicts/Replaces` 旧版 `sonic-platform-asterfusion-x204y-24gt`（并 `Conflicts` 旧版 `x204y-48gt`） | `/usr/sbin/cx204y-init`、`/usr/lib/systemd/system/x204y_24gt-platform-init.service`、24GT `sonic_platform` wheel | `LAZY_INSTALLS`（按平台惰性安装） | 用户执行 `apt install` 主入口 |
 
 > [!NOTE]
 > 仓内 vendored 的 `ac5-98dx25xx.dtsi` 与 `ac5-98dx35xx.dtsi` 拷贝自 Linux 7.0，后续 `linux-sonic` 跨主版本升级时需同步核对刷新。
 
 ### 4.3 `canonical/sonic-buildimage` 接入与平滑过渡
 
-- `platform/marvell-prestera/platform-asterfusion.mk` 通过 `SONIC_ONLINE_DEBS` 拉取上述 4 个包：前两个加入 `$(SONIC_ONE_IMAGE)_INSTALLS`，后两个带 `_PLATFORM` 加入 `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS`。
+- `platform/marvell-prestera/platform-asterfusion.mk` 通过 `SONIC_ONLINE_DEBS` 拉取上述 4 个包：前两个加入 `$(SONIC_ONE_IMAGE)_INSTALLS`，后两个带 `_PLATFORM` 加入 `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS`。配套的 `platform-asterfusion.dep` 需对各包声明 `_CACHE_MODE := GIT_CONTENT_SHA`（且不设 `SPATH`），以确保 `slave.mk` 正确触发在线下载规则。
+- `sonic-buildimage/.gitignore` 补充 `local-debs/` 条目，避免闭环 B 的本地测试包污染工作树。
 - `sonic-buildimage` 仅保留 `device/asterfusion/` 下的 SKU/端口/SAI 配置文件，不再在树内重复维护 `sonic-platform-asterfusion/` 源码。
 - **零中断过渡**：切换完成前保留 `nos` PPA 内既有的 `asterfusion-cx204y-modules`（`1.0.3`）与 `sonic-dell-platform-modules`（`2.0-8~...`），待 Ubuntu-SONiC 与 Ubuntu NOS 均完成新包迁移并验证通过后再清理旧包。
 
@@ -208,16 +213,17 @@ ASTERFUSION_AC5X_PPA_URL ?= https://ppa.launchpadcontent.net/tor-networking-team
 ASTERFUSION_AC5X_VER     ?= 2.0.0~ubuntu26.04.1
 ```
 
-每个包保持 `$(deb)_SKIP_VERSION = y`（绕过 `buildinfo` 版本检查钩子，使 `slave.mk:756` 的 `curl` 原生支持 `file://` 协议）。
+每个包保持 `$(deb)_SKIP_VERSION = y`（绕过 `buildinfo` 版本检查钩子，使 `slave.mk:755` 的 `curl` 原生支持 `file://` 协议）。
 
 ### 5.3 三个开发与发布闭环
 
-- **闭环 A：本地改代码 → 真机验证（30 秒～1 分钟，零等待 Launchpad）**
-  - 使用预装 `linux-headers-7.0.0-1002-sonic` 与打包工具的 Ubuntu 26.04 容器（amd64 本机直接运行；arm64 在原生 arm64 节点或经 `qemu-v9.2.2` 运行）。
-  - 执行 `dpkg-buildpackage -b -nc -uc -us`（利用 `-nc` 与 `kbuild` 增量机制，仅改 Python/脚本/DTS 时瞬时跳过内核模块重编），直接 `scp` 至交换机 `dpkg -i` 验证。
+- **闭环 A：本地改代码 → 真机验证（约 5 秒构建、1 分钟内上机，零等待 Launchpad）**
+  - **x86_64 原生交叉构建（优于 QEMU 模拟）**：对 `arm64` 包，QEMU user-mode 下执行 `apt-get` 与编译过慢，不适合日常闭环 A。标准做法是在 `debian/rules` 中加入 `DEB_BUILD_ARCH != DEB_HOST_ARCH` 判断（自动传入 `ARCH=$(DEB_HOST_ARCH_CPU) CROSS_COMPILE=$(DEB_HOST_GNU_TYPE)-`，在原生 arm64 节点与 Launchpad buildd 上完全无操作），在原生 x86_64 Ubuntu 26.04 容器中安装 `gcc-aarch64-linux-gnu`、解包 `nos` PPA 的 arm64 `linux-sonic-headers-7.0.0-1002` 与 `linux-headers-7.0.0-1002-sonic`，再用宿主 x86_64 `gcc` 仅重编 `scripts/basic/fixdep` 与 `scripts/mod/modpost` 两个宿主工具（传 `-I$K/scripts/include -I$K/scripts/mod`，切勿加 `-I$K/include` 以免在 GCC 15 C23 下遮蔽 libc 头文件；耗时 <1 秒）。实测全量产出 4 个 arm64 `.deb` 仅约 **5 秒**（amd64 包则直接本机容器原生构建）。
+  - **debhelper 13 增量构建防坑**：直接运行 `dpkg-buildpackage -b -nc` 会命中 `debian/debhelper-build-stamp` 而静默跳过 `override_dh_auto_build`（导致 Python/DTS/C 修改未打进 `.deb`）。增量构建前必须先执行 `rm -f debian/debhelper-build-stamp`，再跑 `dpkg-buildpackage -b -nc -uc -us`（交叉构建容器内因直接解包了 arm64 headers，另加 `-d -aarm64` 跳过宿主 `Build-Depends` 检查；实测约 3 秒重编用户态，同时 kbuild 仍跳过未改动的 `.ko`）。
+  - **实机原地热替换 `sonic_platform` wheel 注意事项**：SONiC 的 `pmon`（`dockers/docker-platform-monitor/start.sh`）与 `cx204y-init` 均使用固定文件名 `sonic_platform-1.0-py3-none-any.whl`，已安装同名版本时会跳过覆盖（上游假定版本升级走整镜像替换，避免每次 `pmon` 重启白耗 5–7 秒）；正常发版无需改动 `cx204y-init` 或 `pmon`。仅在闭环 A 实机原地热更 Python 代码时，手动补跑一次 `pip3 install --no-index --no-deps --force-reinstall`（`pmon` 容器内另加 `--break-system-packages`）即可生效。
 - **闭环 B：本地包 → `sonic-buildimage` 整镜像联调（2～3 分钟，零等待 Launchpad）**
-  - 将闭环 A 产出的 `.deb` 放入 `<sonic-buildimage>/local-debs/`（已忽略，slave 容器内路径为 `/sonic/local-debs`）。
-  - 清除 `target/debs/resolute/` 下对应旧包，并在本地 `rules/config.user` 追加 3 行覆写（**必须使用 `SONIC_DPKG_CACHE_METHOD = rcache` 或 `none`**，防止 `slave.mk:751` 的 `LOAD_CACHE` 覆盖本地包或 `SAVE_CACHE` 将实验包污染进共享缓存）：
+  - 将闭环 A 产出的 `.deb` 放入 `<sonic-buildimage>/local-debs/`（加入 `.gitignore`，slave 容器内路径为 `/sonic/local-debs`）。
+  - 清除 `target/debs/resolute/` 下对应旧包，并在本地 `rules/config.user` 追加 3 行覆写（**必须使用 `SONIC_DPKG_CACHE_METHOD = rcache` 或 `none`**，防止 `slave.mk:749` 的 `LOAD_CACHE` 覆盖本地包或 `SAVE_CACHE` 将实验包污染进共享缓存）：
     ```makefile
     ASTERFUSION_AC5X_PPA_URL = file:///sonic/local-debs
     ASTERFUSION_AC5X_VER     = 2.0.0
@@ -240,21 +246,68 @@ ASTERFUSION_AC5X_VER     ?= 2.0.0~ubuntu26.04.1
 
 ---
 
-## 6. Ubuntu NOS vs Ubuntu-SONiC 用户态冲突评审清单
+## 6. Ubuntu NOS vs Ubuntu-SONiC 用户态冲突决议与取舍依据
 
-以下 9 项为 Dell 与 Asterfusion CX204Y 在双产品线共享用户态包时的具体冲突点与分歧点，**需在实施代码改造前由 Ubuntu NOS 与 Ubuntu-SONiC 维护者共同拍板**：
+### 6.1 总体原则：底线统一，不强求形态对称
 
-| # | 冲突项 | Dell 现状 | CX204Y（PR #50）现状 | 双产品线影响 | 建议方案 | 决议状态 |
-|---|---|---|---|---|---|---|
-| 1 | **`sensors` 命令路径冲突** | 上游装 `/usr/bin/sensors`（`docker exec pmon`）；`henrymao-zz` 提交 `39286797` 已删除 | 装 `/usr/local/bin/sensors`（调用 `sudo python .../sensors.py`） | Dell 与 `lm-sensors` 直接 dpkg 文件冲突；CX204Y 在 `$PATH` 中劫持系统 `sensors`，且 Ubuntu 26.04 默认无 `python` 命令 | **不再占用 `/usr/bin/sensors` 或 `/usr/local/bin/sensors`**；核查 SONiC 宿主是否真需包装脚本，若需要则改名（如 `sonic-platform-sensors`）并改用 `python3` | 待评审 |
-| 2 | **init 脚本依赖 `sonic-cfggen` / `pip3`** | 需逐板审计 `*_platform.sh` 是否调用 `sonic-cfggen`、`docker` 或 `/host/machine.conf` | `cx204y-init` 启用 `set -eu`，末尾无条件执行 `sonic-cfggen` + `pip3 install` | **Ubuntu NOS 上 `cx204y-init` 必以 127 退出，导致 systemd service `failed`** | 用 `if command -v sonic-cfggen >/dev/null 2>&1; then ... fi` 守卫 SONiC 专属段（并对 Dell 脚本做同等审计） | 待评审 |
-| 3 | **`/usr/local/{bin,sbin}` vs `/usr/{bin,sbin}`** | 上游装 `/usr/local/bin`；`henrymao-zz` 补丁 `0004` 改为 `/usr/bin` | `cx204y-init` 装 `/usr/local/sbin`，传感器脚本装 `/usr/local/bin` | Debian 政策禁止 `.deb` 写 `/usr/local/`；迁至 `/usr/{bin,sbin}` 需核查 SONiC 容器/CLI 是否硬编码 `/usr/local/` 路径 | 统一装 `/usr/bin` 与 `/usr/sbin`；Dell 在 `debian/rules` 的 `override_dh_auto_install` 中构建期替换路径（保持 27 个上游 `.service` 0 diff），同步核查 SONiC 调用点 | 待评审 |
-| 4 | **`postinst` 服务操作与 chroot 安全** | Dell `postinst` 裸跑 `systemctl enable && start`，无 chroot 守卫 | CX204Y 有 `[ -d /run/systemd/system ]` 守卫，但含 `systemctl mask watchdog-control.service` | Dell 在 chroot 镜像构建期安装会报错；CX204Y 在 Ubuntu NOS 上会留一个无害但多余的 `/etc/systemd/system/watchdog-control.service -> /dev/null` 符号链接 | 统一使用 `dh_installsystemd` 或严格 `[ -d /run/systemd/system ]` 守卫；`watchdog-control` 改为仅在 unit 文件存在时执行 `mask` | 待评审 |
-| 5 | **MPLS 模块与 sysctl 加载** | 无 | `cx204y-init` 在 `set -eu` 下执行 `modprobe mpls-router mpls-iptunnel` 与 `sysctl -w net.mpls.platform_labels=1048575` | 若 Ubuntu NOS 运行未编入 MPLS 模块的内核，`set -eu` 会直接中断硬件初始化 | 改为容错加载（模块不存在时跳过）或交由上层 NOS 自行管理 | 待评审 |
-| 6 | **systemd unit 路径与依赖** | Dell 装在 `/etc/systemd/system` | CX204Y 装在 `/usr/lib/systemd/system`，含 `Before=config-setup.service` | `/etc/systemd/system` 违反 Debian 打包规范；不存在的 `Before=` 目标会被 systemd 静默忽略（无害） | 统一安装至 `/usr/lib/systemd/system`；保留 `Before=config-setup.service` 兼容 SONiC 启动序 | 待评审 |
-| 7 | **系统配置文件所有权** | `henrymao-zz` 提交 `c4d8c8cc` 将 `n3248te` 配置直接装至 `/etc/fancontrol` | 暂无 | 可能与系统 `fancontrol` 包或运维自定义配置冲突 | 核查是否应作为平台样例配置或声明正确归属，避免与标准包抢占 `/etc` 路径 | 待评审 |
-| 8 | **非 root 权限（Rock 容器兼容）** | `202605_resolute` 有 `s5232f` EEPROM `chmod` 修复，旧 PPA 仓缺失 | `cx204y-init` 已对 `7-0050/eeprom` 执行 `chmod 0444` | 缺失会导致非 root Rock daemon（如 `pmon`）读 EEPROM 失败 | 全部保留并合入新仓，双产品线共同受益 | 待评审 |
-| 9 | **`sonic_platform-*.whl` 运行时依赖** | 装至 `/usr/share/sonic/device/<platform>/`，不声明 SONiC 依赖 | 同左 | 在 Ubuntu NOS 上仅多占数十 KB，无功能冲突；若声明强依赖 `sonic-platform-common` 则会导致 Ubuntu NOS 无法安装 | 保持不在 `Depends` 中强绑 SONiC 运行时包；仅在 SONiC 侧按需由 `pmon` 或 `cx204y-init` 守卫段安装 | 待评审 |
+Dell 与 Asterfusion CX204Y 在双产品线共享用户态包时的 9 项冲突点，按风险属性分两层处理，**不为了形式对称而强行要求两仓内部实现完全一致**：
+
+- **跨产品线硬底线（全部仓库统一遵守）**：零 `dpkg` 文件冲突、Ubuntu NOS 上零运行报错（不因缺失 SONiC 命令或内核 MPLS 模块退出）、`postinst` 在 chroot 构建期安全、非 root Rock 容器可读 EEPROM、`Depends` 不绑死 SONiC 运行时包。
+- **打包卫生与路径习惯（按上游维护模式差异化取舍）**：CX204Y 是团队自维护干净仓，无上游合并包袱，直接严格遵循 Debian Policy（`/usr/sbin`、`dh_installsystemd`、无 `override_dh_usrlocal`）；Dell 按月跟踪 `sonic-buildimage` 上游，对 Ubuntu NOS 无实质功能冲突的历史路径优先保持上游原样，避免脆弱的构建期路径重写与长期合并债。
+
+### 6.2 冲突项决议总表
+
+| # | 冲突项 | Dell 方案 | CX204Y 方案 | 决议状态 |
+|---|---|---|---|---|
+| 1 | **`sensors` 命令路径冲突** | 17 款自带该脚本的主板全部删除 `/usr/bin/sensors`（`s6000` 原未提供） | 删除 `/usr/local/bin/sensors` 与 `*_sensors.py`；由 `x204y-cpld.ko` 导出标准 hwmon ABI | 已拍板 |
+| 2 | **init 脚本依赖 `sonic-cfggen` / `pip3`** | `*_platform.sh` 的 `install_python_api_package()` 加 `command -v sonic-cfggen` 守卫 | `cx204y-init` 的 wheel 安装段加 `command -v sonic-cfggen` 守卫 | 已拍板 |
+| 3 | **`/usr/local/{bin,sbin}` vs `/usr/{bin,sbin}`** | **保留上游 `/usr/local/bin` + `override_dh_usrlocal:`**（不重写路径） | 唯一脚本迁至 `/usr/sbin/cx204y-init`，删除 `override_dh_usrlocal:` | 已定方向（阶段 2 确认 PPA 验收） |
+| 4 | **`postinst` 服务操作与 chroot 安全** | 保留 18 个现有 `postinst`，补 `[ -d /run/systemd/system ]` 与带内核版本/`System.map` 守卫的 `depmod` | 使用 `dh_installsystemd`；`watchdog-control.service` 仅在 systemd 运行且 unit 文件存在时 `mask` | 已拍板 |
+| 5 | **MPLS 模块与 sysctl 加载** | 无 | `modprobe` 容错加载（仅当两模块均加载成功时写 `sysctl \|\| true`） | 已拍板 |
+| 6 | **systemd unit 路径与依赖** | 仅改 `debian/*.install` 迁至 `/usr/lib/systemd/system/`；保留原 `Before=` | 装至 `/usr/lib/systemd/system/`；保留 `Before=config-setup.service` | 已拍板 |
+| 7 | **系统配置文件所有权（`/etc/fancontrol`）** | 共享包不占有 `/etc/fancontrol`，改放样例/设备路径 | 无 | 已定方向（阶段 2 与 Ubuntu NOS 确认启用方式） |
+| 8 | **非 root 权限（Rock 容器兼容）** | 保留 `s5232f` EEPROM 权限修复 | 保留 `cx204y-init` 对 `7-0050/eeprom` 的 `chmod 0444` | 已拍板 |
+| 9 | **`sonic_platform-*.whl` 运行时依赖** | 装至 `/usr/share/sonic/device/<platform>/`，不声明 SONiC `Depends` | 同左 | 已拍板 |
+
+### 6.3 逐项取舍与弃用备选方案原因
+
+1. **`#1` `sensors` 命令路径冲突（选方案 1：双仓均不占 `sensors` 路径 + CX204Y 内核导出 hwmon ABI）**
+   - **依据与影响评估**：
+     - *CX204Y*：SONiC 宿主已通过 `rules/docker-platform-monitor.mk:75` 安装 `cmd_wrapper:/usr/bin/sensors`（转发 `docker exec pmon sensors`）；旧 `/usr/local/bin/sensors` 反而经 `$PATH` 劫持它并因 Ubuntu 26.04 缺少 `python` 命令报错。改由 `x204y-cpld.ko` 直接导出标准 `temp1_input` / `fan1..N_input` 后，实机验证 SONiC 下 `sensors` 与 `show environment` 均正常输出 MDIO PHY、AC5X 温度及全部风扇，Ubuntu NOS 下 `lm-sensors` 原生可用。
+     - *Dell*：逐板审计 18 款 Dell 主板中自带 `scripts/sensors` 的全部 17 款（`s6000` 原先即未提供）分为三类：`s6100` / `z9100`（`sonic-mgmt` `sku-sensors-data.yml` 中仅有的两款 Dell 机型）原本就只执行 `docker exec pmon sensors`，删后行为 **0 变化**；`e3224f` / `n3248pxe` / `n3248te` / `s3248t` 配有 `sensors.conf` 走标准 hwmon，且旧 `platform_sensors.py` 使用 `#!/usr/bin/python` 在 26.04 已损坏，删后反而恢复标准输出；其余 11 款 BMC/IPMI 机型（`s5212f`/`s5224f`/`s5232f`/`s5248f`/`s5296f`/`s5448f`/`z9264f`/`z9332f`/`z9432f`/`z9664f`/`z9864f`，无 `sensors.conf`）删后 `show environment` 不再附带 IPMI 机框温度/风扇/电源文本（保留 CPU `coretemp`），但 `show platform temperature`/`fan`/`psustatus`（走 `sonic_platform` API）、`pmon` 守护进程与 `sonic-mgmt` `test_sensors.py` 均不受影响，Ubuntu NOS 侧运维也直接用 `ipmitool sdr list` 查 BMC 传感器。
+   - **为什么不选备选方案（方案 2：改造 SONiC `pmon` `cmd_wrapper` 或 `show environment` 按条件调用 `platform_sensors.py`）**：方案 2 必须在 SONiC 的 `show`/`pmon` 通用封装层长期维护 Resolute 专有补丁，仅为了在 `show environment` 中重复输出已有 `show platform *` 覆盖的 IPMI 文本，破坏 `show environment` 对应标准 `lm-sensors` 的职责边界并增加上游同步负担。
+
+2. **`#2` init 脚本依赖 `sonic-cfggen` / `pip3`（选运行时守卫）**
+   - **依据**：CX204Y `cx204y-init` 启用了 `set -eu`，在 Ubuntu NOS 上无条件调 `sonic-cfggen` 会以 127 退出导致 service `failed`；Dell 各板 `*_platform.sh` 的 `install_python_api_package()` 虽未开 `set -e`，但会产生 stderr 噪声与潜在非零返回码。以 `if command -v sonic-cfggen >/dev/null 2>&1` 守卫后，双产品线行为均干净无错。
+   - **为什么不拆分为 `-nos` 与 `-sonic` 两个板级包**：仅为了隔离几行 shell 逻辑就把每个板级包拆倍（Dell 将从 18 个翻倍到 36 个二进制包），显著抬高打包与测试矩阵复杂度，收益远不如运行时守卫。
+
+3. **`#3` `/usr/local/{bin,sbin}` vs `/usr/{bin,sbin}`（明确不强行统一：CX204Y 用 `/usr/sbin`，Dell 保留 `/usr/local/bin`）**
+   - **依据**：CX204Y 唯一脚本 `cx204y-init` 无任何外部硬编码调用者，直接迁到 `/usr/sbin/cx204y-init` 并移除 `override_dh_usrlocal:` 零风险且符合 Debian Policy §9.1.2。而对 Dell 做全仓审计发现，`/usr/local/bin/` 硬编码不仅出现在 27 个 `.service` 文件中，还分散在 SONiC 树内 `files/build_templates/docker_image_ctl.j2:398`（`PSENSOR="/usr/local/bin/platform_sensors.py"`）、Dell `s3248t`/`s5448f`/`z9664f` 的 `platform-modules-*.sh`、`s6100/sonic_platform/component.py` 与 `s6100_*.sh`，且 `pddf-platform-init.service` 调用的 `/usr/local/bin/pddf_util.py` 属于 SONiC 宿主包而非 Dell 包（盲目替换会破坏 PDDF）。
+   - **为什么不采用构建期路径替换或 `henrymao-zz` 补丁 `0004` 将 Dell 迁往 `/usr/bin`**：保留 `/usr/local/bin` + `override_dh_usrlocal:` 在 Ubuntu NOS 上没有任何运行时冲突，却能规避跨仓隐性路径断链和每月上游合并维护成本（阶段 2 仅需确认 Ubuntu NOS PPA 验收流程不硬性拒绝 `/usr/local/`）。
+
+4. **`#4` `postinst` 服务操作与 chroot 安全（底线统一，写法各取最小代价）**
+   - **依据**：上游 18 个 Dell `debian/platform-modules-*.postinst` 均无 `[ -d /run/systemd/system ]` 守卫且裸跑 `depmod -a` + `systemctl enable/start`（SONiC 侧未报错仅因 Dell 走 `LAZY_INSTALLS` 在已启动交换机上安装，chroot 构建镜像时必挂）。补加 systemd 活跃守卫与带内核版本/`System.map` 守卫的 `depmod` 即可保证 chroot 安全；CX204Y 则原生用 `dh_installsystemd`，仅在 `[ -d /run/systemd/system ] && [ -f /usr/lib/systemd/system/watchdog-control.service ]` 成立时 `mask` `watchdog-control.service`，避免在 Ubuntu NOS 遗留悬空 `/dev/null` 符号链接。
+   - **为什么不把 Dell 全部 18 个 `postinst` 重写为 `dh_installsystemd`**：两者在 chroot 安全与运行时行为上完全等价；保留 Dell 既有 `postinst` 骨架并只补最小守卫行，可把对上游 `sonic-platform-modules-dell` 的合并冲突降到最低。
+
+5. **`#5` MPLS 模块与 sysctl 加载（仅 CX204Y：选容错加载）**
+   - **依据**：写成 `if modprobe mpls-router 2>/dev/null && modprobe mpls-iptunnel 2>/dev/null; then sysctl -w net.mpls.platform_labels=1048575 || true; fi`，在缺 MPLS 模块的 Ubuntu NOS 内核上静默跳过、不触发 `set -eu` 中断，同时在 Ubuntu-SONiC 上完全保留原行为。
+   - **为什么不从 `cx204y-init` 剥离到独立 SONiC unit/包**：为 3 行命令额外维护独立 systemd unit 或 SONiC 专有包得不偿失。
+
+6. **`#6` systemd unit 路径与依赖（双仓均迁至 `/usr/lib/systemd/system/` 并保留原 `Before=`）**
+   - **依据**：systemd 原生静默忽略不存在的 `Before=` 目标（CX204Y 的 `Before=config-setup.service`、Dell 的 `Before=pmon.service determine-reboot-cause.service` 在 Ubuntu NOS 上完全无害）。
+   - **为什么 `#3` 保留了 Dell 的 `/usr/local/bin`，而 `#6` 仍把 Dell unit 迁至 `/usr/lib/systemd/system/`**：systemd 按单元名而非绝对路径解析 unit（包括 drop-in 目录 `/usr/lib/systemd/system/<unit>.d/`），迁移仅需改 `debian/*.install` 中 27 个 `.service`、1 个 `.timer`（`s6100-ssd-monitor.timer`）与 4 处 `systemd-reboot.service.d/override.conf` 的安装目标，全部上游 unit 源文件保持 0 diff，既无任何硬编码路径断链风险，又避免包管理器占用面向管理员本地覆写的 `/etc/systemd/system`。
+
+7. **`#7` `/etc/fancontrol` 所有权（仅 Dell `n3248te`：共享包不直接占有 `/etc/fancontrol`）**
+   - **依据**：审计确认上游 Dell 仓与 `device/dell/` 均不分发 `/etc/fancontrol`（SONiC `pmon` 从 `/usr/share/sonic/platform/fancontrol` 拷贝），`/etc/fancontrol` 是 `henrymao-zz` 提交 `c4d8c8cc` 为 Ubuntu NOS `n3248te` 单独引入的。改为放在样例或设备路径（如 `/usr/share/doc/platform-modules-n3248te/examples/fancontrol` 或 `/usr/share/sonic/device/x86_64-dellemc_n3248te_c3338-r0/fancontrol`），阶段 2 与 `henrymao-zz` 最终确认 Ubuntu NOS 侧的启用机制。
+   - **为什么不直接打包安装 `/etc/fancontrol`**：直接占有 `/etc/fancontrol` 容易与系统 `fancontrol` 包或运维手工配置发生 dpkg conffile 冲突，且会在 SONiC 宿主上引入非预期配置文件。
+
+8. **`#8` 非 root 权限（Rock 容器兼容：双仓全保留）**
+   - **依据**：保留 CX204Y `chmod 0444 7-0050/eeprom` 与 Dell `s5232f` EEPROM 权限修复，对 Ubuntu NOS 完全无害。
+   - **为什么不推给 SONiC 容器启动时自行处理**：Rock 架构下守护进程以非 root 身份运行，容器内无权 `chmod` 宿主 sysfs 节点；必须在宿主板级初始化阶段统一放开只读权限。
+
+9. **`#9` `sonic_platform-*.whl` 运行时依赖（保留 wheel、不声明 SONiC `Depends`）**
+   - **依据**：wheel 仅约 11 KB，放在 `/usr/share/sonic/device/<platform>/sonic_platform-1.0-py3-none-any.whl` 在 Ubuntu NOS 上完全惰性，仅在 SONiC 侧按需安装。
+   - **为什么不把 wheel 拆进独立 `*-sonic` 包**：避免仅为十几 KB 的静态文件将全部板级包数量翻倍（Dell 将由 18 个增至 36 个）。
 
 ---
 
@@ -262,17 +315,18 @@ ASTERFUSION_AC5X_VER     ?= 2.0.0~ubuntu26.04.1
 
 按依赖关系分四个阶段推进，确保全过程不中断现有镜像构建与设备部署：
 
-1. **阶段 0：前置对齐与 PPA 提分**
-   - 团队评审本设计文档，逐项敲定第 6 节冲突清单的最终决议。
+1. **阶段 0：对齐整体设计**
+   - 团队评审本设计文档，对齐整体架构边界：按 `(Vendor, ASIC)` 拆分仓库、分支管理模型（`upstream/202605` + `ubuntu/resolute` / `main`）、`3.0 (native)` 与上游代码同步策略、本地联调与 `nos` PPA 发版策略，以及第 6 节冲突决议（仅剩 Dell 侧 `#3`/`#7` 两项 Ubuntu NOS 细节在阶段 2 最终确认）。
    - 向 Canonical 内部提单申请调高 `ppa:tor-networking-team/nos` 的 `relative_build_score`。
-2. **阶段 1：落地 `canonical/platform-modules-dell-broadcom` 并切换 `202605_resolute`**
-   - 用第 3.1 节脚本建仓并保护 `upstream/202605` 分支，配置定期同步 GHA。
-   - 创建 `ubuntu/resolute` 分支，按 `3.0 (native)` 合入 `202605_resolute` 与 `henrymao-zz/platform-modules` 的有效修复并落定第 6 节决议，接入 `~tor-networking-team` LP Code Import + Recipe 发布首版。
-   - 在 Ubuntu NOS 与 Ubuntu-SONiC 上验证新包通过后，向 `canonical/sonic-buildimage` 提 PR：新增 `platform-modules-dell-ppa.mk`、在 `rules.mk` 切换 `BLDENV=resolute`，并将树内 `sonic-platform-modules-dell/` 还原为与上游 0 diff。
-3. **阶段 2：重整 `canonical/platform-modules-asterfusion-ac5x` 并更新 CX204Y PR 栈**
+2. **阶段 1：完成 `platform-modules-asterfusion-ac5x` 迁移**
    - 将现有 `canonical/asterfusion-platform-modules` 重命名/重整为 `canonical/platform-modules-asterfusion-ac5x`（更新 LP Code Import URL 与 Recipe）。
-   - 完成 `x204y-cpld.ko` 单驱动合一、4 个二进制包拆分与第 6 节冲突修复；在 CX204Y-48GT 与 CX204Y-24GT 两台真机上完成硬件回归与 Ubuntu NOS / Ubuntu-SONiC 双线验证。
-   - 更新 CX204Y PR 栈：通过 `SONIC_ONLINE_DEBS` 消费上述 4 个包，移除树内重复的 `sonic-platform-asterfusion/` 源码。
-4. **阶段 3：工具沉淀与旧资源收尾**
+   - 落地 `x204y-cpld.ko` 单驱动合一（`ports=48|24` + 标准 hwmon ABI）、4 个二进制包拆分与第 6 节决议（`#1–#6, #8, #9`）；在 CX204Y-48GT 与 CX204Y-24GT 两台真机上完成硬件回归与 Ubuntu NOS / Ubuntu-SONiC 双线验证。
+   - 更新 CX204Y PR 栈：通过 `SONIC_ONLINE_DEBS`（含 `platform-asterfusion.dep`）消费上述 4 个包，在 `.gitignore` 补入 `local-debs/`，移除树内重复的 `sonic-platform-asterfusion/` 源码。
+3. **阶段 2：完成 `platform-modules-dell-broadcom` 迁移**
+   - 与 Ubuntu NOS 维护者最终确认第 6 节 Dell 侧两项待确认细节（`#3` PPA 对 `/usr/local/` 的验收策略、`#7` `n3248te` 在 Ubuntu NOS 上的 `fancontrol` 启用方式）。
+   - 用第 3.1 节脚本建仓并保护 `upstream/202605` 分支，配置定期同步 GHA。
+   - 创建 `ubuntu/resolute` 分支，按 `3.0 (native)` 合入 `202605_resolute` 与 `henrymao-zz/platform-modules` 的有效修复并落实第 6 节决议（`#1–#4, #6–#9`），接入 `~tor-networking-team` LP Code Import + Recipe 发布首版。
+   - 在 Ubuntu NOS 与 Ubuntu-SONiC 上验证新包通过后，向 `canonical/sonic-buildimage` 提 PR：新增 `platform-modules-dell-ppa.mk`、在 `rules.mk` 切换 `BLDENV=resolute`，并将树内 `sonic-platform-modules-dell/` 还原为与上游 0 diff。
+4. **阶段 3：收尾与工具沉淀**
    - 在 `canonical/ubuntu-sonic-skills` 中新增 `nos-platform-modules` skill 及本地联调 / `lp-release` / 紧急 `dput` 辅助脚本。
    - 更新 `ppa:tor-networking-team/nos` 页面顶部的源码仓索引表；确认存量消费完全切换后，归档个人仓 `henrymao-zz/platform-modules` 与旧版 PPA 包。

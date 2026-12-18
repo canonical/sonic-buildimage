@@ -19,7 +19,7 @@ Building on Tier 1 of [2026-12-15-nos-ppa-repo-maintenance-design-en.md](2026-12
 2. Preserve upstream SONiC git history for upstream-sourced vendor modules (Dell) via automated fast-forward subtree mirroring, while eliminating in-tree divergence and upstream merge conflicts in `canonical/sonic-buildimage`.
 3. Structure Asterfusion AC5X with a unified CPLD kernel driver and clean multi-binary packaging that satisfies both Ubuntu NOS `apt install` and Ubuntu-SONiC `INSTALLS` / `LAZY_INSTALLS` constraints.
 4. Provide a lightweight, zero-heavy-infra local development loop (seconds to minutes) so Launchpad is invoked only once at release time.
-5. Enumerate all Ubuntu NOS vs. Ubuntu-SONiC userspace conflicts for joint team sign-off before implementation.
+5. Record all Ubuntu NOS vs. Ubuntu-SONiC userspace conflict resolutions and trade-off rationales (leaving only two Dell-specific Ubuntu NOS packaging confirmations to Phase 2).
 
 ---
 
@@ -117,7 +117,7 @@ Auditing the actual delta against upstream shows the real code divergence is ver
   - FPGA interrupt flag fix (`0eae6e19`): 1 file (`common/dell_fpga_ocores.c`), `+2/-1` lines;
   - `s5232f` non-root EEPROM permissions (`4c4551f3`, `510f83d9`): 1 file, `+11/-1` lines.
 - The 10 per-board `dell_*_fpga_ocores.c` files patched in `henrymao-zz/platform-modules` (`0005`) are overwritten at configure time from `common/dell_fpga_ocores.c`, so only the single `common/` file needs to be modified.
-- If the team standardizes on `/usr/bin` over `/usr/local/bin`, rewriting `.service` paths in `override_dh_auto_install` keeps all 27 upstream `.service` files at **0 diff**.
+- Dell keeps upstream `/usr/local/bin` paths (with `override_dh_usrlocal:`) while relocating systemd unit destinations to `/usr/lib/systemd/system/` exclusively via `debian/*.install` (see Section 6 `#3` and `#6`), keeping all 27 upstream `.service` files at **0 diff** without fragile build-time path rewriting.
 
 Conversion checklist for `ubuntu/resolute`:
 
@@ -153,27 +153,32 @@ The public reference repo `asterfusion/asternos_patches` is frozen at `202311`, 
 
 `x204y-48gt.c` and `x204y-24gt.c` are each 707 lines and differ only in port offset (`49` vs `25`), sysfs group prefix (`X204Y_{48,24}GT_*`), and driver identifier. Merge them into a single kernel module `x204y-cpld.ko`:
 
-- **Board detection**: verify whether the CPLD `device_type` register distinguishes 48GT vs. 24GT on hardware; if so, auto-detect in `probe()` with zero parameters, otherwise fall back to a module parameter (`ports=48` / `24`).
-- **Unified sysfs layout**: normalize attribute group prefixes to `X204Y_*` (e.g., `6-0040/X204Y_SFP`, `X204Y_Led`) and update `cx204y-init` and `sonic_platform` in the same repo.
-- **Hardware validation**: verify CPLD sysfs attributes, SFP TX control, LEDs, fans, and thermals on both CX204Y-48GT and CX204Y-24GT units.
+- **Board detection**: Cross-checking vendor `device.py`, a real 24GT CPLD dump, and live 48GT hardware confirms that CPLD register `0x22` (`device_type`) is a software-written PoE power class (`0` = non-PoE, `1` = 370W, `2` = 740W) — both non-PoE 48GT and 24GT read `0`, so hardware auto-detection via `device_type` is impossible. `x204y-cpld.ko` therefore uses read-only module parameter `ports` (default `48`, accepting only `48` or `24` and rejecting invalid values with `-EINVAL`), passed by each board's `cx204y-init`.
+- **Unified sysfs layout**: Normalize attribute group prefixes to `X204Y_{SYS,Reset,Sensor,Led,SFP,FAN}` (e.g., `6-0040/X204Y_SFP`, `X204Y_Led`) and update `cx204y-init` and `sonic_platform` in the same repo.
+- **Standard Linux hwmon ABI**: Replace deprecated `hwmon_device_register()` with `hwmon_device_register_with_info()` under device name `x204y_cpld`, exposing:
+  - `temp1_input` (`AC5X_LM75` unsigned byte `0..255` × 500 m°C, avoiding signed overflow above 63.5°C) + `temp1_label` (`LM75B / AC5X`);
+  - `fan1..N_input` (`FAN{1..3}_OUTLET_RPM` × 60 RPM) + `fan1..N_label` (`Fan 1..3`), where `N = (FAN_NUM == 2) ? 2 : 3` (register `0x24` reads `0` on 48GT → 3 fans, `2` on 24GT → 2 fans).
+  - This removes the legacy `/usr/local/bin/sensors` wrapper completely and enables standard `lm-sensors` on Ubuntu NOS as well as `sensors` / `show environment` on Ubuntu-SONiC.
+- **Hardware validation**: Verify CPLD sysfs attributes, module parameter validation, SFP TX control, LEDs, and standard hwmon fan/thermal readings on both CX204Y-48GT and CX204Y-24GT units.
 
 ### 4.2 Multi-Binary Package Split
 
 One source package (`platform-modules-asterfusion-ac5x`) builds four cleanly layered binary `.deb` packages:
 
-| Binary Package | Arch | Depends | Contents | Ubuntu-SONiC Install Stage | Ubuntu NOS Install Path |
+| Binary Package | Arch | Dependencies & Conflicts | Contents | Ubuntu-SONiC Install Stage | Ubuntu NOS Install Path |
 |---|---|---|---|---|---|
-| `asterfusion-ac5x-modules-7.0.0-1002-sonic` | `arm64` | `linux-image-7.0.0-1002-sonic` | `mvcpss.ko`, `x204y-cpld.ko`, `depmod` postinst/postrm | `INSTALLS` (image build time) | Pulled automatically via board package |
-| `asterfusion-ac5x-dtb` | `arm64` | No kernel ABI dep | `/boot/ac5-98dx35xx-asterfusion-cx204y-48gt.dtb` | `INSTALLS` (GRUB reads DTB before boot) | Pulled automatically via board package |
-| `platform-modules-asterfusion-cx204y-48gt` | `arm64` | Depends on both packages above | `cx204y-init`, `x204y_48gt-platform-init.service`, 48GT `sonic_platform` wheel | `LAZY_INSTALLS` (per-platform) | Primary `apt install` target |
-| `platform-modules-asterfusion-cx204y-24gt` | `arm64` | Depends on both packages above | `cx204y-init`, `x204y_24gt-platform-init.service`, 24GT `sonic_platform` wheel | `LAZY_INSTALLS` (per-platform) | Primary `apt install` target |
+| `asterfusion-ac5x-modules-7.0.0-1002-sonic` | `arm64` | `Depends: linux-image-7.0.0-1002-sonic`; `Conflicts/Replaces` legacy `asterfusion-cx204y-modules-*` | `mvcpss.ko`, `x204y-cpld.ko`, `depmod` postinst/postrm | `INSTALLS` (image build time) | Pulled automatically via board package |
+| `asterfusion-ac5x-dtb` | `arm64` | No kernel ABI dep; `Conflicts/Replaces` legacy `sonic-platform-asterfusion-dtb` | `/boot/ac5-98dx35xx-asterfusion-cx204y-48gt.dtb` | `INSTALLS` (GRUB reads DTB before boot) | Pulled automatically via board package |
+| `platform-modules-asterfusion-cx204y-48gt` | `arm64` | Depends on both packages above; mutual `Conflicts` with `-24gt`; `Conflicts/Replaces` legacy `sonic-platform-asterfusion-x204y-48gt` (plus `Conflicts` legacy `x204y-24gt`) | `/usr/sbin/cx204y-init`, `/usr/lib/systemd/system/x204y_48gt-platform-init.service`, 48GT `sonic_platform` wheel | `LAZY_INSTALLS` (per-platform) | Primary `apt install` target |
+| `platform-modules-asterfusion-cx204y-24gt` | `arm64` | Depends on both packages above; mutual `Conflicts` with `-48gt`; `Conflicts/Replaces` legacy `sonic-platform-asterfusion-x204y-24gt` (plus `Conflicts` legacy `x204y-48gt`) | `/usr/sbin/cx204y-init`, `/usr/lib/systemd/system/x204y_24gt-platform-init.service`, 24GT `sonic_platform` wheel | `LAZY_INSTALLS` (per-platform) | Primary `apt install` target |
 
 > [!NOTE]
 > The vendored `ac5-98dx25xx.dtsi` and `ac5-98dx35xx.dtsi` files are verbatim copies from Linux 7.0 and must be re-synced on future `linux-sonic` major kernel bumps.
 
 ### 4.3 Integration into `canonical/sonic-buildimage` & Smooth Cutover
 
-- `platform/marvell-prestera/platform-asterfusion.mk` fetches all four packages via `SONIC_ONLINE_DEBS`, adding modules + DTB to `$(SONIC_ONE_IMAGE)_INSTALLS` and the two board packages (with `_PLATFORM`) to `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS`.
+- `platform/marvell-prestera/platform-asterfusion.mk` fetches all four packages via `SONIC_ONLINE_DEBS`, adding modules + DTB to `$(SONIC_ONE_IMAGE)_INSTALLS` and the two board packages (with `_PLATFORM`) to `$(SONIC_ONE_IMAGE)_LAZY_INSTALLS`. The companion `platform-asterfusion.dep` must declare `_CACHE_MODE := GIT_CONTENT_SHA` (without `SPATH`) for each deb so `slave.mk` triggers online download rules cleanly.
+- Add `local-debs/` to `sonic-buildimage/.gitignore` so Loop B override packages never dirty the working tree.
 - `canonical/sonic-buildimage` retains only `device/asterfusion/` SKU/port/SAI data in-tree and drops the duplicated `sonic-platform-asterfusion/` source tree from the CX204Y PR stack.
 - **Zero-disruption cutover**: keep existing `asterfusion-cx204y-modules` (`1.0.3`) and `sonic-dell-platform-modules` (`2.0-8~...`) published in `nos` PPA until both product lines have migrated and verified the new packages.
 
@@ -208,16 +213,17 @@ ASTERFUSION_AC5X_PPA_URL ?= https://ppa.launchpadcontent.net/tor-networking-team
 ASTERFUSION_AC5X_VER     ?= 2.0.0~ubuntu26.04.1
 ```
 
-All PPA packages set `$(deb)_SKIP_VERSION = y` so `curl` at `slave.mk:756` bypasses `buildinfo` version hooks and supports `file://` URLs directly.
+All PPA packages set `$(deb)_SKIP_VERSION = y` so `curl` at `slave.mk:755` bypasses `buildinfo` version hooks and supports `file://` URLs directly.
 
 ### 5.3 Three Feedback Loops
 
-- **Loop A — Local Build → Switch Verification (30s–1m, no Launchpad)**:
-  - Build in a reusable Ubuntu 26.04 container preloaded with `linux-headers-7.0.0-1002-sonic` (native amd64 locally; native arm64 on an arm64 host or via `qemu-v9.2.2`).
-  - Run `dpkg-buildpackage -b -nc -uc -us` (`-nc` preserves kbuild objects so Python/script/DTS edits rebuild in seconds without custom `debian/rules` switches), then `scp` and `dpkg -i` on the switch.
+- **Loop A — Local Build → Switch Verification (~5s build, <1m to switch, no Launchpad)**:
+  - **Native x86_64 cross-build (preferred over QEMU emulation)**: For `arm64` packages, running `apt-get` and compilation under QEMU user-mode is too slow for daily Loop A iteration. Instead, add a standard `DEB_BUILD_ARCH != DEB_HOST_ARCH` guard in `debian/rules` (setting `ARCH=$(DEB_HOST_ARCH_CPU) CROSS_COMPILE=$(DEB_HOST_GNU_TYPE)-`, a complete no-op on native arm64 hosts and Launchpad buildd). Inside a native x86_64 Ubuntu 26.04 container with `gcc-aarch64-linux-gnu`, unpack the `nos` PPA arm64 `linux-sonic-headers-7.0.0-1002` and `linux-headers-7.0.0-1002-sonic` `.deb`s and recompile only the two host tools `scripts/basic/fixdep` and `scripts/mod/modpost` with host x86_64 `gcc` (using `-I$K/scripts/include -I$K/scripts/mod`, omitting `-I$K/include` so kernel headers do not shadow libc types under GCC 15 C23; takes <1s). A full cross-build producing all four arm64 `.deb`s completes in **~5 seconds** (`amd64` packages build natively in the container).
+  - **debhelper 13 `-nc` stamp caveat**: Running `dpkg-buildpackage -b -nc` directly hits `debian/debhelper-build-stamp` and silently skips `override_dh_auto_build` (edits to Python/DTS/C will not enter the `.deb`). Always run `rm -f debian/debhelper-build-stamp` before `dpkg-buildpackage -b -nc -uc -us` (in the cross-build container, pass `-d -aarm64` as well to skip host `Build-Depends` checks against the unpacked arm64 headers; ~3s incremental rebuild for userspace while kbuild skips unchanged `.ko` objects).
+  - **In-place `sonic_platform` wheel hot-swap on a live SONiC switch**: Both SONiC's `pmon` (`dockers/docker-platform-monitor/start.sh`) and `cx204y-init` reference the fixed `sonic_platform-1.0-py3-none-any.whl` filename and skip reinstall when `sonic_platform` is already installed (upstream assumes full-image upgrades and avoids a 5–7s delay on every `pmon` restart). Neither `cx204y-init` nor `pmon` needs modification; when hot-swapping Python edits live during Loop A, run `pip3 install --no-index --no-deps --force-reinstall` manually (adding `--break-system-packages` inside `pmon`).
 - **Loop B — Local `.deb` → Full `sonic-buildimage` Image Test (2–3m, no Launchpad)**:
-  - Drop the `.deb` files from Loop A into `<sonic-buildimage>/local-debs/` (gitignored; mounted at `/sonic/local-debs` inside the slave container).
-  - Remove stale target `.deb`s in `target/debs/resolute/` and add 3 lines to `rules/config.user` (**must set `SONIC_DPKG_CACHE_METHOD = rcache` or `none`** so `LOAD_CACHE` at `slave.mk:751` does not overwrite local packages and `SAVE_CACHE` does not pollute shared cache):
+  - Drop the `.deb` files from Loop A into `<sonic-buildimage>/local-debs/` (listed in `.gitignore`; mounted at `/sonic/local-debs` inside the slave container).
+  - Remove stale target `.deb`s in `target/debs/resolute/` and add 3 lines to `rules/config.user` (**must set `SONIC_DPKG_CACHE_METHOD = rcache` or `none`** so `LOAD_CACHE` at `slave.mk:749` does not overwrite local packages and `SAVE_CACHE` does not pollute shared cache):
     ```makefile
     ASTERFUSION_AC5X_PPA_URL = file:///sonic/local-debs
     ASTERFUSION_AC5X_VER     = 2.0.0
@@ -240,21 +246,68 @@ Keep all local-iteration and Launchpad-trigger scripts out of public `platform-m
 
 ---
 
-## 6. Ubuntu NOS vs. Ubuntu-SONiC Userspace Conflict Review Checklist
+## 6. Ubuntu NOS vs. Ubuntu-SONiC Userspace Conflict Resolutions & Rationale
 
-The following 9 concrete conflicts/divergences across Dell and Asterfusion CX204Y **require joint team sign-off** before code migration:
+### 6.1 Overarching Principle: Unified Hard Baselines, Tailored Packaging Hygiene
 
-| # | Conflict Item | Dell Current State | CX204Y (PR #50) Current State | Impact on Ubuntu NOS / Ubuntu-SONiC | Proposed Resolution | Status |
-|---|---|---|---|---|---|---|
-| 1 | **`sensors` binary path collision** | Upstream installs `/usr/bin/sensors` (`docker exec pmon`); `henrymao-zz` commit `39286797` dropped it | Installs `/usr/local/bin/sensors` (calls `sudo python .../sensors.py`) | Dell hits a hard dpkg file conflict with `lm-sensors`; CX204Y shadows `/usr/bin/sensors` via `$PATH` and calls non-existent `python` on Ubuntu 26.04 | **Stop shipping `/usr/bin/sensors` and `/usr/local/bin/sensors`**; verify whether SONiC host still needs a wrapper, and if so rename (e.g., `sonic-platform-sensors`) and switch to `python3` | Open |
-| 2 | **Unconditional `sonic-cfggen` / `pip3` in init scripts** | Needs per-board audit of `*_platform.sh` for `sonic-cfggen`, `docker`, or `/host/machine.conf` | `cx204y-init` runs under `set -eu` and calls `sonic-cfggen` + `pip3 install` unconditionally at the end | **`cx204y-init` exits 127 on Ubuntu NOS, leaving the systemd unit `failed`** | Guard SONiC-only steps with `if command -v sonic-cfggen >/dev/null 2>&1; then ... fi` (and apply the same audit to Dell scripts) | Open |
-| 3 | **`/usr/local/{bin,sbin}` vs. `/usr/{bin,sbin}`** | Upstream installs to `/usr/local/bin`; `henrymao-zz` patch `0004` moved to `/usr/bin` | `cx204y-init` in `/usr/local/sbin`, sensor scripts in `/usr/local/bin` | Debian Policy forbids packages installing under `/usr/local/`; moving to `/usr/` requires checking SONiC containers/CLI for hardcoded `/usr/local/` paths | Standardize on `/usr/bin` and `/usr/sbin`; rewrite Dell `.service` paths in `override_dh_auto_install` (keeping 27 upstream `.service` files at 0 diff) and verify SONiC callers | Open |
-| 4 | **`postinst` service control & chroot safety** | Dell `postinst` runs bare `systemctl enable && start` with no chroot guard | CX204Y guards with `[ -d /run/systemd/system ]`, but runs `systemctl mask watchdog-control.service` | Dell fails during chroot image installs; CX204Y leaves a harmless but unnecessary `/etc/systemd/system/watchdog-control.service -> /dev/null` symlink on Ubuntu NOS | Use standard `dh_installsystemd` or `[ -d /run/systemd/system ]` guards everywhere; mask `watchdog-control.service` only if the unit exists | Open |
-| 5 | **MPLS modules & sysctl in `cx204y-init`** | N/A | `cx204y-init` runs `modprobe mpls-router mpls-iptunnel` and `sysctl -w net.mpls.platform_labels=1048575` under `set -eu` | Aborts hardware init on Ubuntu NOS if run on a kernel without MPLS modules enabled | Make MPLS loading best-effort (`|| true`) or move to upper-layer NOS configuration | Open |
-| 6 | **Systemd unit install path & ordering** | Dell installs units to `/etc/systemd/system` | CX204Y installs to `/usr/lib/systemd/system` with `Before=config-setup.service` | `/etc/systemd/system` violates Debian packaging policy; missing `Before=` targets are ignored cleanly by systemd | Install all packaged units under `/usr/lib/systemd/system`; keep `Before=config-setup.service` for SONiC ordering | Open |
-| 7 | **System conffile ownership** | `henrymao-zz` commit `c4d8c8cc` installs `n3248te` config directly to `/etc/fancontrol` | N/A | May conflict with system `fancontrol` package or operator configuration | Confirm whether to ship as an example/template or declare clean ownership without clobbering standard packages | Open |
-| 8 | **Non-root permissions (Rock daemons)** | `202605_resolute` has `s5232f` EEPROM `chmod` fixes missing from the old PPA repo | `cx204y-init` runs `chmod 0444` on `7-0050/eeprom` | Missing permissions break non-root Rock daemons (e.g., `pmon`) reading EEPROM | Carry all non-root sysfs/EEPROM permission fixes into the unified repos for both product lines | Open |
-| 9 | **`sonic_platform-*.whl` runtime dependencies** | Installed under `/usr/share/sonic/device/<platform>/` with no SONiC `Depends` | Same | Adds only tens of KB on Ubuntu NOS with no conflict; adding a hard `Depends` on `sonic-platform-common` would break Ubuntu NOS installs | Keep SONiC runtime packages out of `Depends`; wheel installation remains triggered only inside SONiC (`pmon` or guarded init step) | Open |
+The 9 userspace conflict items across Dell and Asterfusion CX204Y are divided into two tiers; **Dell and CX204Y are intentionally NOT forced into identical internal implementations for cosmetic symmetry**:
+
+- **Hard cross-product baselines (enforced uniformly across all repos)**: zero `dpkg` file conflicts, zero runtime failures on Ubuntu NOS (no crash on missing SONiC tools or MPLS kernel modules), chroot-safe `postinst`, non-root Rock EEPROM read permissions, and zero SONiC packages in `Depends`.
+- **Packaging hygiene & path conventions (tailored by upstream provenance)**: CX204Y is a clean team-maintained repository with no upstream merge burden, so it follows Debian Policy cleanly (`/usr/sbin`, `dh_installsystemd`, no `override_dh_usrlocal`); Dell mirrors upstream `sonic-buildimage` monthly, so where upstream paths cause zero functional conflict on Ubuntu NOS, retaining upstream layout avoids fragile path rewrites and ongoing merge debt.
+
+### 6.2 Conflict Resolution Summary
+
+| # | Conflict Item | Dell Resolution | CX204Y Resolution | Status |
+|---|---|---|---|---|
+| 1 | **`sensors` binary path collision** | Delete `/usr/bin/sensors` across all 17 boards that ship it (`s6000` never shipped one) | Delete `/usr/local/bin/sensors` and `*_sensors.py`; expose standard hwmon ABI from `x204y-cpld.ko` | Decided |
+| 2 | **Unconditional `sonic-cfggen` / `pip3` in init scripts** | Guard `install_python_api_package()` in `*_platform.sh` with `command -v sonic-cfggen` | Guard wheel installation in `cx204y-init` with `command -v sonic-cfggen` | Decided |
+| 3 | **`/usr/local/{bin,sbin}` vs. `/usr/{bin,sbin}`** | **Keep upstream `/usr/local/bin` + `override_dh_usrlocal:`** (no path rewriting) | Install sole script at `/usr/sbin/cx204y-init` and drop `override_dh_usrlocal:` | Direction set (confirm PPA acceptance in Phase 2) |
+| 4 | **`postinst` service control & chroot safety** | Keep all 18 existing `postinst` scripts; add `[ -d /run/systemd/system ]` and kernel-version/`System.map`-guarded `depmod` | Use `dh_installsystemd`; mask `watchdog-control.service` only when systemd is active and the unit file exists | Decided |
+| 5 | **MPLS modules & sysctl in `cx204y-init`** | N/A | Fault-tolerant `modprobe` (apply `sysctl \|\| true` only when both modules load) | Decided |
+| 6 | **Systemd unit install path & ordering** | Move destination to `/usr/lib/systemd/system/` via `debian/*.install` only; keep original `Before=` | Install under `/usr/lib/systemd/system/`; keep `Before=config-setup.service` | Decided |
+| 7 | **System conffile ownership (`/etc/fancontrol`)** | Shared package does not own `/etc/fancontrol`; ship under example/device path | N/A | Direction set (confirm Ubuntu NOS hook in Phase 2) |
+| 8 | **Non-root permissions (Rock daemons)** | Retain `s5232f` EEPROM permission fix | Retain `chmod 0444` on `7-0050/eeprom` in `cx204y-init` | Decided |
+| 9 | **`sonic_platform-*.whl` runtime dependencies** | Install under `/usr/share/sonic/device/<platform>/` with no SONiC `Depends` | Same | Decided |
+
+### 6.3 Item-by-Item Trade-Offs & Why Alternatives Were Rejected
+
+1. **`#1` `sensors` binary path collision (Option 1: neither repo ships `sensors`; CX204Y exports hwmon ABI)**
+   - **Evidence & impact**:
+     - *CX204Y*: SONiC host already ships `/usr/bin/sensors` via `rules/docker-platform-monitor.mk:75` (`cmd_wrapper` → `docker exec pmon sensors`). The old `/usr/local/bin/sensors` hijacked it via `$PATH` and failed because Ubuntu 26.04 has no `python` binary. Exporting standard `temp1_input` / `fan1..N_input` directly from `x204y-cpld.ko` was verified on live hardware: both `sensors` and `show environment` on SONiC display the MDIO PHY, AC5X temperature, and all fans, and `lm-sensors` works natively on Ubuntu NOS.
+     - *Dell*: Auditing all 17 `scripts/sensors` files across the 18 Dell boards (`s6000` never shipped one) splits them into three groups: `s6100`/`z9100` (the only Dell models in `sonic-mgmt` `sku-sensors-data.yml`) already ran only `docker exec pmon sensors` (**0 behavioral change**); `e3224f`/`n3248pxe`/`n3248te`/`s3248t` have `sensors.conf` for standard hwmon and their `platform_sensors.py` had a broken `#!/usr/bin/python` shebang on 26.04 (removal restores clean standard output); the remaining 11 BMC/IPMI models (`s5212f`/`s5224f`/`s5232f`/`s5248f`/`s5296f`/`s5448f`/`z9264f`/`z9332f`/`z9432f`/`z9664f`/`z9864f`, no `sensors.conf`) drop IPMI chassis temp/fan/PSU lines from `show environment` (leaving CPU `coretemp`), while `show platform temperature`/`fan`/`psustatus` (via `sonic_platform` API), `pmon` daemons, and `sonic-mgmt` `test_sensors.py` are completely unaffected, and Ubuntu NOS operators query BMC sensors with `ipmitool sdr list`.
+   - **Why Option 2 (patching SONiC's `pmon` `cmd_wrapper` or `show environment` to conditionally call `platform_sensors.py`) was rejected**: It requires carrying Resolute-specific patches in SONiC's generic `show`/`pmon` wrappers solely to duplicate IPMI text already served by `show platform *`, blurs the clean boundary where `show environment` / `sensors` covers standard `lm-sensors` hwmon, and increases upstream sync surface.
+
+2. **`#2` Unconditional `sonic-cfggen` / `pip3` in init scripts (runtime guard)**
+   - **Evidence**: `cx204y-init` runs under `set -eu` and exits 127 on Ubuntu NOS without a guard, leaving the unit `failed`; Dell's `*_platform.sh` `install_python_api_package()` lacks `set -e` but emits stderr noise and risks non-zero exit codes. Guarding both with `if command -v sonic-cfggen >/dev/null 2>&1` keeps both product lines clean.
+   - **Why splitting into separate `-nos` and `-sonic` packages was rejected**: Doubling the binary package count (18 → 36 for Dell) just to isolate a few shell lines adds heavy packaging and testing matrix overhead with no functional benefit over a runtime guard.
+
+3. **`#3` `/usr/local/{bin,sbin}` vs. `/usr/{bin,sbin}` (intentionally NOT unified: `/usr/sbin` for CX204Y, upstream `/usr/local/bin` for Dell)**
+   - **Evidence**: CX204Y's sole script `cx204y-init` has zero external hardcoded callers, making `/usr/sbin/cx204y-init` (dropping `override_dh_usrlocal:`) zero-risk and Debian Policy §9.1.2 compliant. By contrast, a codebase audit for Dell revealed hardcoded `/usr/local/bin/` references far beyond the 27 `.service` files — including SONiC's `files/build_templates/docker_image_ctl.j2:398` (`PSENSOR="/usr/local/bin/platform_sensors.py"`), Dell `s3248t`/`s5448f`/`z9664f` `platform-modules-*.sh`, `s6100/sonic_platform/component.py` and `s6100_*.sh`, plus `pddf-platform-init.service` invoking SONiC's `/usr/local/bin/pddf_util.py` (not owned by the Dell package, so blind rewriting breaks PDDF).
+   - **Why build-time rewriting or `henrymao-zz` patch `0004` to move Dell to `/usr/bin` was rejected**: Keeping `/usr/local/bin` + `override_dh_usrlocal:` causes zero functional conflict on Ubuntu NOS while avoiding cross-repo broken paths and monthly upstream merge debt (Phase 2 only confirms that Ubuntu NOS PPA acceptance does not hard-reject `/usr/local/`).
+
+4. **`#4` `postinst` service control & chroot safety (unified baseline, minimal-diff implementation)**
+   - **Evidence**: All 18 upstream Dell `debian/platform-modules-*.postinst` scripts lack `[ -d /run/systemd/system ]` guards and run bare `depmod -a` + `systemctl enable/start` (never caught in SONiC only because Dell installs via `LAZY_INSTALLS` on booted switches, but fails in chroot image builds). Adding the systemd guard and kernel-version/`System.map`-guarded `depmod` guarantees chroot safety. CX204Y uses `dh_installsystemd` and guards `systemctl mask watchdog-control.service` with `[ -d /run/systemd/system ] && [ -f /usr/lib/systemd/system/watchdog-control.service ]` so Ubuntu NOS is never left with a dangling `/dev/null` symlink.
+   - **Why rewriting all 18 Dell `postinst` scripts into `dh_installsystemd` was rejected**: Both approaches provide identical chroot safety and runtime behavior; keeping Dell's existing `postinst` structure with minimal guard lines minimizes merge conflicts with upstream `sonic-platform-modules-dell`.
+
+5. **`#5` MPLS modules & sysctl in `cx204y-init` (CX204Y only: fault-tolerant loading)**
+   - **Evidence**: Using `if modprobe mpls-router 2>/dev/null && modprobe mpls-iptunnel 2>/dev/null; then sysctl -w net.mpls.platform_labels=1048575 || true; fi` skips cleanly on Ubuntu NOS kernels without MPLS modules instead of aborting `set -eu` hardware init, while preserving SONiC boot behavior identically.
+   - **Why splitting MPLS out into a separate SONiC-only unit/package was rejected**: Maintaining a dedicated systemd unit or extra package for 3 lines adds unnecessary operational complexity.
+
+6. **`#6` Systemd unit install path & ordering (both repos install to `/usr/lib/systemd/system/` and keep original `Before=`)**
+   - **Evidence**: systemd silently ignores missing `Before=` targets (`Before=config-setup.service` on CX204Y; `Before=pmon.service determine-reboot-cause.service` on Dell), making them harmless on Ubuntu NOS.
+   - **Why Dell migrates units here even though `#3` keeps `/usr/local/bin`**: Unlike binary paths, systemd resolves unit names identically across `/etc/systemd/system` and `/usr/lib/systemd/system` (including drop-in directories `/usr/lib/systemd/system/<unit>.d/`). Changing only `debian/*.install` for all 27 `.service` units, 1 `.timer` (`s6100-ssd-monitor.timer`), and 4 `systemd-reboot.service.d/override.conf` drop-ins keeps all upstream unit files at 0 diff, carries zero hardcoded-path risk, and keeps `/etc/systemd/system` clean for local administrator overrides.
+
+7. **`#7` `/etc/fancontrol` ownership (Dell `n3248te` only: shared package does not own `/etc/fancontrol`)**
+   - **Evidence**: Audit confirmed neither upstream Dell nor `device/dell/` ships `/etc/fancontrol` (SONiC `pmon` copies it from `/usr/share/sonic/platform/fancontrol`); `henrymao-zz` commit `c4d8c8cc` added `/etc/fancontrol` specifically for Ubuntu NOS `n3248te`. Ship it under an example or device path (e.g., `/usr/share/doc/platform-modules-n3248te/examples/fancontrol` or `/usr/share/sonic/device/x86_64-dellemc_n3248te_c3338-r0/fancontrol`), finalizing the Ubuntu NOS activation hook with `henrymao-zz` in Phase 2.
+   - **Why shipping `/etc/fancontrol` directly was rejected**: Owning `/etc/fancontrol` directly risks `dpkg` conffile conflicts with the system `fancontrol` package or operator customizations and introduces unexpected host state on SONiC.
+
+8. **`#8` Non-root permissions (Rock compatibility: retained in both repos)**
+   - **Evidence**: Retain both CX204Y `chmod 0444 7-0050/eeprom` and Dell `s5232f` EEPROM permission fixes; both are harmless on Ubuntu NOS.
+   - **Why delegating this to SONiC container startup was rejected**: Rock daemons run non-root and cannot `chmod` host sysfs nodes from inside the container; host board init must expose read-only EEPROM access consistently.
+
+9. **`#9` `sonic_platform-*.whl` runtime dependencies (retain wheel with no SONiC `Depends`)**
+   - **Evidence**: The wheel is ~11 KB and completely inert on Ubuntu NOS at `/usr/share/sonic/device/<platform>/sonic_platform-1.0-py3-none-any.whl`, installed only inside SONiC (`pmon` or guarded init block).
+   - **Why splitting the wheel into a separate `*-sonic` package was rejected**: Avoids doubling the binary package count (18 → 36 on Dell) to save ~11 KB of static disk space.
 
 ---
 
@@ -262,17 +315,18 @@ The following 9 concrete conflicts/divergences across Dell and Asterfusion CX204
 
 Execute in four dependency-ordered phases with zero disruption to active builds or deployed switches:
 
-1. **Phase 0 — Alignment & PPA Build Score**
-   - Review this specification and record decisions on all 9 items in Section 6.
+1. **Phase 0 — Overall Design Alignment**
+   - Review this specification and align on the overall architecture: `(Vendor, ASIC)` repository split, branch management (`upstream/202605` + `ubuntu/resolute` / `main`), `3.0 (native)` & upstream sync strategy, local iteration / `nos` PPA release strategy, and Section 6 conflict resolutions (leaving only the two Dell-specific Ubuntu NOS confirmations `#3`/`#7` for Phase 2).
    - File an internal ticket to raise `relative_build_score` on `ppa:tor-networking-team/nos`.
-2. **Phase 1 — `canonical/platform-modules-dell-broadcom` & `202605_resolute` Cutover**
-   - Initialize the repo via Section 3.1, protect `upstream/202605`, and enable the scheduled GHA sync workflow.
-   - Create `ubuntu/resolute` (`3.0 (native)`), merge all valid fixes from `202605_resolute` and `henrymao-zz/platform-modules` plus Section 6 resolutions, wire `~tor-networking-team` LP Code Import + Recipe, and publish to `nos` PPA.
-   - Validate on Ubuntu NOS and Ubuntu-SONiC, then land the `canonical/sonic-buildimage` PR adding `platform-modules-dell-ppa.mk`, switching `rules.mk` under `BLDENV=resolute`, and reverting in-tree `sonic-platform-modules-dell/` to 0 diff against upstream.
-3. **Phase 2 — `canonical/platform-modules-asterfusion-ac5x` & CX204Y PR Stack Update**
+2. **Phase 1 — Migrate `canonical/platform-modules-asterfusion-ac5x`**
    - Rename/rebuild `canonical/asterfusion-platform-modules` as `canonical/platform-modules-asterfusion-ac5x` (update LP Code Import URL and Recipe).
-   - Land unified `x204y-cpld.ko`, the 4-package split, and Section 6 resolutions; validate on both CX204Y-48GT and CX204Y-24GT units under Ubuntu NOS and Ubuntu-SONiC.
-   - Update the CX204Y PR stack to consume all 4 packages via `SONIC_ONLINE_DEBS` and drop the in-tree `sonic-platform-asterfusion/` source tree.
-4. **Phase 3 — Skill Tooling & Legacy Cleanup**
+   - Land unified `x204y-cpld.ko` (`ports=48|24` + standard hwmon ABI), the 4-package split, and Section 6 resolutions (`#1–#6, #8, #9`); validate on both CX204Y-48GT and CX204Y-24GT units under Ubuntu NOS and Ubuntu-SONiC.
+   - Update the CX204Y PR stack to consume all 4 packages via `SONIC_ONLINE_DEBS` (with `platform-asterfusion.dep`), add `local-debs/` to `.gitignore`, and drop the in-tree `sonic-platform-asterfusion/` source tree.
+3. **Phase 2 — Migrate `canonical/platform-modules-dell-broadcom`**
+   - Finalize the two remaining Dell-side Ubuntu NOS confirmations with Ubuntu NOS maintainers (`#3` PPA acceptance of `/usr/local/`, `#7` `n3248te` Ubuntu NOS `fancontrol` activation hook).
+   - Initialize the repo via Section 3.1, protect `upstream/202605`, and enable the scheduled GHA sync workflow.
+   - Create `ubuntu/resolute` (`3.0 (native)`), merge all valid fixes from `202605_resolute` and `henrymao-zz/platform-modules` plus Section 6 resolutions (`#1–#4, #6–#9`), wire `~tor-networking-team` LP Code Import + Recipe, and publish to `nos` PPA.
+   - Validate on Ubuntu NOS and Ubuntu-SONiC, then land the `canonical/sonic-buildimage` PR adding `platform-modules-dell-ppa.mk`, switching `rules.mk` under `BLDENV=resolute`, and reverting in-tree `sonic-platform-modules-dell/` to 0 diff against upstream.
+4. **Phase 3 — Wrap-up & Legacy Cleanup**
    - Add the `nos-platform-modules` skill and CLI helpers to `canonical/ubuntu-sonic-skills`.
    - Update the `ppa:tor-networking-team/nos` Description index; once cutover is verified, archive `henrymao-zz/platform-modules` and supersede legacy PPA packages.
