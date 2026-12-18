@@ -69,6 +69,7 @@ parts:
         iputils-ping_bins \
         jq_bins \
         libboost-serialization1.83.0_libs \
+        libc-bin_ldconfig \
         libc-bin_locale \
         libc6_gconv \
         libgcc-s1_libs \
@@ -126,6 +127,7 @@ parts:
   #     - iputils-ping_bins
   #     - jq_bins
   #     - libboost-serialization1.83.0_libs
+  #     - libc-bin_ldconfig
   #     - libc-bin_locale
   #     - libc6_gconv
   #     - libgcc-s1_libs
@@ -232,6 +234,11 @@ parts:
       # does not ship. Recreate both as the Dockerfile image has them.
       ln -sf mawk usr/bin/awk
       ln -sf ping usr/bin/ping6
+
+      # tunnel_packet_handler (DualToR) sniffs with a BPF filter; scapy compiles it with libpcap, which it
+      # finds via ctypes.util.find_library("pcap"), i.e. `/sbin/ldconfig -p` reading /etc/ld.so.cache.
+      # Chisel runs no ldconfig, so build the cache here (-X: leave the slices' symlinks alone).
+      ldconfig -X -r ${CRAFT_PRIME}
 
   install-python:
     plugin: python
