@@ -89,6 +89,7 @@ parts:
         libzmq5_libs \
         mawk_bins \
         mount_bins \
+        ncurses-base_terminfo \
         openssl_config \
         procps_bins \
         python3-cffi-backend_libs \
@@ -146,6 +147,7 @@ parts:
   #     - libzmq5_libs
   #     - mawk_bins
   #     - mount_bins
+  #     - ncurses-base_terminfo
   #     - openssl_config
   #     - procps_bins
   #     - python3-cffi-backend_libs
