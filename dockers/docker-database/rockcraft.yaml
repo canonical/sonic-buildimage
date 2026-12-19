@@ -73,19 +73,7 @@ parts:
         base-files_release-info \
         base-passwd_data \
         bash_bins \
-        coreutils_cat \
-        coreutils_chown \
-        coreutils_cp-bin \
-        coreutils_cut \
-        coreutils_echo \
-        coreutils_env \
-        coreutils_expr \
-        coreutils_head \
-        coreutils_mkdir \
-        coreutils_rm-bin \
-        coreutils_sleep \
-        coreutils_touch \
-        coreutils_tr-bin \
+        coreutils_bins \
         gawk_bins \
         iproute2_config \
         iproute2_ip-bin \
@@ -128,19 +116,7 @@ parts:
   #     - base-files_release-info
   #     - base-passwd_data
   #     - bash_bins
-  #     - coreutils_cat
-  #     - coreutils_chown
-  #     - coreutils_cp-bin
-  #     - coreutils_cut
-  #     - coreutils_echo
-  #     - coreutils_env
-  #     - coreutils_expr
-  #     - coreutils_head
-  #     - coreutils_mkdir
-  #     - coreutils_rm-bin
-  #     - coreutils_sleep
-  #     - coreutils_touch
-  #     - coreutils_tr-bin
+  #     - coreutils_bins
   #     - gawk_bins
   #     - iproute2_config
   #     - iproute2_ip-bin
@@ -170,7 +146,6 @@ parts:
   #     - sysvinit-utils_bins
   #     - util-linux_logger
   #   stage:
-  #     - -usr/lib/python3.14/sitecustomize.py
   #     - -etc/rsyslog.d/50-default.conf
 
   sonic-debs:
