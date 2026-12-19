@@ -193,6 +193,7 @@
 3. 测试框架依赖：sonic-mgmt 测试在这些容器里 `docker exec` 执行的命令也算消费者（第一批设计 6.2 “测试框架依赖”），开工时按容器 grep 一遍 sonic-mgmt。
 4. `find_library` 检查：在 rock 的 Python 代码（自建 wheel、PyPI 包、容器脚本）里 grep `find_library(`。命中按短名查库、且代码路径在该容器里会运行的，就在配方里加 `libc-bin_ldconfig`，并在 `override-prime` 里执行 `ldconfig -X -r ${CRAFT_PRIME}`；判定方法和修复写法见蓝图 7.2。
 5. 配方：`base: bare`，`slices-interim` 加注释掉的 `ubuntu-slices`，建用户改成 `-R ${CRAFT_PRIME}` 的写法，删掉 python3-venv。
+   - **`slices-interim` 与 `ubuntu-slices` 的 `stage:` 差异（非错误）**：`slices-interim` 的 `stage:` 必须排除 `- -usr/lib/python3.14/sitecustomize.py`，而注释掉的 `ubuntu-slices` 不加这一行。原因是 `slices-interim` 在 `override-build` 中手动调用 `chisel cut`，绕过了 craft-parts 的包规范化，会原样保留 `libpython3.14-minimal_libs` 里的 `usr/lib/python3.14/sitecustomize.py`，不排除会在 stage 阶段与 `install-python`（`plugin: python` v2 生成的 `sitecustomize.py`）发生文件冲突；而 `ubuntu-slices` 使用 `stage-slices`，craft-parts 在 `_unpack_stage_slices()` 后会自动执行 `normalize()` → `_remove_useless_files()`（`craft_parts/packages/normalize.py`）删除所有 `usr/lib/python*/sitecustomize.py`，因此无需在 `stage:` 中手动排除。
 6. 验证：第一批设计 6.7 的 1–8 步。syncd-brcm 只在 broadcom 上验证。
 
 ### 6.5 deb 自建用户换成 `_daemon_`
