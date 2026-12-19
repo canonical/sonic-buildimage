@@ -2,15 +2,6 @@ known:
   - id: "dhcp_relay/test_dhcp_pkt_recv.py::TestDhcpv6WithEmptyAclTable::test_dhcpv6_multicast_recv"
     kind: flaky
     reason: "intermittent, cause not yet known: failed on both 2026-11-19 images and twice on 2026-11-24, passed on M3"
-  - id: "gnmi/test_gnmi_aaa.py::test_gnmi_audit_*"
-    kind: fail
-    reason: "rock: the gnmi.log rsyslog rule misses Pebble's tag"
-  - id: "pc/test_po_cleanup.py::test_po_cleanup[*]"
-    kind: error
-    reason: "rock: Pebble stops rsyslogd in parallel with teammgrd, so the cleanTeamProcesses syslog lines are lost"
-  - id: "pc/test_po_cleanup.py::test_po_cleanup_after_reload[*]"
-    kind: fail
-    reason: "rock: Pebble stops rsyslogd in parallel with teammgrd, so the cleanTeamProcesses syslog lines are lost"
   - id: "process_monitoring/test_critical_process_monitoring.py::test_monitoring_critical_processes"
     kind: fail
     reason: "rock: on-failure: shutdown ignores auto_restart=disabled, so killing zebra stops the whole bgp container"
