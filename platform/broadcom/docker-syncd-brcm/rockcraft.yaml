@@ -67,26 +67,7 @@ parts:
         base-files_release-info \
         base-passwd_data \
         bash_bins \
-        coreutils_basename \
-        coreutils_cat \
-        coreutils_chmod \
-        coreutils_cp-bin \
-        coreutils_dirname \
-        coreutils_echo \
-        coreutils_env \
-        coreutils_expr \
-        coreutils_ls-bin \
-        coreutils_mkdir \
-        coreutils_mv-bin \
-        coreutils_redirection \
-        coreutils_rm-bin \
-        coreutils_sleep \
-        coreutils_special-file-types \
-        coreutils_sync \
-        coreutils_tail \
-        coreutils_test \
-        coreutils_touch \
-        coreutils_wc-bin \
+        coreutils_bins \
         dash_bins \
         ethtool_bins \
         findutils_find \
@@ -145,26 +126,7 @@ parts:
   #     - base-files_release-info
   #     - base-passwd_data
   #     - bash_bins
-  #     - coreutils_basename
-  #     - coreutils_cat
-  #     - coreutils_chmod
-  #     - coreutils_cp-bin
-  #     - coreutils_dirname
-  #     - coreutils_echo
-  #     - coreutils_env
-  #     - coreutils_expr
-  #     - coreutils_ls-bin
-  #     - coreutils_mkdir
-  #     - coreutils_mv-bin
-  #     - coreutils_redirection
-  #     - coreutils_rm-bin
-  #     - coreutils_sleep
-  #     - coreutils_special-file-types
-  #     - coreutils_sync
-  #     - coreutils_tail
-  #     - coreutils_test
-  #     - coreutils_touch
-  #     - coreutils_wc-bin
+  #     - coreutils_bins
   #     - dash_bins
   #     - ethtool_bins
   #     - findutils_find

@@ -53,18 +53,7 @@ parts:
         base-files_release-info \
         base-passwd_data \
         bash_bins \
-        coreutils_cat \
-        coreutils_chmod \
-        coreutils_cp-bin \
-        coreutils_cut \
-        coreutils_echo \
-        coreutils_env \
-        coreutils_ls-bin \
-        coreutils_mkdir \
-        coreutils_rm-bin \
-        coreutils_sleep \
-        coreutils_test \
-        coreutils_touch \
+        coreutils_bins \
         grep_bins \
         jq_bins \
         libboost-serialization1.83.0_libs \
@@ -106,18 +95,7 @@ parts:
   #     - base-files_release-info
   #     - base-passwd_data
   #     - bash_bins
-  #     - coreutils_cat
-  #     - coreutils_chmod
-  #     - coreutils_cp-bin
-  #     - coreutils_cut
-  #     - coreutils_echo
-  #     - coreutils_env
-  #     - coreutils_ls-bin
-  #     - coreutils_mkdir
-  #     - coreutils_rm-bin
-  #     - coreutils_sleep
-  #     - coreutils_test
-  #     - coreutils_touch
+  #     - coreutils_bins
   #     - grep_bins
   #     - jq_bins
   #     - libboost-serialization1.83.0_libs

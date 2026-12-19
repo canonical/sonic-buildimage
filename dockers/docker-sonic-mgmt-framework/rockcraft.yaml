@@ -49,14 +49,7 @@ parts:
         base-passwd_data \
         bash_bins \
         ca-certificates_data \
-        coreutils_cat \
-        coreutils_echo \
-        coreutils_env \
-        coreutils_ls-bin \
-        coreutils_mkdir \
-        coreutils_rm-bin \
-        coreutils_sleep \
-        coreutils_touch \
+        coreutils_bins \
         dash_bins \
         grep_bins \
         jq_bins \
@@ -102,14 +95,7 @@ parts:
   #     - base-passwd_data
   #     - bash_bins
   #     - ca-certificates_data
-  #     - coreutils_cat
-  #     - coreutils_echo
-  #     - coreutils_env
-  #     - coreutils_ls-bin
-  #     - coreutils_mkdir
-  #     - coreutils_rm-bin
-  #     - coreutils_sleep
-  #     - coreutils_touch
+  #     - coreutils_bins
   #     - dash_bins
   #     - grep_bins
   #     - jq_bins

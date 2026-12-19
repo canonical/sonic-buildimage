@@ -61,16 +61,7 @@ parts:
         base-files_release-info \
         base-passwd_data \
         bash_bins \
-        coreutils_chmod \
-        coreutils_cp-bin \
-        coreutils_cut \
-        coreutils_echo \
-        coreutils_head \
-        coreutils_ls-bin \
-        coreutils_mkdir \
-        coreutils_sleep \
-        coreutils_tail \
-        coreutils_tr-bin \
+        coreutils_bins \
         dash_bins \
         debianutils_run-parts \
         dmidecode_bins \
@@ -118,16 +109,7 @@ parts:
   #     - base-files_release-info
   #     - base-passwd_data
   #     - bash_bins
-  #     - coreutils_chmod
-  #     - coreutils_cp-bin
-  #     - coreutils_cut
-  #     - coreutils_echo
-  #     - coreutils_head
-  #     - coreutils_ls-bin
-  #     - coreutils_mkdir
-  #     - coreutils_sleep
-  #     - coreutils_tail
-  #     - coreutils_tr-bin
+  #     - coreutils_bins
   #     - dash_bins
   #     - debianutils_run-parts
   #     - dmidecode_bins
