@@ -286,8 +286,21 @@ pub fn main_with_args(args: Option<Vec<String>>) -> Result<(), String> {
         }
     }
 
-    syslog::init_unix(syslog::Facility::LOG_USER, log::LevelFilter::Info)
-        .map_err(|e| format!("Failed to initialize syslog: {}", e))?;
+    // Same syslog setup as the supervisord mode in proc_exit_listener::main_with_args.
+    let _ = tracing_log::LogTracer::init();
+    let syslog = syslog_tracing::Syslog::new(
+        std::ffi::CStr::from_bytes_with_nul(b"supervisor-proc-exit-listener\0")
+            .expect("literal CStr is valid"),
+        syslog_tracing::Options::LOG_PID,
+        syslog_tracing::Facility::Daemon,
+    ).ok_or_else(|| "Failed to initialize syslog".to_string())?;
+    tracing_subscriber::fmt()
+        .with_writer(syslog)
+        .with_ansi(false)
+        .with_target(false)
+        .without_time()
+        .try_init()
+        .ok();
 
     let mut watchdog = Watchdog::new();
     loop {
@@ -303,7 +316,7 @@ pub fn main_with_args(args: Option<Vec<String>>) -> Result<(), String> {
             &mut load_thresholds_from_db,
         );
         for (process, minutes) in alerts {
-            crate::proc_exit_listener::generate_alerting_message(&process, "stuck", minutes, syslog::Severity::LOG_WARNING);
+            crate::proc_exit_listener::generate_alerting_message(&process, "stuck", minutes, log::Level::Warn);
         }
     }
 }

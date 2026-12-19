@@ -104,7 +104,7 @@
 	url = https://github.com/sonic-net/sonic-host-services
 [submodule "src/sonic-gnmi"]
 	path = src/sonic-gnmi
-	url = https://github.com/canonical/sonic-gnmi.git
+	url = https://github.com/sonic-net/sonic-gnmi.git
 [submodule "src/sonic-bmp"]
 	path = src/sonic-bmp
 	url = https://github.com/canonical/sonic-bmp.git
@@ -156,10 +156,5 @@
 
 [submodule "platform/broadcom/saibcm-modules"]
 	path = platform/broadcom/saibcm-modules
-<<<<<<< HEAD
 	url = https://github.com/canonical/saibcm-modules.git
 	branch = 202605_resolute
-=======
-	url = https://github.com/sonic-net/saibcm-modules.git
-	branch = sdk-6.5.35-xgs-202605
->>>>>>> sonic-net/202605
