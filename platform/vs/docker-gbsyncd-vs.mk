@@ -3,9 +3,7 @@
 DOCKER_GBSYNCD_PLATFORM_CODE = vs
 include $(PLATFORM_PATH)/../template/docker-gbsyncd-resolute.mk
 
-$(DOCKER_GBSYNCD_BASE)_DEPENDS += $(SYNCD_VS) \
-                              $(LIBNL3_DEV) \
-                              $(LIBNL3)
+$(DOCKER_GBSYNCD_BASE)_DEPENDS += $(SYNCD_VS)
 
 $(DOCKER_GBSYNCD_BASE)_DBG_DEPENDS += $(SYNCD_VS_DBG) \
                                 $(LIBSWSSCOMMON_DBG) \
