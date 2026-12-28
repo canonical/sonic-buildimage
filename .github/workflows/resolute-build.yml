@@ -38,68 +38,13 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Setup build prerequisites
-        uses: ./.github/actions/resolute-build-setup
-
-      - name: Install rock build prerequisites
-        uses: canonical/craft-actions/rockcraft/setup@d2add174925f9bca7b0a826010c8e1ce2a4bbc3d # v1.0.0
-
-      - name: Build sonic-vs image (supervisord pass)
-        run: |
-          make init
-          make configure PLATFORM=vs
-          SONIC_BUILD_RETRY_COUNT=3 make target/sonic-vs.img.gz
-
-      - name: Free disk space before packing rocks
-        run: |
-          # Intermediates from the previous build. Later rebuild step regenerates all of them
-          sudo rm -rf --one-file-system fsroot-vs fs.zip fs.squashfs dockerfs.tar.gz target/sonic-vs.img.gz
-          sudo rm -rf --one-file-system fsroot.docker.resolute
-
-      - name: Pack service containers as rocks
-        run: |
-          ./build_rocks.sh
-
-      - name: Rebuild sonic-vs image with rock containers
-        run: |
-          rm -f target/sonic-vs.img.gz
-          SONIC_BUILD_RETRY_COUNT=3 make target/sonic-vs.img.gz
-
-      - name: Check the rock images were not overwritten
-        run: |
-          scripts/rock_image_check.sh
-
-      - name: Upload sonic-vs image
-        uses: actions/upload-artifact@v4
+      - name: Build and upload sonic-vs image
+        uses: ./.github/actions/resolute-build-image
         with:
-          name: sonic-vs-img
-          path: target/sonic-vs.img.gz
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@c062e08bd532815e2082a85e87e3ef29c3e6d191 # v2.0.0
-        with:
-          files: |
-            target/sonic-vs.img.gz
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Collect logs on failure
-        if: failure()
-        run: |
-          find target -name '*.log' -type f -print0 | tar --null -czf build-vs-logs.tgz --files-from=- 2>/dev/null || touch build-vs-logs.tgz
-          ls -la build-vs-logs.tgz
-
-      - name: Upload logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-vs-failure-logs
-          path: build-vs-logs.tgz
-          retention-days: 7
-          if-no-files-found: ignore
+          platform: vs
+          target: target/sonic-vs.img.gz
+          artifact-name: sonic-vs-img
+          logs-artifact: build-vs-failure-logs
 
       - name: Setup tmate session on failure
         if: failure()
@@ -215,6 +160,47 @@ jobs:
             sudo pkill -F "$RUNNER_TEMP/sonic-vs.pid" || true
           fi
 
+  build-vs-arm64:
+    runs-on: [self-hosted-linux-arm64-resolute-large]
+    timeout-minutes: 1440 # 24 hours
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout merge/pr ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Build and upload sonic-vs arm64 image
+        uses: ./.github/actions/resolute-build-image
+        with:
+          platform: vs
+          platform-arch: arm64
+          target: target/sonic-vs.bin
+          artifact-name: sonic-vs-arm64-bin
+          release-file: target/sonic-vs-arm64.bin
+          lxd-channel: latest/stable
+          logs-artifact: build-vs-arm64-failure-logs
+
+      - name: Upload arm64 t0 image build deps
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonic-t0-arm64-deps
+          path: |
+            target/debs/resolute/sonic-device-data_*.deb
+            target/python-wheels/resolute/sonic_py_common-*.whl
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Setup tmate session on failure
+        if: failure()
+        uses: canonical/action-tmate@main
+        with:
+          limit-access-to-actor: true
+        timeout-minutes: 600
+
   build-broadcom:
     runs-on: [self-hosted, resolute, amd64, large]
     timeout-minutes: 1440 # 24 hours
@@ -228,67 +214,14 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Setup build prerequisites
-        uses: ./.github/actions/resolute-build-setup
-
-      - name: Install rock build prerequisites
-        uses: canonical/craft-actions/rockcraft/setup@d2add174925f9bca7b0a826010c8e1ce2a4bbc3d # v1.0.0
-
-      - name: Build sonic-broadcom image (supervisord pass)
-        run: |
-          make init
-          make configure PLATFORM=broadcom
-          SONIC_BUILD_RETRY_COUNT=3 make target/sonic-broadcom.bin
-
-      - name: Free disk space before packing rocks
-        run: |
-          # Intermediates from the previous build. Later rebuild step regenerates all of them
-          sudo rm -rf --one-file-system fsroot-broadcom fs.zip fs.squashfs dockerfs.tar.gz target/sonic-broadcom.bin
-          sudo rm -rf --one-file-system fsroot.docker.resolute
-
-      - name: Pack service containers as rocks
-        run: |
-          ./build_rocks.sh
-
-      - name: Rebuild sonic-broadcom image with rock containers
-        run: |
-          rm -f target/sonic-broadcom.bin
-          SONIC_BUILD_RETRY_COUNT=3 make target/sonic-broadcom.bin
-
-      - name: Check the rock images were not overwritten
-        run: |
-          scripts/rock_image_check.sh
-
-      - name: Upload sonic-broadcom image
-        uses: actions/upload-artifact@v4
+      - name: Build and upload sonic-broadcom image
+        uses: ./.github/actions/resolute-build-image
         with:
-          name: sonic-broadcom-bin
-          path: target/sonic-broadcom.bin
+          platform: broadcom
+          target: target/sonic-broadcom.bin
+          artifact-name: sonic-broadcom-bin
           retention-days: 7
-          if-no-files-found: error
-
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@c062e08bd532815e2082a85e87e3ef29c3e6d191 # v2.0.0
-        with:
-          files: target/sonic-broadcom.bin
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Collect logs on failure
-        if: failure()
-        run: |
-          find target -name '*.log' -type f -print0 | tar --null -czf build-brcm-logs.tgz --files-from=- 2>/dev/null || touch build-brcm-logs.tgz
-          ls -la build-brcm-logs.tgz
-
-      - name: Upload logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-broadcom-failure-logs
-          path: build-brcm-logs.tgz
-          retention-days: 7
-          if-no-files-found: ignore
+          logs-artifact: build-broadcom-failure-logs
 
       - name: Setup tmate session on failure
         if: failure()

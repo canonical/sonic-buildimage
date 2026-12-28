@@ -34,17 +34,23 @@ services:
     override: replace
     on-success: ignore
     on-failure: shutdown
+    requires: [rsyslogd]
+    after: [rsyslogd]
     kill-delay: 60s
   teamsyncd:
     command: /usr/bin/teamsyncd
     override: replace
     on-success: ignore
     on-failure: shutdown
+    requires: [rsyslogd]
+    after: [rsyslogd]
   tlm_teamd:
     command: /usr/bin/tlm_teamd
     override: replace
     on-success: ignore
     on-failure: shutdown
+    requires: [rsyslogd]
+    after: [rsyslogd]
 
 parts:
   # INTERIM: Ubuntu slices are cut from jy5275/chisel-releases@sonic-26.04
@@ -68,17 +74,7 @@ parts:
         base-files_release-info \
         base-passwd_data \
         bash_bins \
-        coreutils_cat \
-        coreutils_chmod \
-        coreutils_cp-bin \
-        coreutils_echo \
-        coreutils_env \
-        coreutils_ls-bin \
-        coreutils_mkdir \
-        coreutils_rm-bin \
-        coreutils_sleep \
-        coreutils_tail \
-        coreutils_touch \
+        coreutils_bins \
         dash_bins \
         grep_bins \
         iproute2_config \
@@ -128,17 +124,7 @@ parts:
   #     - base-files_release-info
   #     - base-passwd_data
   #     - bash_bins
-  #     - coreutils_cat
-  #     - coreutils_chmod
-  #     - coreutils_cp-bin
-  #     - coreutils_echo
-  #     - coreutils_env
-  #     - coreutils_ls-bin
-  #     - coreutils_mkdir
-  #     - coreutils_rm-bin
-  #     - coreutils_sleep
-  #     - coreutils_tail
-  #     - coreutils_touch
+  #     - coreutils_bins
   #     - dash_bins
   #     - grep_bins
   #     - iproute2_config

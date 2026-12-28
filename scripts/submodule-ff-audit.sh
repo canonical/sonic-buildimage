@@ -3,12 +3,12 @@
 # Audit this repository's submodule gitlinks against an upstream reference.
 #
 # Canonical's fork carries resolute-specific commits in several submodules. The
-# healthy state for such a submodule is a strict fast-forward from upstream: the
-# commit upstream records is an ancestor of ours, with our commits replayed on
-# top. When a submodule branch diverges from upstream instead, a rebase of this
-# repository has to keep our gitlink to preserve those commits, which silently
-# drops upstream changes from the build. Sync a diverged submodule by rebasing
-# its branch onto the upstream commit, then bump the gitlink here.
+# healthy state for such a submodule is that the commit upstream records is an
+# ancestor of ours, with our commits preserved on top via merge. When a
+# submodule branch diverges from upstream instead, syncing this repository has
+# to keep our gitlink to preserve those commits, which silently drops upstream
+# changes from the build. Sync a diverged submodule by merging the upstream
+# commit into its branch, then bump the gitlink here.
 #
 # The audit also reports two failure modes that break a fresh clone or a build:
 # a gitlink that exists on no remote at all, and a .gitmodules URL that is not
@@ -20,8 +20,8 @@
 # Set SUBMODULE_FF_AUDIT_FETCH=1 to refresh submodule remotes first; otherwise
 # reachability is judged from the remote-tracking refs already on disk.
 #
-# Exit status: 0 when every submodule is identical to upstream or a strict
-# fast-forward from it, 1 when any submodule has diverged, is behind, carries a
+# Exit status: 0 when every submodule is identical to upstream or has upstream
+# as an ancestor, 1 when any submodule has diverged, is behind, carries a
 # gitlink that is on no remote, or has a non-https URL.
 
 set -u
@@ -81,7 +81,7 @@ while read -r path ours; do
 
     if git -C "$path" merge-base --is-ancestor "$up" "$ours"; then
         n_ff=$((n_ff + 1))
-        verdict="OK       strict ff: upstream is an ancestor, $(git -C "$path" rev-list --count "$up..$ours") commit(s) of ours on top"
+        verdict="OK       upstream is an ancestor, $(git -C "$path" rev-list --count "$up..$ours") commit(s) of ours ahead"
     elif git -C "$path" merge-base --is-ancestor "$ours" "$up"; then
         n_behind=$((n_behind + 1))
         diverged_paths="$diverged_paths $path"
@@ -89,7 +89,7 @@ while read -r path ours; do
     else
         n_diverged=$((n_diverged + 1))
         diverged_paths="$diverged_paths $path"
-        verdict="DIVERGED missing $(git -C "$path" rev-list --count "$ours..$up") upstream / $(git -C "$path" rev-list --count "$up..$ours") ours: rebase the submodule branch"
+        verdict="DIVERGED missing $(git -C "$path" rev-list --count "$ours..$up") upstream / $(git -C "$path" rev-list --count "$up..$ours") ours: merge upstream into the submodule branch"
     fi
 
     # A gitlink on no remote leaves a fresh clone unable to initialise the
@@ -117,13 +117,13 @@ if [ -n "$non_https" ]; then
 fi
 
 printf '\nupstream: %s (%s)\n' "$UPSTREAM_REF" "$(git rev-parse --short "$UPSTREAM_REF")"
-printf 'identical to upstream: %d   strict ff: %d   diverged: %d   behind: %d   skipped: %d\n' \
+printf 'identical to upstream: %d   upstream ancestor: %d   diverged: %d   behind: %d   skipped: %d\n' \
        "$n_same" "$n_ff" "$n_diverged" "$n_behind" "$n_skipped"
 
 if [ -n "$diverged_paths" ] || [ -n "$problem_paths" ] || [ -n "$non_https" ]; then
-    [ -n "$diverged_paths" ] && printf 'needs a submodule rebase or gitlink bump:%s\n' "$diverged_paths"
+    [ -n "$diverged_paths" ] && printf 'needs a submodule merge or gitlink bump:%s\n' "$diverged_paths"
     [ -n "$problem_paths" ] && printf 'needs a push or a fetch:%s\n' "$problem_paths"
     exit 1
 fi
 
-printf 'every submodule is identical to upstream or a strict fast-forward from it\n'
+printf 'every submodule is identical to upstream or has upstream as an ancestor\n'

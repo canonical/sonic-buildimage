@@ -24,6 +24,8 @@ before assuming a bad rebase.
   migrated from the upstream Debian Trixie based `202605` branch. Only 
   Resolute-based SONiC is built here: `BLDENV=resolute` is the default and 
   only enabled build environment, with the retained trixie/bookworm paths disabled.
+  Sync upstream `202605` changes into `202605_resolute` by merge PR only (never
+  rebase or force-push).
 - Migration documentation lives only on the `202605_resolute_doc` branch
   (`docs/superpowers/`) and is for design, plans, status, and
   compatibility decisions; do not duplicate or edit it without an explicit
@@ -63,10 +65,10 @@ target first; never run destructive cleanup targets unless required.
   The state is not determined by the URL alone — a submodule can carry
   Canonical commits, or commits pushed nowhere at all, while its URL still
   names an upstream remote.
-- To pick up upstream changes in a forked submodule, rebase its
-  `202605_resolute` branch onto the upstream branch (do not fast-forward over
-  the resolute-specific commits), then bump the gitlink. After syncing this
-  repository with upstream, run `scripts/submodule-ff-audit.sh`.
+- To pick up upstream changes in a forked submodule, merge the upstream branch
+  into its `202605_resolute` branch (never rebase or force-push, and do not
+  fast-forward over resolute-specific commits), then bump the gitlink. After
+  syncing this repository with upstream, run `scripts/submodule-ff-audit.sh`.
 - `.gitmodules` URLs must be `https`, not `ssh`; edit an existing
   `[submodule "<short-name>"]` section in place — never append a duplicate
   section or omit `path =`, which git silently ignores.
