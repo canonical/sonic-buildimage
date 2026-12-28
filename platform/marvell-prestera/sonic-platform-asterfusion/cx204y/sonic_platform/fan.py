@@ -8,6 +8,7 @@
 try:
     import math
     import os
+    from sonic_platform.board import CPLD
     from sonic_platform_base.fan_base import FanBase
 except ImportError as e:
     raise ImportError(str(e) + "- required module not found")
@@ -26,7 +27,7 @@ class Fan(FanBase):
         else:
             self.fan_id = index
             self.present_path = None
-            self.fan_pwm_path = "/sys/bus/i2c/devices/6-0040/X204Y_24GT_FAN/fan{}_outlet_rpm".format(self.fan_id)
+            self.fan_pwm_path = f"{CPLD}_FAN/fan{self.fan_id}_outlet_rpm"
             self.__airflow_dir_attr = None
 
     def __get_attr_value(self, attr_path):

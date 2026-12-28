@@ -7,6 +7,7 @@
 
 try:
     import os
+    from sonic_platform.board import CPLD
     from sonic_platform_base.thermal_base import ThermalBase
 except ImportError as e:
     raise ImportError(str(e) + "- required module not found")
@@ -32,7 +33,7 @@ class Thermal(ThermalBase):
         #self.__temperature_high_attr = "/sys/bus/i2c/devices/5-0070/{}".format(self.themerl_high_attr)
         #self.__temperature_low_attr = "/sys/bus/i2c/devices/5-0070/{}".format(self.themerl_low_attr)
 
-        self.__temperature_attr = "/sys/bus/i2c/devices/6-0040/X204Y_24GT_Sensor/"+self.index_to_temp_mapping[index][self.thermal_temp]
+        self.__temperature_attr = f"{CPLD}_Sensor/"+self.index_to_temp_mapping[index][self.thermal_temp]
 
     def __get_attr_value(self, attr_path):
 

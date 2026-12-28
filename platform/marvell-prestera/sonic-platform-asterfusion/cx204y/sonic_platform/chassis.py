@@ -11,6 +11,8 @@ try:
     import sys
     import glob
     from sonic_platform_base.chassis_base import ChassisBase
+    from sonic_platform_base.sfp_base import SfpBase
+    from sonic_platform.board import COPPER_PORTS, CPLD
     from sonic_platform.eeprom import Eeprom
     from sonic_platform.fan import Fan
     from sonic_platform.sfp import Sfp
@@ -22,70 +24,9 @@ except ImportError as e:
 SFP_STATUS_INSERTED = '1'
 SFP_STATUS_REMOVED = '0'
 
-# SFP PORT numbers
-COPPER_PORT_START = 1
-COPPER_PORT_END = 48
-SFP_PORT_START = 49
-SFP_PORT_END = 52
-
 COPPER_TYPE = "COPPER"
 SFP_TYPE = "SFP"
 QSFP_TYPE = "QSFP"
-
-_port_to_i2c_mapping = {
-    0:  -1,
-    1:  -1,
-    2:  -1,
-    3:  -1,
-    4:  -1,
-    5:  -1,
-    6:  -1,
-    7:  -1,
-    8:  -1,
-    9:  -1,
-    10: -1,
-    11: -1,
-    12: -1,
-    13: -1,
-    14: -1,
-    15: -1,
-    16: -1,
-    17: -1,
-    18: -1,
-    19: -1,
-    20: -1,
-    21: -1,
-    22: -1,
-    23: -1,
-    24: -1,
-    25: -1,
-    26: -1,
-    27: -1,
-    28: -1,
-    29: -1,
-    30: -1,
-    31: -1,
-    32: -1,
-    33: -1,
-    34: -1,
-    35: -1,
-    36: -1,
-    37: -1,
-    38: -1,
-    39: -1,
-    40: -1,
-    41: -1,
-    42: -1,
-    43: -1,
-    44: -1,
-    45: -1,
-    46: -1,
-    47: -1,
-    48: 10,
-    49: 11,
-    50: 12,
-    51: 13
-}
 
 class Chassis(ChassisBase):
 
@@ -96,7 +37,7 @@ class Chassis(ChassisBase):
     def __init__(self):
         ChassisBase.__init__(self)
         self.__num_of_fans     = 3
-        self.__num_of_sfps     = 52
+        self.__num_of_sfps     = COPPER_PORTS + 4
         self.__num_of_thermals = 1
         self.__num_of_psu = 1
 
@@ -116,16 +57,16 @@ class Chassis(ChassisBase):
 
         # Initialize SFP
         eeprom_path = "/sys/bus/i2c/devices/{}-0050/eeprom"
-        sfp_present_path = "/sys/bus/i2c/devices/6-0040/X204Y_48GT_SFP/SFP_present"
+        sfp_present_path = f"{CPLD}_SFP/SFP_present"
 
         for index in range(0, self.__num_of_sfps):
             port_eeprom_path = ''
             port_present_path = ''
-            if index < COPPER_PORT_END:
+            if index < COPPER_PORTS:
                 sfp_type = COPPER_TYPE
             else:
                 sfp_type = SFP_TYPE
-                port_eeprom_path = eeprom_path.format(_port_to_i2c_mapping[index])
+                port_eeprom_path = eeprom_path.format(10 + index - COPPER_PORTS)
                 port_present_path = sfp_present_path
 
             sfp = Sfp(index, sfp_type, port_eeprom_path, port_present_path)
@@ -138,7 +79,7 @@ class Chassis(ChassisBase):
 
     def __get_num_fan(self):
         fan_num = 0
-        fan_num_path = "/sys/bus/i2c/devices/6-0040/X204Y_48GT_FAN/fan_num"
+        fan_num_path = f"{CPLD}_FAN/fan_num"
         try:
             with open(fan_num_path, 'r') as num_file:
                 fan_num = int(num_file.read(),10)
@@ -158,7 +99,7 @@ class Chassis(ChassisBase):
         Returns:
             string: The name of the chassis
         """
-        return "x204y-48gt"
+        return f"x204y-{COPPER_PORTS}gt"
 
     def get_presence(self):
         """
@@ -324,3 +265,12 @@ class Chassis(ChassisBase):
 
     def get_num_fan(self):
         return self.__num_of_fans
+
+    def get_port_or_cage_type(self, index):
+        if index in range(COPPER_PORTS):
+            return SfpBase.SFP_PORT_TYPE_BIT_RJ45
+        elif index in range(COPPER_PORTS, self.__num_of_sfps):
+            return (SfpBase.SFP_PORT_TYPE_BIT_SFP | SfpBase.SFP_PORT_TYPE_BIT_SFP_PLUS |
+                    SfpBase.SFP_PORT_TYPE_BIT_SFP28)
+        else:
+            raise NotImplementedError
