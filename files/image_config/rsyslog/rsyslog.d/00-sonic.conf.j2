@@ -36,7 +36,7 @@ if $programname contains "teamd_" then {
 }
 
 ## gnmi rules
-if $msg startswith " gnmi-native" then {
+if $msg startswith " gnmi-native" or $programname == "gnmi-native" then {
     /var/log/gnmi.log
     stop
 }

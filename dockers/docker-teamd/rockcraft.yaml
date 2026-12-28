@@ -34,17 +34,23 @@ services:
     override: replace
     on-success: ignore
     on-failure: shutdown
+    requires: [rsyslogd]
+    after: [rsyslogd]
     kill-delay: 60s
   teamsyncd:
     command: /usr/bin/teamsyncd
     override: replace
     on-success: ignore
     on-failure: shutdown
+    requires: [rsyslogd]
+    after: [rsyslogd]
   tlm_teamd:
     command: /usr/bin/tlm_teamd
     override: replace
     on-success: ignore
     on-failure: shutdown
+    requires: [rsyslogd]
+    after: [rsyslogd]
 
 parts:
   # INTERIM: Ubuntu slices are cut from jy5275/chisel-releases@sonic-26.04
