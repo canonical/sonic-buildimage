@@ -1,5 +1,3 @@
-# Removed dependencies and why: see sonic-buildimage 202605_resolute_doc
-# docs/superpowers/data/2026-11-30-batch2-deps/REMOVALS-zh.md
 name: docker-sysmgr
 summary: SONiC sysmgr container
 description: A Chiselled rock for SONiC sysmgr container
@@ -61,17 +59,7 @@ parts:
         base-files_release-info \
         base-passwd_data \
         bash_bins \
-        coreutils_cat \
-        coreutils_chmod \
-        coreutils_cp-bin \
-        coreutils_echo \
-        coreutils_env \
-        coreutils_ls-bin \
-        coreutils_mkdir \
-        coreutils_rm-bin \
-        coreutils_sleep \
-        coreutils_tail \
-        coreutils_touch \
+        coreutils_bins \
         grep_bins \
         jq_bins \
         libboost-serialization1.83.0_libs \
@@ -114,17 +102,7 @@ parts:
   #     - base-files_release-info
   #     - base-passwd_data
   #     - bash_bins
-  #     - coreutils_cat
-  #     - coreutils_chmod
-  #     - coreutils_cp-bin
-  #     - coreutils_echo
-  #     - coreutils_env
-  #     - coreutils_ls-bin
-  #     - coreutils_mkdir
-  #     - coreutils_rm-bin
-  #     - coreutils_sleep
-  #     - coreutils_tail
-  #     - coreutils_touch
+  #     - coreutils_bins
   #     - grep_bins
   #     - jq_bins
   #     - libboost-serialization1.83.0_libs
