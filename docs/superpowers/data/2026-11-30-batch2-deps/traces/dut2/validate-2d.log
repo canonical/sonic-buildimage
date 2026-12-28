@@ -1,0 +1,25 @@
+Warning: Permanently added '10.240.36.51' (RSA) to the list of known hosts.
+Ubuntu 26.04.1 LTS \n \l
+
+PASS service proc-exit-listener active
+PASS service psud active
+PASS service rsyslogd active
+PASS service stormond active
+PASS service syseepromd active
+PASS service thermalctld active
+PASS service xcvrd active
+PASS logger reaches host syslog
+PASS sonic_py_common.logger reaches host syslog
+PASS container_hardening mount|grep, ls
+PASS pidof rsyslogd
+PASS auto_techsupport sleep/kill
+PASS ps aux (show services)
+PASS readiness probe
+PASS syslog rate-limit via containercfgd
+PASS show platform summary
+PASS pmon shell and platform tools present
+PASS pmon python imports
+PASS no loader/import errors in logs
+PASS no unexpected Traceback (0, 0 benign)
+PASS host-side commands
+RESULT: 0 FAIL

@@ -15,8 +15,8 @@ sleep 30
 # every service that start.sh starts must be active; dialout is started only when configured
 st=$(docker exec "$c" pebble services 2>&1)
 while read -r svc _ cur _; do
-    # start, ledinit, enable_counters: oneshots; sharpd: frr test daemon, only started by hand
-    case "$svc" in Service|start|ledinit|dialout|containercfgd|enable_counters|sharpd|"") continue ;; esac
+    # start, ledinit, enable_counters, chassis_db_init, delay, lm-sensors: oneshots; pcied exits 0 when pcie.yaml absent (S5232F); sharpd: frr test daemon
+    case "$svc" in Service|start|ledinit|dialout|containercfgd|enable_counters|sharpd|chassis_db_init|delay|lm-sensors|pcied|"") continue ;; esac
     [ "$cur" = active ] && ok "service $svc active" || bad "service $svc is $cur"
 done <<< "$st"
 # host-side and sonic-mgmt commands (exit status of each docker exec is checked inside the scripts' -x log)
@@ -108,6 +108,9 @@ dhcp_relay) chk "dhcprelayd running" docker exec dhcp_relay pgrep -f dhcprelayd
             chk "dhcp6relay running" docker exec dhcp_relay pgrep -x dhcp6relay
             chk "show dhcp_relay ipv4 helper" bash -c "show dhcp_relay ipv4 helper | grep -q 192.0.0.1"
         fi ;;
+pmon)   chk "show platform summary" show platform summary
+        chk "pmon shell and platform tools present" docker exec pmon sh -c 'command -v awk pip3 ipmitool dmidecode i2cget i2cset smartctl lspci lsblk sensors find mv sort stat rm'
+        chk "pmon python imports" docker exec pmon python3 -c "import swsscommon.swsscommon, sonic_platform_base, sonic_py_common, psutil, blkinfo, libpci" ;;
 esac
 # swss/bgp: the dataplane and BGP view match what deploy.sh saved before the swap
 pre=/var/tmp/rockdeps-pre-$c.txt

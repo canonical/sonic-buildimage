@@ -177,3 +177,58 @@
 |---|---|---|---|
 | syslog | 全部 | 删除，不建 `_daemon_` | 同 2A/2B |
 | frr（300:300）、frrvty（299） | fpm-frr | 保留原名，钉死 uid/gid，frr 是 frrvty 的成员；home 改为 `/nonexistent`、shell 改为 `/usr/sbin/nologin`（原来的 `/home/frr` 不存在，`/bin/false` 不在镜像里） | frr 各守护进程降权到 frr；`start.sh` 把 `/etc/frr`、`/var/log/frr` chown 给 frr；uid/gid 300 与 host 的 `FRR_USER_UID/GID`（`rules/config`）一致，host 把 `/etc/sonic/frr` chown 给它再 bind mount 进来；手工建 `_daemon_` 会与将来的 `run-user: _daemon_` 冲突（用户决定，2026-12-15） |
+
+---
+
+# 2D 容器的删除记录（platform-monitor / pmon）
+
+**依据**：`SUMMARY-2d-zh.md`（2026-12-28 采集）；证据原文在 `reports/pmon.md`、`traces/{vs,dut2}/pmon/`、`host-callers-2d.txt`、`sonic-mgmt-execs.tsv`。口径同上文“证据口径”，差异：
+
+- **动态**：VS 与 dut2（Dell S5232F）上 `hostcmds`、`mgmt`、`restart`、`reload`、`cold`。dut2 上 `psud`、`stormond`、`syseepromd`、`thermalctld`、`xcvrd` 正常运行，`ipmitool`、`smartctl`、`iSmart`、`sensors`、`sonic-db-cli`、`mknod` 均在 trace 中观测到。
+- **未覆盖的场景**：chassis、multi-ASIC、DPU / smart switch（如 Cisco SmartSwitch）、KubeSonic、dual-ToR（`ycabled`）、带 `sensors.conf`/`fancontrol`/`pcie.yaml` 的平台、Dell S5232F 以外的其他 broadcom 平台。
+
+## 删除的 archive 包（原 `stage-packages`）
+
+| 包 | 动态 | 静态 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|
+| rrdtool | 0 次 | 无真实调用（静态校准仅命中 setuptools SPDX 许可名；`librrd8t64` 仅由已删除的 `sensord` 链接） | `rrdtool: not found` | 为 `rrdtool`/`librrd8t64`/`libdbi1t64` 写 slice 后加入 |
+| nvme-cli | 0 次 | 无调用（`ssd.py`/`storage_devices.py` 只检查 `"nvme" in dev` 后调用 `smartctl`；`blkinfo` 只调 `lsblk`） | `nvme: not found` | 为 `nvme-cli`/`libnvme1t64` 写 slice 后加入 |
+| psmisc | 0 次 | 无调用（静态校准仅命中 `psutil` METADATA 文档） | `killall`/`pstree: not found` | 为 `psmisc` 写 slice 后加入 |
+| xxd | 0 次 | 无调用 | `xxd: not found` | 为 `xxd` 写 slice 后加入 |
+| libyaml-cpp0.8 | 0 次 | 仅 Cisco SmartSwitch 平台模块用（commit `9e00158a0`），不在参考平台范围（dut2/VS） | Cisco 平台插件报 `libyaml-cpp.so.0.8: cannot open shared object file` | 为 `libyaml-cpp0.8` 写 slice 后加入 |
+| ethtool | 0 次 | pmon 守护进程、S5232F、VS、sonic-mgmt 均无调用 | `ethtool: not found` | 加 `ethtool_bins`（#881） |
+| python3-smbus | 0 次 | 无 `import smbus`（pip 已装 `smbus2`） | `ModuleNotFoundError: smbus` | 加 `python3-smbus_libs`（#1171） |
+| python3-netifaces | 0 次 | 仅 Barefoot 平台用（`Dockerfile.j2` 注释），dut2/VS 无 import | `ModuleNotFoundError: netifaces` | 加 `python3-netifaces_libs`（#1567） |
+| python3-bottle | 0 次 | 无 `import bottle` | `ModuleNotFoundError: bottle` | 为 `python3-bottle` 写 slice 后加入 |
+| net-tools | 0 次 | 无调用 | `ifconfig`/`netstat`/`arp: not found` | 加 `net-tools_bins` |
+| python3-redis | 0 次 import（trace 仅扫到 dist-info） | pip 已在 site-packages 安装 `redis` wheel | `ModuleNotFoundError: redis` | 加 `python3-redis_libs` |
+| python3-venv | — | 26.04 的 python 插件 v2 不建 venv | — | — |
+| libdaemon0、libdbus-1-3、libjansson4、libnl-cli-3-200、libwrap0 | 0 次 | 没有保留的 ELF 链接它们（`socat` 已删） | `cannot open shared object file` | 加对应 `_libs` slice |
+
+## 删除或替换的自建 deb（`dpkg -x`）
+
+| deb | 处理 | 动态 | 静态 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|---|---|
+| socat | 删除 | 0 次 | 无调用 | `socat: not found` | 加回 `dpkg -x socat_*.deb` 及 `libwrap0_libs`、`libreadline8t64_libs` |
+| sonic-eventd | 删除 | 0 次 | 只有 eventd 容器用它 | — | 加回 `dpkg -x` |
+| sensord、fancontrol | 删除 | 0 次 | 仅在存在 `/usr/share/sonic/platform/sensors.conf` 或 `fancontrol` 时启动；S5232F 与 VS 均不存在 | 带 `sensors.conf`/`fancontrol` 的平台 `lm-sensors.sh` 调 `service sensord start` 或 `fancontrol` 失败 | 加回 `dpkg -x`，并补 `librrd8t64`/`libdbi1t64`/sysvinit 依赖 |
+| libsensors5、lm-sensors | 改为 archive slice | `sensors` 在 dut2/VS 运行正常 | 与 resolute archive `1:3.6.2-2build1` 同源码零补丁（第一批设计第 3 节第 2 类） | — | 已由上游 `libsensors5_libs` 与 `lm-sensors_bins`（#1572）替代 |
+
+## 删除的 Python 包（install-python）
+
+| 包 | 依据 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|
+| jinjanator、click | 同 2A/2B/2C：容器内不调用 `j2`/`jinjanate`、不 import `click` | `ModuleNotFoundError` | 加回 `python-packages` |
+
+## 不再放入的文件
+
+| 文件 | 依据 | 判断错时的症状 | 恢复方式 |
+|---|---|---|---|
+| `usr/share/sonic/templates/swss_vars.j2` | 同 2A/2B/2C，无脚本引用 | 某脚本报找不到该模板 | `organize` 里加回 `files/swss_vars.j2` |
+| `usr/share/sonic/templates/docker-pmon.supervisord.conf.j2` | 仅 supervisord/Dockerfile 路径使用，rock 用 `pebble-layer.j2` | — | `organize` 里加回 |
+
+## 用户
+
+| 用户 | 处理 | 依据 |
+|---|---|---|
+| syslog | 删除，不建 `_daemon_` | 同 2A/2B/2C：rsyslogd 以 root 运行、无 `$PrivDropToUser`，日志属主 `root:adm` |

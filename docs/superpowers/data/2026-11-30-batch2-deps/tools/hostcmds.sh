@@ -64,4 +64,9 @@ has bgp && { show ip bgp summary; show ipv6 bgp summary; show runningconfigurati
     docker exec bgp bash -c 'command -v pkill' ; } >/dev/null 2>&1                                             # bgp.sh / sonic-installer pkill -9 zebra/bgpd
 has dhcp_relay && { show dhcp_relay ipv4 helper; show dhcp_relay ipv6 destination; show dhcp_relay ipv4 counter; show dhcp_relay ipv6 counter
     docker exec -i dhcp_relay pebble services; } >/dev/null 2>&1
+# batch 2D: show commands and probes that reach into pmon (host-callers-2d.txt)
+has pmon && { show platform summary; show platform syseeprom; show platform fan; show platform psustatus
+    show platform temperature; show platform ssdhealth; show platform pcieinfo; show interfaces transceiver presence
+    docker exec -i pmon sensors; docker exec -i pmon ls /usr/bin/platform_sensors.py
+    docker exec -i pmon sh -c 'echo ok'; docker exec -i pmon pebble services; } >/dev/null 2>&1
 exit 0

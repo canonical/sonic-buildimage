@@ -1,0 +1,56 @@
+services:
+    chassis_db_init:
+        override: replace
+        command: /usr/bin/chassis_db_init
+        on-success: ignore
+        on-failure: ignore
+    pcied:
+        override: replace
+        command: /usr/bin/pcied
+        on-success: ignore
+    proc-exit-listener:
+        startup: enabled
+        override: replace
+        command: /usr/bin/supervisor-proc-exit-listener-rs --pebble
+        after:
+            - rsyslogd
+        requires:
+            - rsyslogd
+        on-success: ignore
+    psud:
+        override: replace
+        command: python3 /usr/bin/psud
+        on-success: ignore
+    rsyslogd:
+        startup: enabled
+        override: replace
+        command: /usr/sbin/rsyslogd -n -iNONE
+    start:
+        startup: enabled
+        override: replace
+        command: /usr/bin/start.sh
+        on-success: ignore
+        on-failure: ignore
+    stormond:
+        override: replace
+        command: /usr/bin/stormond
+        on-success: ignore
+    syseepromd:
+        override: replace
+        command: python3 /usr/bin/syseepromd
+        on-success: ignore
+    thermalctld:
+        override: replace
+        command: python3 /usr/bin/thermalctld
+        on-success: ignore
+    xcvrd:
+        override: replace
+        command: python3 /usr/bin/xcvrd
+        on-success: ignore
+log-targets:
+    host-syslog:
+        type: syslog
+        location: udp://127.0.0.1:514/
+        services:
+            - all
+        override: replace

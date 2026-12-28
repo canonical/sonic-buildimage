@@ -57,4 +57,11 @@ if has dhcp_relay; then
     docker exec dhcp_relay pgrep -af dhcrelay >/dev/null 2>&1; docker exec dhcp_relay ps -fp 1 | sed "1d" >/dev/null
     docker exec dhcp_relay bash -c 'true; pebble services | grep dhcp' >/dev/null 2>&1
 fi
+# batch 2D (sonic-mgmt-execs.tsv): pmon tests run find/stat/mv/sort/rm/pgrep/ps/grep/ls/python3
+if has pmon; then
+    docker exec pmon bash -c 'find /tmp -maxdepth 1; stat /etc/hostname; ps aux; pgrep -f pebble | sort' >/dev/null 2>&1
+    docker exec pmon bash -c 'cp /etc/hostname /tmp/rd-pmon && mv /tmp/rd-pmon /tmp/rd-pmon2 && rm -f /tmp/rd-pmon2' >/dev/null
+    docker exec pmon bash -c 'ls /etc/sensors.d 2>/dev/null; command -v find mv sort stat rm grep kill ps pgrep' >/dev/null 2>&1
+    docker exec pmon python3 -c 'import sonic_platform_base' >/dev/null
+fi
 exit 0

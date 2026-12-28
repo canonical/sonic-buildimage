@@ -62,6 +62,8 @@ docker-orchagent) req="/usr/bin/awk /usr/bin/ping6 /usr/sbin/arping /usr/bin/ndi
 docker-dhcp-relay) req="/usr/bin/ss /usr/bin/sed" ;;
 # zebra -M dplane_fpm_sonic -M snmp, bgpd -M snmp [-M bmp]; vtysh reads /etc/pam.d/frr
 docker-fpm-frr) req="/usr/bin/awk /usr/lib/x86_64-linux-gnu/frr/modules/dplane_fpm_sonic.so /usr/lib/x86_64-linux-gnu/frr/modules/zebra_snmp.so /usr/lib/x86_64-linux-gnu/frr/modules/bgpd_snmp.so /usr/lib/x86_64-linux-gnu/frr/modules/bgpd_bmp.so /etc/pam.d/frr /etc/snmp/frr.conf" ;;
+# start.sh: pip3/awk; pmon-dev-bridge: sh/mknod; S5232F: ipmitool/dmidecode/i2cget/i2cset/sensors; stormond: smartctl/lsblk/iSmart/SmartCmd; pcied: lspci
+docker-platform-monitor) req="/bin/sh /usr/bin/awk /usr/bin/mknod /usr/bin/pip3 /usr/bin/ipmitool /usr/sbin/dmidecode /usr/sbin/i2cget /usr/sbin/i2cset /usr/bin/sensors /usr/sbin/smartctl /usr/bin/lsblk /usr/bin/lspci /usr/bin/iSmart /usr/bin/SmartCmd /usr/share/stormond" ;;
 *) req="" ;;
 esac
 for f in $req; do [ -e "$w$f" ] || [ -L "$w$f" ] || fail "$f missing"; done

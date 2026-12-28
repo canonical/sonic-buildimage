@@ -12,7 +12,7 @@ KEEP=${KEEP:-$HOME/repos/sonic-buildimage-doc/docs/superpowers/data/2026-11-30-b
 TSV=${TSV:-$B/selfbuilt-files-2b.tsv}; DEBS=$repo/target/debs/resolute
 declare -A DIR=([sysmgr]=dockers/docker-sysmgr [lldp]=dockers/docker-lldp [snmp]=dockers/docker-snmp
                 [syncd]=platform/broadcom/docker-syncd-brcm [swss]=dockers/docker-orchagent [bgp]=dockers/docker-fpm-frr
-                [dhcp_relay]=dockers/docker-dhcp-relay)
+                [dhcp_relay]=dockers/docker-dhcp-relay [pmon]=dockers/docker-platform-monitor)
 mkdir -p "$OUT"
 for c in "$@"; do
     keep=$(awk -v c="$c" '$1==c{$1=""; print}' "$KEEP"); [ -n "$keep" ] || { echo "no keep-debs line for $c" >&2; exit 2; }
