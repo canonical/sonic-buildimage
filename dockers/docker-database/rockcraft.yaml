@@ -82,6 +82,7 @@ parts:
         coreutils_expr \
         coreutils_head \
         coreutils_mkdir \
+        coreutils_mv-bin \
         coreutils_rm-bin \
         coreutils_sleep \
         coreutils_touch \
@@ -137,6 +138,7 @@ parts:
   #     - coreutils_expr
   #     - coreutils_head
   #     - coreutils_mkdir
+  #     - coreutils_mv-bin
   #     - coreutils_rm-bin
   #     - coreutils_sleep
   #     - coreutils_touch
