@@ -66,6 +66,16 @@ case "$GITHUB_EVENT_NAME" in
             *smoke*) scope=smoke ;;
         esac
         head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+        for pin in .github/testflinger/t0/config/amd64/{docker-sonic-mgmt,docker-ptf}.ref; do
+            candidate=$(gh api "repos/$REPO/contents/$pin?ref=$head" --jq .sha)
+            trusted=$(git hash-object "$pin")
+            if [ "$candidate" != "$trusted" ]; then
+                msg="The PR's $pin differs from the trusted harness. Validate the image change separately; t0 was not started."
+                gh api -X POST "repos/$REPO/issues/$pr/comments" -f body="resolute-t0: $msg" >/dev/null
+                echo "::error::$msg"
+                exit 1
+            fi
+        done
         run_id=$(gh api "repos/$REPO/actions/workflows/resolute-build.yml/runs?head_sha=$head&status=success&per_page=1" \
             --jq '.workflow_runs[0].id // empty')
         if [ -z "$run_id" ]; then
