@@ -1,0 +1,81 @@
+name: resolute-test-images
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        type: choice
+        description: Native build architecture
+        options: [arm64, amd64]
+        default: arm64
+      publish:
+        type: boolean
+        description: Publish candidates to GHCR (202605_resolute only; does not change t0 pins)
+        default: false
+
+permissions: {}
+env:
+  ARCH: ${{ inputs.arch }}
+
+jobs:
+  build:
+    runs-on: ${{ fromJSON(inputs.arch == 'arm64' && '["self-hosted-linux-arm64-resolute-large"]' || '["self-hosted","resolute","amd64","large"]') }}
+    permissions: {contents: read}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: ./.github/actions/resolute-build-setup
+      - name: Build test images without a switch installer
+        env:
+          SONIC_BUILD_JOBS: '4'
+        run: |
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          make init
+          make configure PLATFORM=vs PLATFORM_ARCH="$ARCH"
+          make target/docker-sonic-mgmt.gz
+          make target/docker-ptf.gz
+      - name: Check candidate image platforms and runtime dependencies
+        run: bash .github/test-images/check.sh "$ARCH"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-images-${{ inputs.arch }}
+          path: |
+            target/docker-sonic-mgmt.gz
+            target/docker-ptf.gz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: inputs.publish && github.ref == 'refs/heads/202605_resolute'
+    runs-on: ubuntu-latest
+    permissions: {packages: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-images-${{ inputs.arch }}
+          path: images
+      - name: Publish candidates without executing the images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q skopeo
+          auth=$(mktemp -d)
+          trap 'rm -rf "$auth"' EXIT
+          export REGISTRY_AUTH_FILE="$auth/auth.json"
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GH_TOKEN
+          for image in docker-sonic-mgmt docker-ptf; do
+            dst="ghcr.io/${GITHUB_REPOSITORY,,}/$image"
+            tag="candidate-$ARCH-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            gunzip "images/$image.gz"
+            skopeo copy --digestfile digest "docker-archive:images/$image" "docker://$dst:$tag"
+            rm "images/$image"
+            echo "- $dst@$(cat digest)" >> "$GITHUB_STEP_SUMMARY"
+          done
