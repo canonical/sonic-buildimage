@@ -1,9 +1,9 @@
 name: docker-platform-monitor
 summary: SONiC platform-monitor container
-description: A rock for SONiC platform-monitor container
+description: A Chiselled rock for SONiC platform-monitor container
 version: "1.0.0"
 
-base: ubuntu@26.04
+base: bare
 build-base: ubuntu@26.04
 license: Apache-2.0
 
@@ -31,114 +31,197 @@ services:
     on-failure: ignore
 
 parts:
+  # INTERIM: Ubuntu slices are cut from jy5275/chisel-releases@sonic-26.04
+  # (upstream ubuntu-26.04 + pending PRs) because these slices are not upstream yet:
+  #   rsyslog, rsyslog-relp, libestr0, libfastjson4, librelp0  <- canonical/chisel-releases#1104
+  #   pciutils, libpci3, pci.ids                               <- canonical/chisel-releases#1164
+  #   smartmontools                                            <- canonical/chisel-releases#1165
+  #   ipmitool, libfreeipmi17, freeipmi-common                 <- canonical/chisel-releases#1168
+  #   util-linux_logger                                        <- canonical/chisel-releases#1525
+  #   dmidecode                                                <- canonical/chisel-releases#1538
+  #   i2c-tools, libi2c0                                       <- canonical/chisel-releases#1570
+  #   lm-sensors                                               <- canonical/chisel-releases#1572
+  # Once ALL PRs above are merged into canonical/chisel-releases ubuntu-26.04:
+  #   1. delete this `slices-interim` part
+  #   2. uncomment the `ubuntu-slices` part below (same slice list)
+  #   3. drop `slices-interim` from any `after:` list
+  slices-interim:
+    plugin: nil
+    source: https://github.com/jy5275/chisel-releases.git
+    source-type: git
+    source-branch: sonic-26.04
+    source-depth: 1
+    override-build: |
+      chisel cut --release ./ --root ${CRAFT_PART_INSTALL} \
+        base-files_base \
+        base-files_chisel \
+        base-files_release-info \
+        base-passwd_data \
+        bash_bins \
+        coreutils_bins \
+        dash_bins \
+        dmidecode_bins \
+        findutils_find \
+        grep_bins \
+        i2c-tools_bins \
+        ipmitool_bins \
+        iproute2_bins \
+        iputils-ping_bins \
+        jq_bins \
+        libboost-serialization1.83.0_libs \
+        libc-bin_locale \
+        libc6_gconv \
+        libgcc-s1_libs \
+        libhiredis1.1.0_libs \
+        libnl-3-200_libs \
+        libnl-nf-3-200_libs \
+        libnl-route-3-200_libs \
+        libpcre2-8-0_libs \
+        libpython3.14_libs \
+        libstdc++6_libs \
+        libuuid1_libs \
+        libxxhash0_libs \
+        libzmq5_libs \
+        lm-sensors_bins \
+        mawk_bins \
+        mount_bins \
+        openssl_config \
+        pciutils_bins \
+        procps_bins \
+        python3-cffi-backend_libs \
+        python3-minimal_python3 \
+        python3-pip_scripts \
+        python3-yaml_libs \
+        python3.14_core \
+        redis-tools_bins \
+        rsyslog-relp_modules \
+        rsyslog_bins \
+        sed_bins \
+        smartmontools_bins \
+        sysvinit-utils_bins \
+        util-linux_block-devices \
+        util-linux_logger
+    stage:
+      # install-python ships the sitecustomize.py that adds its site-packages
+      - -usr/lib/python3.14/sitecustomize.py
+      - -etc/rsyslog.d/50-default.conf
+
+  # ubuntu-slices:
+  #   plugin: nil
+  #   stage-slices:
+  #     - base-files_base
+  #     - base-files_chisel
+  #     - base-files_release-info
+  #     - base-passwd_data
+  #     - bash_bins
+  #     - coreutils_bins
+  #     - dash_bins
+  #     - dmidecode_bins
+  #     - findutils_find
+  #     - grep_bins
+  #     - i2c-tools_bins
+  #     - ipmitool_bins
+  #     - iproute2_bins
+  #     - iputils-ping_bins
+  #     - jq_bins
+  #     - libboost-serialization1.83.0_libs
+  #     - libc-bin_locale
+  #     - libc6_gconv
+  #     - libgcc-s1_libs
+  #     - libhiredis1.1.0_libs
+  #     - libnl-3-200_libs
+  #     - libnl-nf-3-200_libs
+  #     - libnl-route-3-200_libs
+  #     - libpcre2-8-0_libs
+  #     - libpython3.14_libs
+  #     - libstdc++6_libs
+  #     - libuuid1_libs
+  #     - libxxhash0_libs
+  #     - libzmq5_libs
+  #     - lm-sensors_bins
+  #     - mawk_bins
+  #     - mount_bins
+  #     - openssl_config
+  #     - pciutils_bins
+  #     - procps_bins
+  #     - python3-cffi-backend_libs
+  #     - python3-minimal_python3
+  #     - python3-pip_scripts
+  #     - python3-yaml_libs
+  #     - python3.14_core
+  #     - redis-tools_bins
+  #     - rsyslog-relp_modules
+  #     - rsyslog_bins
+  #     - sed_bins
+  #     - smartmontools_bins
+  #     - sysvinit-utils_bins
+  #     - util-linux_block-devices
+  #     - util-linux_logger
+  #   stage:
+  #     - -etc/rsyslog.d/50-default.conf
+
+  sonic-debs:
+    plugin: nil
+    source: debs
+    override-build: |
+      dpkg -x libswsscommon_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x sonic-supervisord-utilities-rs_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x libyang3_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x python3-libyang_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x python3-swsscommon_*.deb ${CRAFT_PART_INSTALL}
+      dpkg -x sonic-db-cli_*.deb ${CRAFT_PART_INSTALL}
+    organize:
+      # base-files_var makes /var/run a symlink to /run; libswsscommon ships a real var/run/
+      var/run/redis: run/redis
+    stage:
+      - -var/run
+      - -usr/share/doc
+      - -usr/share/man
+
   setup-pmon:
     plugin: dump
     source: .
-    override-build: |
-      # The rsyslog stage-package ships a default /etc/rsyslog.conf; drop it so the
-      # source tree's pmon-specific rsyslog.conf copy does not clash on hardlink.
-      rm -f ${CRAFT_PART_INSTALL}/etc/rsyslog.conf
-      craftctl default
-
-      # Install SONiC debs (wildcard filenames)
-      dpkg -x debs/socat_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libswsscommon_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sonic-supervisord-utilities-rs_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libyang3_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/python3-libyang_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/python3-swsscommon_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sonic-db-cli_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sonic-eventd_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/libsensors5_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/lm-sensors_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/fancontrol_*.deb ${CRAFT_PART_INSTALL}
-      dpkg -x debs/sensord_*.deb ${CRAFT_PART_INSTALL}
-
-      # Clean up source files
-      rm -rf ${CRAFT_PART_INSTALL}/debs ${CRAFT_PART_INSTALL}/python-wheels
-
+    after: [slices-interim, sonic-debs]
     organize:
       critical_processes: etc/supervisor/critical_processes
       start.sh: usr/bin/start.sh
       pebble-layer.j2: usr/share/sonic/templates/pebble-layer.j2
-      docker-pmon.supervisord.conf.j2: usr/share/sonic/templates/docker-pmon.supervisord.conf.j2
       delay.py: usr/bin/delay.py
       lm-sensors.sh: usr/bin/lm-sensors.sh
       ssd_tools/SmartCmd: usr/bin/SmartCmd
       ssd_tools/iSmart: usr/bin/iSmart
       files/syslog-layer.yaml: usr/share/sonic/templates/syslog-layer.yaml
-      files/swss_vars.j2: usr/share/sonic/templates/swss_vars.j2
       files/readiness_probe.sh: usr/bin/readiness_probe.sh
       files/container_startup.py: usr/share/sonic/scripts/container_startup.py
-
-    stage-packages:
-      # Base runtime packages (inherited from config-engine layer)
-      - rsyslog
-      - rsyslog-relp
-      - python3
-      - redis-tools
-      - iproute2
-      - net-tools
-      - jq
-      - libzmq5
-      - libwrap0
-      - libdaemon0
-      - libdbus-1-3
-      - libjansson4
-      - python3-redis
-      - python3-yaml
-      - python3-cffi-backend
-      # SONiC deb runtime dependencies
-      - libboost-serialization1.83.0
-      - libhiredis1.1.0
-      - libxxhash0
-      # libnl-3/genl/route/nf come along as hard Depends of libnl-cli-3-200
-      - libnl-cli-3-200
-      - libpython3.14
-      # pmon-specific runtime packages
-      - ipmitool
-      - libyaml-cpp0.8
-      - rrdtool
-      - python3-smbus
-      - dmidecode
-      - i2c-tools
-      - psmisc
-      - python3-netifaces
-      - iputils-ping
-      - pciutils
-      - nvme-cli
-      - ethtool
-      - xxd
-      - python3-bottle
-      - smartmontools
-
-    prime:
-      # Exclude unnecessary artifacts that `source: .` dumps at the rock root
-      - -files
-      - -envs
-      - -python-debs
-      - -vcache
-      - -base_image_files
-      - -buildinfo
-      - -Dockerfile*
-      - -docker_init.j2
-      # vendor SSD tools are x86 binaries
-      - to amd64: []
-      - else:
-          - -usr/bin/SmartCmd
-          - -usr/bin/iSmart
-
+    stage:
+      - etc/supervisor/
+      - usr/
     override-prime: |
       craftctl default
 
+      # Vendor SSD tools are x86 binaries
+      if [ "${CRAFT_ARCH_BUILD_FOR}" != "amd64" ]; then
+        rm -f usr/bin/SmartCmd usr/bin/iSmart
+      fi
+
+      # Replace the rsyslog_config slice's /etc/rsyslog.conf with pmon's; done at prime so the slice copy cannot win
       cp ${CRAFT_PROJECT_DIR}/etc/rsyslog.conf etc/rsyslog.conf
       cp ${CRAFT_PROJECT_DIR}/manifest.json manifest.json
       cp ${CRAFT_PROJECT_DIR}/envs usr/share/sonic/templates/
+      mkdir -p usr/share/stormond
+
+      # start.sh, readiness_probe.sh, and Dell S5232F sensor scripts run `awk` (mawk's alternatives symlink,
+      # made by its postinst which does not run in a rock)
+      ln -sf mawk usr/bin/awk
 
   install-python:
     plugin: python
     source: .
+    # The python plugin (v2) refuses the build host's interpreter and runs pip under the staged one;
+    # slices-interim provides it, with the full stdlib pip needs (python3-yaml_libs -> python3_standard)
+    after: [slices-interim]
     build-packages:
+      - python3-pip
       - python3-dev
       - gcc
       - g++
@@ -165,8 +248,6 @@ parts:
       - ./python-wheels/sonic_bmcctld-1.0-py3-none-any.whl
       - ./python-wheels/sonic_platform_pddf_common-1.0-py3-none-any.whl
       # common pip packages (config-engine)
-      - jinjanator
-      - click
       - pyangbind==0.8.7
       - lxml
       # pmon-specific pip packages
@@ -179,26 +260,10 @@ parts:
       - psutil
       - blkinfo
       - smbus2
-    stage-packages:
-      - python3-venv
     organize:
       yang-models: usr/local/yang-models
       cvlyang-models: usr/local/cvlyang-models
-
-  install-pip:
-    plugin: nil
-    # After install-python so its build does not pick up the staged pip
-    after: [install-python]
-    # start.sh pip-installs the platform's sonic_platform wheel
-    stage-packages:
-      - python3-pip
-
-  add-user:
-    plugin: nil
-    after: [setup-pmon]
-    overlay-script: |
-      groupadd -R $CRAFT_OVERLAY syslog
-      useradd -R $CRAFT_OVERLAY -M -r --system -g adm syslog
-    prime:
-      - etc/passwd
-      - etc/group
+    override-build: |
+      craftctl default
+      # Match Dockerfile.j2: strip debug symbols from source-built grpcio/grpcio-tools extensions (~500 MB unstripped)
+      find ${CRAFT_PART_INSTALL}/lib/python3*/site-packages/grpc* -name '*.so' -exec strip --strip-unneeded {} +
