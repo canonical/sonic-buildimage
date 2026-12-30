@@ -74,14 +74,8 @@ rm -f "$zip"
 IMAGE_SHA256=$(sha256sum $S/sonic-vs.img.gz | cut -d' ' -f1)
 export IMAGE_SHA256
 gunzip -f $S/sonic-vs.img.gz
-dc=$(mktemp -d -p /dev/shm)
-printf '%s' "$GH_TOKEN" | sudo env DOCKER_CONFIG="$dc" docker login ghcr.io -u token --password-stdin >/dev/null
-sudo env DOCKER_CONFIG="$dc" docker pull -q $CEOS
-sudo rm -rf "$dc"
+bash "$T0/pull-images.sh" "$CFG/amd64" "$S" "$CEOS" "$MGMT_IMAGE"
 unset GH_TOKEN
-sudo docker tag $CEOS ceosimage:4.32.5M-1
-sudo docker save ceosimage:4.32.5M-1 -o $S/ceos.tar
-sudo chown ubuntu:ubuntu $S/ceos.tar
 rm -rf $S/sonic-mgmt
 mkdir -p $S/sonic-mgmt
 curl -fsSL --retry 5 "https://codeload.github.com/canonical/sonic-mgmt/tar.gz/$(cat "$CFG/sonic-mgmt.ref")" | tar -xz -C $S/sonic-mgmt --strip-components=1

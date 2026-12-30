@@ -53,12 +53,6 @@ if [ -z "$proxy" ]; then
     exit 1
 fi
 echo "$proxy" > $S/apt-proxy
-# add-topo runs docker-ptf with the tag of the sonic-mgmt branch, 202605 at the pinned commit.
-for img in docker-sonic-mgmt:latest docker-ptf:202605; do
-    sudo docker pull -q sonicdev-microsoft.azurecr.io:443/$img
-    sudo docker save sonicdev-microsoft.azurecr.io:443/$img -o $S/${img%%:*}.tar
-done
-sudo chown ubuntu:ubuntu $S/*.tar
 mem=$(free -g | awk '/^Mem:/{print $2}')
 cpu=$(nproc)
 t=$(( (mem - 16) / 18 ))

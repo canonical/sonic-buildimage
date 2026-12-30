@@ -85,7 +85,7 @@ fi
 su - $U -c "cd $H/sonic-mgmt && ./setup-container.sh -n sonic-mgmt -i sonicdev-microsoft.azurecr.io:443/docker-sonic-mgmt:latest -d /data $proxy" | tail -3
 mgmt() { docker exec --user $U sonic-mgmt bash -c "$1"; }
 tbcli="cd /data/sonic-mgmt/ansible && ./testbed-cli.sh -t vtestbed.yaml -m veos_vtb"
-mgmt "$tbcli add-topo $TB password.txt" > "$R/add-topo.log" 2>&1
+mgmt "$tbcli add-topo $TB password.txt -e ptf_modified=True" > "$R/add-topo.log" 2>&1
 mgmt "$tbcli deploy-mg $TB veos_vtb password.txt" > "$R/deploy-mg.log" 2>&1
 echo "TESTBED READY $(date -Is)"
 run_files() {

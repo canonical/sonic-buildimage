@@ -137,7 +137,7 @@ RUN WIRESHARK_VERSION=4.6.6 \
 # Install the latest stable Go toolchain for building grpcurl and gnmic. The
 # hooked metadata and archive downloads are recorded in versions-web, allowing
 # version-controlled builds to reproduce the selected release.
-RUN GO_ARCH=amd64 \
+RUN GO_ARCH={{ CONFIGURED_ARCH }} \
     && curl --fail --show-error --location -o /tmp/go-downloads.json "https://go.dev/dl/?mode=json" \
     && GO_FILE_INFO=$(python3 -c 'import json, sys; release = next(item for item in json.load(open(sys.argv[1])) if item["stable"]); archive = next(item for item in release["files"] if item["os"] == "linux" and item["arch"] == sys.argv[2] and item["kind"] == "archive"); print(archive["filename"], archive["sha256"])' /tmp/go-downloads.json "${GO_ARCH}") \
     && GO_FILENAME=${GO_FILE_INFO%% *} \
@@ -169,7 +169,7 @@ RUN apt-get update && apt-get upgrade -y \
 
 # Install InfluxDB 3 Core for HFT E2E tests
 RUN set -eux \
-    && INFLUXDB_ARCH=linux_amd64 \
+    && INFLUXDB_ARCH=linux_{{ CONFIGURED_ARCH }} \
     && curl --fail --show-error --location -o /tmp/influxdb-release.json "https://api.github.com/repos/influxdata/influxdb/releases/latest" \
     && INFLUXDB_VERSION=$(python3 -c 'import json; tag = json.load(open("/tmp/influxdb-release.json"))["tag_name"]; print(tag[1:] if tag.startswith("v") else tag)') \
     && cd /tmp \
@@ -196,6 +196,7 @@ RUN update-alternatives --install /usr/bin/python python /usr/bin/python3 1 \
     && update-alternatives --install /usr/bin/pygettext pygettext /usr/bin/pygettext3 1
 {% endif %}
 
+{% if docker_ptf_debs.strip() %}
 COPY \
 {% for deb in docker_ptf_debs.split(' ') -%}
 debs/{{ deb }}{{' '}}
@@ -211,6 +212,7 @@ debs/{{ deb }}{{' '}}
 RUN apt-get update
 # Install p4lang packages for DASH SAI support first and python-saithrift
 RUN apt install -y --reinstall ./debs/p4lang-pi_0.1.3-2_amd64.deb ./debs/p4lang-bmv2_1.15.0-9_amd64.deb ./debs/p4lang-p4c_1.2.4.2-3_amd64.deb ./debs/python-saithrift_0.9.4_amd64.deb
+{% endif %}
 {% endif %}
 
 
@@ -450,7 +452,7 @@ RUN cd gnxi \
 RUN rm -rf /usr/local/go "$(go env GOPATH 2>/dev/null || echo $HOME/go)"
 ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-{% if PTF_ENV_PY_VER == "py3" %}
+{% if PTF_ENV_PY_VER == "py3" and docker_ptf_debs.strip() %}
 # Install the python-saithrift into the virtual environment
 RUN echo "/usr/lib/python3/dist-packages/saithrift-0.9-py3.11.egg" >> /root/env-python3/lib/python3.11/site-packages/easy-install.pth
 {% endif %}

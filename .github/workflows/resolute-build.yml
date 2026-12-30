@@ -184,16 +184,6 @@ jobs:
           lxd-channel: latest/stable
           logs-artifact: build-vs-arm64-failure-logs
 
-      - name: Upload arm64 t0 image build deps
-        uses: actions/upload-artifact@v4
-        with:
-          name: sonic-t0-arm64-deps
-          path: |
-            target/debs/resolute/sonic-device-data_*.deb
-            target/python-wheels/resolute/sonic_py_common-*.whl
-          retention-days: 30
-          if-no-files-found: error
-
       - name: Setup tmate session on failure
         if: failure()
         uses: canonical/action-tmate@main
