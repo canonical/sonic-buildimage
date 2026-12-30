@@ -247,7 +247,8 @@ jobs:
           umask 077
           mkdir "$WORK/onie" "$WORK/efi"
           curl -fsSL --retry 5 -o "$WORK/onie/onie.iso" https://packages.trafficmanager.net/public/onie/onie-recovery-arm64-qemu_armv8a-r0.iso
-          curl -fsSL --retry 5 -o "$WORK/efi/efi.deb" https://archive.ubuntu.com/ubuntu/pool/main/e/edk2/qemu-efi-aarch64_2026.05-2ubuntu3_all.deb
+          read -r _ firmware_url < .github/arm64-vs/firmware.ref
+          curl -fsSL --retry 5 --proto '=https' -o "$WORK/efi/efi.deb" -- "$firmware_url"
           VS_PASSWORD=$(awk '$1 == "DEFAULT_PASSWORD" {print $3}' rules/config) \
             python3 -I .github/arm64-vs/build.py "$WORK" "$BUILD_SHA" "$SOURCE_SHA"
       - uses: actions/upload-artifact@v4
