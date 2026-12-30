@@ -14,6 +14,7 @@ DISPATCH_STOP=$((START + 37800))
 HARD_STOP=$((START + 41400))
 mkdir -p "$OUT"
 : > "$OUT/progress.log"
+: > "$OUT/files.txt"
 phase=start phase_start=$START phases="" testbeds=0 time_guard=false
 progress() { echo "$(date -u +%FT%TZ) $*" | tee -a "$OUT/progress.log"; }
 enter() {
@@ -25,6 +26,24 @@ enter() {
     phase=$1 phase_start=$now
     progress "phase $phase"
 }
+write_meta() {
+    local rc=$1 failed=$2 pin refs=()
+    for pin in "$CFG/$ARCH"/*.ref; do
+        if [[ -f $pin ]]; then
+            refs+=(--rawfile "$(basename "$pin" .ref)" "$pin")
+        fi
+    done
+    MACHINE=$(hostname) MGMT=$(cat "$CFG/sonic-mgmt.ref") RC=$rc PHASE=$failed \
+        PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard \
+        jq -Rs "${refs[@]}" '{
+            machine: env.MACHINE, arch: env.ARCH, testbeds: (env.TESTBEDS | tonumber),
+            tools: ($ARGS.named | map_values(trim)),
+            artifact_id: (env.ARTIFACT_ID // ""), image_sha256: (env.IMAGE_SHA256 // ""),
+            sonic_mgmt: env.MGMT, scope: (env.SCOPE // ""), files: [scan("\\S+")],
+            phases: ([env.PHASES | scan("\\S+") | split("=") | {(.[0]): (.[1] | tonumber)}] | add // {}),
+            time_guard: (env.TIME_GUARD == "true"), rc: (env.RC | tonumber), phase: env.PHASE
+        }' "$OUT/files.txt"
+}
 finish() {
     local rc=$? failed=$phase
     set +e
@@ -32,25 +51,25 @@ finish() {
     if [ -d $Q/results ]; then
         sudo tar -C $Q -cf - results | zstd -19 -T0 -q --force -o "$OUT/results.tar.zst"
     fi
-    CFG=$CFG RC=$rc PHASE=$failed PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard MGMT=$(cat "$CFG/sonic-mgmt.ref") \
-        python3 -I - "$OUT/files.txt" "$OUT/run-meta.json" <<'EOF'
-import json, os, socket, sys
-from pathlib import Path
-files = Path(sys.argv[1]).read_text().split() if Path(sys.argv[1]).exists() else []
-Path(sys.argv[2]).write_text(json.dumps({
-    "machine": socket.gethostname(), "arch": os.environ["ARCH"], "testbeds": int(os.environ["TESTBEDS"]),
-    "tools": {p.stem: p.read_text().strip() for p in (Path(os.environ["CFG"]) / os.environ["ARCH"]).glob("*.ref")},
-    "artifact_id": os.environ.get("ARTIFACT_ID", ""), "image_sha256": os.environ.get("IMAGE_SHA256", ""),
-    "sonic_mgmt": os.environ["MGMT"], "scope": os.environ.get("SCOPE", ""), "files": files,
-    "phases": {k: int(v) for k, v in (p.split("=") for p in os.environ["PHASES"].split())},
-    "time_guard": os.environ["TIME_GUARD"] == "true", "rc": int(os.environ["RC"]), "phase": os.environ["PHASE"]},
-    indent=1))
-EOF
+    if command -v jq >/dev/null && write_meta "$rc" "$failed" > "$OUT/run-meta.json.tmp"; then
+        mv "$OUT/run-meta.json.tmp" "$OUT/run-meta.json"
+    else
+        progress "could not write run-meta.json"
+    fi
     progress "exit $rc"
     echo "$rc" > "$OUT/EXIT"
 }
 trap finish EXIT
-python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["arch"] != sys.argv[2])' "$CFG/target.json" "$ARCH"
+if ! command -v jq >/dev/null; then
+    progress "installing jq on the test host"
+    sudo apt-get update -q
+    sudo apt-get install -y -q jq
+fi
+target_arch=$(jq -er '.arch' "$CFG/target.json")
+if [[ $target_arch != "$ARCH" ]]; then
+    progress "Architecture mismatch: requested $target_arch, host $ARCH"
+    exit 1
+fi
 progress "start arch=$ARCH scope=$SCOPE artifact=$REPO/$ARTIFACT_ID"
 
 enter host-setup
@@ -109,7 +128,7 @@ else
     # run_tests.sh silently drops files under its SKIP_FOLDERS.
     sudo docker run --rm -v $S/sonic-mgmt:/sm:ro -w /sm/.azure-pipelines/impacted_area_testing $MGMT_IMAGE \
         python3 get_test_scripts.py --features "" --location /sm/tests \
-        | python3 -I -c 'import json, sys; print("\n".join(json.load(sys.stdin)["t0_checker"]))' \
+        | jq -er '.t0_checker[]' \
         | grep -vE '^(ptftests|acstests|saitests|scripts|k8s|sai_qualify)/' > "$OUT/files.txt"
 fi
 progress "$(wc -l < "$OUT/files.txt") test files"

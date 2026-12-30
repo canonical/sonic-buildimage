@@ -10,10 +10,6 @@ from pathlib import Path
 PY = "ansible_python_interpreter: /usr/bin/python3"
 
 
-def set_creds(text, user, password):
-    return set_vars(text, vm_host_user=user, vm_host_password=password, vm_host_become_password=password)
-
-
 def set_vars(text, **updates):
     for key, value in updates.items():
         text, count = re.subn(r"(?m)^%s:.*$" % key, "%s: %s" % (key, value), text)
@@ -36,7 +32,8 @@ def set_server(text):
 def main(root, user, password, arch="amd64"):
     ansible = Path(root) / "ansible"
     for creds in (ansible / "group_vars/all/creds.yml", ansible / "group_vars/vm_host/creds.yml"):
-        creds.write_text(set_creds(creds.read_text(), user, password))
+        creds.write_text(set_vars(creds.read_text(), vm_host_user=user, vm_host_password=password,
+                                  vm_host_become_password=password))
     inventory = ansible / "veos_vtb"
     inventory.write_text(set_inventory(inventory.read_text(), user))
     server = ansible / "host_vars/STR-ACS-VSERV-01.yml"

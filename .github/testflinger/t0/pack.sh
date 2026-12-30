@@ -8,8 +8,11 @@ set -euo pipefail
 T0=$(dirname "$(readlink -f "$0")")
 tarball=$1
 ref=$(jq -r .ref <<< "$CTX")
-arch=$(jq -er .arch <<< "$CTX")
-[[ $arch == arm64 || $arch == amd64 ]]
+arch=$(jq -r .arch <<< "$CTX")
+if [[ $arch != arm64 && $arch != amd64 ]]; then
+    echo "invalid t0 architecture: $arch" >&2
+    exit 1
+fi
 rm -rf pack
 mkdir pack
 cp -a "$T0/agent" "$T0/machine" "$T0/testbed" "$T0/config" pack/
@@ -67,8 +70,8 @@ for id in $(gh run list -R "$REPO" -w resolute-t0.yml -s completed -L 10 --json 
     if [ -z "$measured" ]; then
         continue
     fi
-    python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d.update(json.load(open(sys.argv[2]))); json.dump(d, open(sys.argv[1], "w"))' \
-        pack/config/durations.json "$measured"
+    jq -s '.[0] + .[1]' pack/config/durations.json "$measured" > pack/config/durations.json.tmp
+    mv pack/config/durations.json.tmp pack/config/durations.json
     echo "durations from run $id over the committed ones"
     break
 done

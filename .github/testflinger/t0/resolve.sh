@@ -63,7 +63,9 @@ case "$GITHUB_EVENT_NAME" in
         gh api -X POST "repos/$REPO/issues/comments/$(event .comment.id)/reactions" -f content=eyes >/dev/null
         pr=$(event .issue.number)
         read -r command first second extra < <(jq -r '.comment.body | split("\n")[0] | rtrimstr("\r")' "$GITHUB_EVENT_PATH")
-        [[ $command == /test-t0 && -z $extra ]] || nothing_to_test "invalid t0 command"
+        if [[ $command != /test-t0 || -n $extra ]]; then
+            nothing_to_test "invalid t0 command"
+        fi
         for word in "$first" "$second"; do
             case $word in
                 '') ;;
@@ -83,8 +85,9 @@ if [ -z "$run_id" ]; then
     nothing_to_test "no build to test"
 fi
 
-[[ $run_id =~ ^[0-9]+$ && $scope =~ ^(smoke|full)$ && $arch =~ ^(amd64|arm64|both)$ ]] ||
+if [[ ! $run_id =~ ^[0-9]+$ || ! $scope =~ ^(smoke|full)$ || ! $arch =~ ^(amd64|arm64|both)$ ]]; then
     nothing_to_test "invalid build run ID, scope or architecture" 1
+fi
 run=$(gh api "repos/$REPO/actions/runs/$run_id") || nothing_to_test "cannot read build run $run_id" 1
 sha=$(jq -er 'select(.path == ".github/workflows/resolute-build.yml" and .conclusion == "success") | .head_sha' <<< "$run") ||
     nothing_to_test "run $run_id is not a successful resolute-build run" 1
@@ -99,17 +102,25 @@ if [[ $event_name == workflow_dispatch ]]; then
         | select(length == 1) | .[0]' <<< "$artifacts") ||
         nothing_to_test "manual build $run_id needs exactly one unexpired VS revision marker" 1
 fi
-[[ $sha =~ ^[0-9a-f]{40}$ ]] || nothing_to_test "cannot identify a unique VS revision for build $run_id" 1
+if [[ ! $sha =~ ^[0-9a-f]{40}$ ]]; then
+    nothing_to_test "cannot identify a unique VS revision for build $run_id" 1
+fi
 ref=${ref:-$sha}
 
 check_pins() {
     local name pin candidate
     for name in "$@"; do
         pin="$T0/config/$arch/$name.ref"
-        [[ -s $pin && $(cat "$pin") =~ ^[a-zA-Z0-9./:_-]+/${name/ceos/sonic-ceos}@sha256:[0-9a-f]{64}$ ]] || return 1
+        if [[ ! -s $pin || ! $(cat "$pin") =~ ^[a-zA-Z0-9./:_-]+/${name/ceos/sonic-ceos}@sha256:[0-9a-f]{64}$ ]]; then
+            return 1
+        fi
         if [[ -n $pr || $event_name == pull_request ]]; then
-            candidate=$(gh api "repos/$REPO/contents/$pin?ref=$sha" --jq .sha) || return 1
-            [[ $candidate == "$(git hash-object "$pin")" ]] || return 1
+            if ! candidate=$(gh api "repos/$REPO/contents/$pin?ref=$sha" --jq .sha); then
+                return 1
+            fi
+            if [[ $candidate != "$(git hash-object "$pin")" ]]; then
+                return 1
+            fi
         fi
     done
 }
@@ -126,9 +137,10 @@ for arch in $arches; do
     if ! check_pins "${pins[@]}"; then
         error="$arch: missing, invalid or changed tool pins; t0 was not started"
     elif ! read -r art art_digest < <(jq -r --arg image "$image" '
-        map(select(.name == $image)) | select(length == 1) | .[0] | "\(.id) \(.digest)"' <<< "$artifacts") ||
-        [[ ! $art =~ ^[0-9]+$ || ! $art_digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
-        error="Build $run_id has no unique, valid $image artifact"
+        map(select(.name == $image)) | select(length == 1) | .[0] | "\(.id) \(.digest)"' <<< "$artifacts"); then
+        error="Build $run_id needs exactly one unexpired $image artifact"
+    elif [[ ! $art =~ ^[0-9]+$ || ! $art_digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        error="Build $run_id has an invalid $image artifact ID or digest"
     elif ! gh api -X POST "repos/$REPO/statuses/$ref" -f state=pending -f context="$context" \
         -f target_url="$RUN_URL" -f description="t0 ($arch, $scope) on Testflinger: running" >/dev/null; then
         error="Could not mark $context pending"
