@@ -17,7 +17,7 @@ import threading
 from pexpect import EOF, TIMEOUT
 from pexpect.fdpexpect import fdspawn
 
-FIRMWARE_SHA256 = '698c5b3ace315a6df97f8e3300e98f2f8692395f0051c373c2b863c8c83fb701'
+FIRMWARE_SHA256, _ = Path(__file__).with_name('firmware.ref').read_text().split()
 ONIE_SHA256 = 'ffcf0a59f2a8c78797534239f493c0bc85e2a7f12690c5db1ee676dab872cb4b'
 
 
@@ -169,6 +169,7 @@ def main(work, build_sha, source_sha):
     product = work / 'product'
     product.mkdir()
     image.rename(product / image.name)
+    firmware.rename(product / 'qemu-efi-aarch64.deb')
     (product / 'sonic-vs-arm64.json').write_text(json.dumps(metadata, indent=2) + '\n')
 
 
