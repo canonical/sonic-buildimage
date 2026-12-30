@@ -164,8 +164,12 @@ RUN apt-get update && apt-get install -y eatmydata && eatmydata apt-get install 
 #{%- endif %}
         install-info \
         logrotate \
-# For libnl3 (local) build
-        cdbs \
+# For packages linking libnl3
+        libnl-3-dev \
+        libnl-genl-3-dev \
+        libnl-route-3-dev \
+        libnl-nf-3-dev \
+        libnl-cli-3-dev \
 # For SAI meta build
         libxml-simple-perl \
         graphviz \
@@ -356,9 +360,6 @@ RUN apt-get update && apt-get install -y eatmydata && eatmydata apt-get install 
         qemu-system-x86 \
         libvirt-clients \
         python3-pexpect \
-# For rasdaemon build
-        libsqlite3-dev \
-        libgettextpo-dev \
 {%- endif %}
 # For ntp
         autogen \
@@ -490,19 +491,6 @@ RUN apt-get update && apt-get install -y eatmydata && eatmydata apt-get install 
         libverto-dev \
         systemtap-sdt-dev \
         xvfb \
-# For grub2
-        help2man \
-        xfonts-unifont \
-        libdevmapper-dev \
-        xfonts-unifont \
-        libsdl1.2-dev \
-        xorriso \
-        parted \
-        mtools \
-        wamerican \
-        libefiboot-dev \
-        libefivar-dev \
-        dosfstools \
 # For nvidia-bluefield sdk compilation
         cython3 \
         pandoc \
@@ -537,11 +525,6 @@ RUN eatmydata apt-get install -y \
         python3-ply \
         python3-scapy \
         python3-thrift
-{%- endif %}
-
-{%- if CROSS_BUILD_ENVIRON == "y" %}
-# Arm vs. amd64 versions conflict - remove amd64 packages
-RUN apt-get remove -y libnl-3-200
 {%- endif %}
 
 RUN eatmydata apt-get -y build-dep openssh
@@ -778,7 +761,12 @@ RUN eatmydata apt-get install -y \
         qtbase5-dev:$arch \
         libboost-log-dev:$arch \
         libboost-filesystem-dev:$arch \
-        libboost-program-options-dev:$arch
+        libboost-program-options-dev:$arch \
+        libnl-3-dev:$arch \
+        libnl-genl-3-dev:$arch \
+        libnl-route-3-dev:$arch \
+        libnl-nf-3-dev:$arch \
+        libnl-cli-3-dev:$arch
 
 RUN apt-get download libgirepository1.0-dev:$arch && eatmydata dpkg --force-all -i libgirepository1.0-dev*
 RUN PATH=/python_virtualenv/env3/bin/:$PATH pip3 install pycairo
