@@ -1,0 +1,14 @@
+description: sonic-mgmt vms-kvm testbed host
+config:
+  security.privileged: "true"
+  security.nesting: "true"
+  raw.lxc: |-
+    lxc.apparmor.profile=unconfined
+    lxc.cgroup2.devices.allow=a
+    lxc.mount.auto=proc:rw sys:rw cgroup:rw
+    lxc.cap.drop=
+devices:
+  kvm: {type: unix-char, source: /dev/kvm, path: /dev/kvm}
+  tun: {type: unix-char, source: /dev/net/tun, path: /dev/net/tun}
+  vhost-net: {type: unix-char, source: /dev/vhost-net, path: /dev/vhost-net}
+  modules: {type: disk, source: /usr/lib/modules, path: /usr/lib/modules, readonly: "true"}

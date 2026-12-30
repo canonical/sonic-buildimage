@@ -4,6 +4,9 @@ set -euo pipefail
 T0=$(dirname "$(readlink -f "$0")")
 CFG=$T0/../config
 OUT=$HOME/t0-out S=/srv/share Q=/srv/queue
+ARCH=$(dpkg --print-architecture)
+export ARCH
+export FIRMWARE_SHA256=698c5b3ace315a6df97f8e3300e98f2f8692395f0051c373c2b863c8c83fb701
 CEOS=ghcr.io/canonical/sonic-ceos:4.32.5M-1
 MGMT_IMAGE=sonicdev-microsoft.azurecr.io:443/docker-sonic-mgmt:latest
 START=$(date +%s)
@@ -29,13 +32,14 @@ finish() {
     if [ -d $Q/results ]; then
         sudo tar -C $Q -cf - results | zstd -19 -T0 -q --force -o "$OUT/results.tar.zst"
     fi
-    RC=$rc PHASE=$failed PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard MGMT=$(cat "$CFG/sonic-mgmt.ref") \
-        python3 - "$OUT/files.txt" "$OUT/run-meta.json" <<'EOF'
+    CFG=$CFG RC=$rc PHASE=$failed PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard MGMT=$(cat "$CFG/sonic-mgmt.ref") \
+        python3 -I - "$OUT/files.txt" "$OUT/run-meta.json" <<'EOF'
 import json, os, socket, sys
 from pathlib import Path
 files = Path(sys.argv[1]).read_text().split() if Path(sys.argv[1]).exists() else []
 Path(sys.argv[2]).write_text(json.dumps({
-    "machine": socket.gethostname(), "testbeds": int(os.environ["TESTBEDS"]),
+    "machine": socket.gethostname(), "arch": os.environ["ARCH"], "testbeds": int(os.environ["TESTBEDS"]),
+    "tools": {p.stem: p.read_text().strip() for p in (Path(os.environ["CFG"]) / os.environ["ARCH"]).glob("*.ref")},
     "artifact_id": os.environ.get("ARTIFACT_ID", ""), "image_sha256": os.environ.get("IMAGE_SHA256", ""),
     "sonic_mgmt": os.environ["MGMT"], "scope": os.environ.get("SCOPE", ""), "files": files,
     "phases": {k: int(v) for k, v in (p.split("=") for p in os.environ["PHASES"].split())},
@@ -46,7 +50,8 @@ EOF
     echo "$rc" > "$OUT/EXIT"
 }
 trap finish EXIT
-progress "start scope=$SCOPE artifact=$REPO/$ARTIFACT_ID"
+python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["arch"] != sys.argv[2])' "$CFG/target.json" "$ARCH"
+progress "start arch=$ARCH scope=$SCOPE artifact=$REPO/$ARTIFACT_ID"
 
 enter host-setup
 bash "$T0/host-setup.sh" > "$OUT/host-setup.log" 2>&1
@@ -58,7 +63,7 @@ progress "testbeds=$testbeds vcpu=$VCPU pool=$POOL"
 
 enter payload
 # GH_TOKEN is the workflow job's own token, read-only for actions and packages; it dies with that job.
-zip=$S/sonic-vs-img.zip
+zip=$(mktemp -d)/sonic-vs-img.zip
 for _ in 1 2 3; do
     if ! url=$(curl -fsS -o /dev/null -w '%{redirect_url}' -H @<(printf 'Authorization: Bearer %s\n' "$GH_TOKEN") \
         "https://api.github.com/repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip"); then
@@ -69,25 +74,30 @@ for _ in 1 2 3; do
     sleep 30
 done
 echo "${ARTIFACT_DIGEST#sha256:}  $zip" | sha256sum -c -
-python3 -m zipfile -e "$zip" $S
+mkdir "$S/disk"
+IMAGE_SHA256=$(python3 -I "$T0/unpack.py" "$zip" "$S/disk/sonic-vs.img.gz" "$CFG/target.json")
 rm -f "$zip"
-IMAGE_SHA256=$(sha256sum $S/sonic-vs.img.gz | cut -d' ' -f1)
+rmdir "${zip%/*}"
 export IMAGE_SHA256
-gunzip -f $S/sonic-vs.img.gz
-bash "$T0/pull-images.sh" "$CFG/amd64" "$S" "$CEOS" "$MGMT_IMAGE"
+gunzip "$S/disk/sonic-vs.img.gz"
+if [[ $ARCH == arm64 ]]; then
+    CEOS=$(cat "$CFG/arm64/ceos.ref")
+    pkg=qemu-efi-aarch64_2026.05-2ubuntu3_all.deb
+    mkdir "$S/firmware"
+    curl -fsSL --retry 4 "https://archive.ubuntu.com/ubuntu/pool/main/e/edk2/$pkg" -o "$S/firmware/qemu-efi-aarch64.deb"
+    echo "$FIRMWARE_SHA256  $S/firmware/qemu-efi-aarch64.deb" | sha256sum -c -
+fi
+bash "$T0/pull-images.sh" "$CFG/$ARCH" "$S" "$CEOS" "$MGMT_IMAGE"
 unset GH_TOKEN
-rm -rf $S/sonic-mgmt
-mkdir -p $S/sonic-mgmt
+mkdir $S/sonic-mgmt
 curl -fsSL --retry 5 "https://codeload.github.com/canonical/sonic-mgmt/tar.gz/$(cat "$CFG/sonic-mgmt.ref")" | tar -xz -C $S/sonic-mgmt --strip-components=1
 openssl rand -hex 12 > $S/tb-pass
-python3 "$T0/configure_sonic_mgmt.py" $S/sonic-mgmt tb "$(cat $S/tb-pass)"
-rm -rf $S/testbed $S/config
+python3 -I "$T0/configure_sonic_mgmt.py" $S/sonic-mgmt tb "$(cat $S/tb-pass)" "$ARCH"
 cp -a "$T0/../testbed" "$CFG" $S/
-rm -f $S/issue-proxy
 if [ -s "$CFG/issue-states.json" ]; then
     cp "$CFG/issue-states.json" "$OUT/"
     gw=$(sudo lxc network get lxdbr0 ipv4.address | cut -d/ -f1)
-    setsid nohup python3 "$T0/issue_states.py" serve --states "$CFG/issue-states.json" --host "$gw" --port 8737 \
+    setsid nohup python3 -I "$T0/issue_states.py" serve --states "$CFG/issue-states.json" --host "$gw" --port 8737 \
         > "$OUT/issue-proxy.log" 2>&1 < /dev/null &
     echo "http://$gw:8737" > $S/issue-proxy
 fi
@@ -99,20 +109,23 @@ else
     # run_tests.sh silently drops files under its SKIP_FOLDERS.
     sudo docker run --rm -v $S/sonic-mgmt:/sm:ro -w /sm/.azure-pipelines/impacted_area_testing $MGMT_IMAGE \
         python3 get_test_scripts.py --features "" --location /sm/tests \
-        | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)["t0_checker"]))' \
+        | python3 -I -c 'import json, sys; print("\n".join(json.load(sys.stdin)["t0_checker"]))' \
         | grep -vE '^(ptftests|acstests|saitests|scripts|k8s|sai_qualify)/' > "$OUT/files.txt"
 fi
 progress "$(wc -l < "$OUT/files.txt") test files"
-sudo rm -rf $Q/pending $Q/claimed $Q/done $Q/finished $Q/results $Q/STOP
-mkdir -p $Q/pending $Q/finished
+mkdir $Q/{pending,claimed,done,finished,results}
+chmod 1777 $Q/{pending,claimed,done,finished,results}
 target=auto
 if [ "$SCOPE" = smoke ]; then target=1; fi
-python3 "$T0/make_chunks.py" "$OUT/files.txt" "$CFG/durations.json" $Q/pending $target 480 "$testbeds"
+python3 -I "$T0/make_chunks.py" "$OUT/files.txt" "$CFG/durations.json" $Q/pending $target 480 "$testbeds"
 
 enter testbeds
 for i in $(seq 1 "$testbeds"); do
-    sudo lxc delete -f tb$i >/dev/null 2>&1 || true
-    sudo lxc init ubuntu:26.04 tb$i --vm -s "$POOL" -c limits.cpu="$VCPU" -c limits.memory=18GiB -d root,size=140GiB
+    if [[ $ARCH == arm64 ]]; then
+        sudo lxc init ubuntu:26.04 tb$i -p default -p t0arm
+    else
+        sudo lxc init ubuntu:26.04 tb$i --vm -s "$POOL" -c limits.cpu="$VCPU" -c limits.memory=18GiB -d root,size=140GiB
+    fi
     sudo lxc config device add tb$i share disk source=$S path=$S readonly=true
     sudo lxc config device add tb$i queue disk source=$Q path=$Q
     sudo lxc start tb$i

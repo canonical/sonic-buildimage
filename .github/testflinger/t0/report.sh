@@ -2,27 +2,31 @@
 # Set the resolute-t0 commit status from <dir>/summary.json and add <dir>/report.md to the job summary; for a /test-t0
 # comment, also post the report on the PR, or update the earlier one. Fails unless the state is success.
 # usage: report.sh <dir>, with CTX from resolve.sh.
-set -uo pipefail
+set -euo pipefail
 dir=$1
 ref=$(jq -r .ref <<< "$CTX")
 pr=$(jq -r .pr <<< "$CTX")
+CONTEXT=$(jq -er .context <<< "$CTX")
 state=error
-desc="resolute-t0 did not finish (cancelled or timed out)"
+desc=$(jq -r .error <<< "$CTX")
+desc=${desc:-"$CONTEXT did not finish or returned an invalid result"}
 report=$desc
-if [ -f "$dir/summary.json" ]; then
+if [ -f "$dir/summary.json" ] && jq -e --argjson t "$CTX" --arg job "$TEST_RESULT" '
+    (.description | type == "string") and (.state == "failure" or .state == "error" or
+    (.state == "success" and $job == "success" and $t.error == "" and .meta.arch == $t.arch and
+     .meta.scope == $t.scope and .meta.artifact_id == $t.art))' "$dir/summary.json" >/dev/null; then
     state=$(jq -r .state "$dir/summary.json")
     desc=$(jq -r .description "$dir/summary.json")
+    report=$(cat "$dir/report.md" 2>/dev/null || echo "$desc")
 fi
-if [ -f "$dir/report.md" ]; then
-    report=$(cat "$dir/report.md")
-    printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
-fi
-gh api -X POST "repos/$REPO/statuses/$ref" -f state="$state" -f context=resolute-t0 \
+printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
+gh api -X POST "repos/$REPO/statuses/$ref" -f state="$state" -f context="$CONTEXT" \
     -f target_url="$RUN_URL" -f description="${desc:0:140}" >/dev/null
 if [ -n "$pr" ]; then
-    body="<!-- resolute-t0 -->"$'\n'"$report"$'\n\n'"[Workflow run]($RUN_URL)"
+    marker="<!-- $CONTEXT -->"
+    body="$marker"$'\n'"### $CONTEXT"$'\n'"$report"$'\n\n'"[Workflow run]($RUN_URL)"
     cid=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
-        --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- resolute-t0 -->"))) | .id' | tail -1)
+        | jq -r --arg marker "$marker" '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id' | tail -1)
     if [ -n "$cid" ]; then
         gh api -X PATCH "repos/$REPO/issues/comments/$cid" -f body="${body:0:65000}" >/dev/null
     else
