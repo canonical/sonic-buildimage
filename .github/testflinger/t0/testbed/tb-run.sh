@@ -71,7 +71,7 @@ systemctl restart openvswitch-switch
 ovs-vsctl show >/dev/null
 mkdir -p $H/sonic-vm/images $H/veos-vm/images
 if [ "$ARCH" = arm64 ]; then
-    dpkg-deb -x $S/firmware/qemu-efi-aarch64.deb /opt/aavmf
+    dpkg-deb -x $S/disk/qemu-efi-aarch64.deb /opt/aavmf
     echo 'security_driver = "none"' >> /etc/libvirt/qemu.conf
     systemctl restart libvirtd
     for kv in net.bridge.bridge-nf-call-arptables=0 net.bridge.bridge-nf-call-ip6tables=0 net.bridge.bridge-nf-call-iptables=0 \

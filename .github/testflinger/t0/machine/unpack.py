@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Stream just the expected disk from a verified build artifact."""
+"""Extract the expected disk and, on arm64, its pinned boot firmware."""
 import hashlib
 import json
-import os
 import re
 import sys
 import zipfile
@@ -24,8 +23,17 @@ with zipfile.ZipFile(archive) as z:
             raise ValueError('wrong arm64 disk revision')
         if target['event'] != 'pull_request' and meta['build_sha'] != target['sha']:
             raise ValueError('unexpected arm64 build SHA')
-        if meta['firmware_sha256'] != os.environ['FIRMWARE_SHA256']:
+        expected, _ = Path(config).with_name('firmware.ref').read_text().split()
+        if meta['firmware_sha256'] != expected:
             raise ValueError('unexpected AAVMF version')
+        firmware = 'qemu-efi-aarch64.deb'
+        if z.namelist().count(firmware) != 1 or z.getinfo(firmware).file_size > 8 * 1024**2:
+            raise ValueError('invalid arm64 firmware artifact')
+        deb = z.read(firmware)
+        if hashlib.sha256(deb).hexdigest() != expected:
+            raise ValueError('arm64 firmware checksum mismatch')
+        with Path(output).with_name(firmware).open('xb') as dest:
+            dest.write(deb)
     digest = hashlib.sha256()
     with z.open(name) as src, open(output, 'xb') as dest:
         for block in iter(lambda: src.read(1024 * 1024), b''):

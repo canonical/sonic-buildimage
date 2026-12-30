@@ -6,7 +6,6 @@ CFG=$T0/../config
 OUT=$HOME/t0-out S=/srv/share Q=/srv/queue
 ARCH=$(dpkg --print-architecture)
 export ARCH
-export FIRMWARE_SHA256=698c5b3ace315a6df97f8e3300e98f2f8692395f0051c373c2b863c8c83fb701
 CEOS=ghcr.io/canonical/sonic-ceos:4.32.5M-1
 MGMT_IMAGE=sonicdev-microsoft.azurecr.io:443/docker-sonic-mgmt:latest
 START=$(date +%s)
@@ -101,10 +100,6 @@ export IMAGE_SHA256
 gunzip "$S/disk/sonic-vs.img.gz"
 if [[ $ARCH == arm64 ]]; then
     CEOS=$(cat "$CFG/arm64/ceos.ref")
-    pkg=qemu-efi-aarch64_2026.05-2ubuntu3_all.deb
-    mkdir "$S/firmware"
-    curl -fsSL --retry 4 "https://archive.ubuntu.com/ubuntu/pool/main/e/edk2/$pkg" -o "$S/firmware/qemu-efi-aarch64.deb"
-    echo "$FIRMWARE_SHA256  $S/firmware/qemu-efi-aarch64.deb" | sha256sum -c -
 fi
 bash "$T0/pull-images.sh" "$CFG/$ARCH" "$S" "$CEOS" "$MGMT_IMAGE"
 unset GH_TOKEN

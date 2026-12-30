@@ -16,6 +16,9 @@ fi
 rm -rf pack
 mkdir pack
 cp -a "$T0/agent" "$T0/machine" "$T0/testbed" "$T0/config" pack/
+if [[ $arch == arm64 ]]; then
+    cp "$T0/../../arm64-vs/firmware.ref" pack/config/
+fi
 jq -c '{arch,sha,event}' <<< "$CTX" > pack/config/target.json
 find pack -name __pycache__ -type d -prune -exec rm -rf {} +
 
