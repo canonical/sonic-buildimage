@@ -12,6 +12,10 @@ on:
         description: Build ref (branch or tag)
         type: string
         default: 202605_resolute
+      arm64_disk:
+        description: Try building and booting the arm64 VS disk on KVM
+        type: boolean
+        default: false
   push:
     branches: [ci-workflow/*, 202605_resolute]
     tags: ["v*"]
@@ -32,9 +36,10 @@ jobs:
       contents: write # Required for softprops/action-gh-release to create/update releases
     steps:
       - name: Checkout merge/pr ref
+        id: source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.ref || github.ref }}
+          ref: ${{ github.event.inputs.ref }}
           fetch-depth: 0
           submodules: recursive
 
@@ -45,6 +50,18 @@ jobs:
           target: target/sonic-vs.img.gz
           artifact-name: sonic-vs-img
           logs-artifact: build-vs-failure-logs
+
+      - name: Record the actual VS revision for manual builds
+        if: github.event_name == 'workflow_dispatch'
+        run: git rev-parse HEAD > "$RUNNER_TEMP/vs-revision"
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: sonic-vs-revision-${{ steps.source.outputs.commit }}
+          path: ${{ runner.temp }}/vs-revision
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Setup tmate session on failure
         if: failure()
@@ -63,7 +80,7 @@ jobs:
       - name: Checkout merge/pr ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.ref || github.ref }}
+          ref: ${{ github.event.inputs.ref }}
 
       - name: Download sonic-vs image
         uses: actions/download-artifact@v4
@@ -165,11 +182,14 @@ jobs:
     timeout-minutes: 1440 # 24 hours
     permissions:
       contents: write
+    outputs:
+      build_sha: ${{ steps.source.outputs.commit }}
     steps:
       - name: Checkout merge/pr ref
+        id: source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.ref || github.ref }}
+          ref: ${{ github.event.inputs.ref }}
           fetch-depth: 0
           submodules: recursive
 
@@ -190,6 +210,54 @@ jobs:
         with:
           limit-access-to-actor: true
         timeout-minutes: 600
+
+  build-vs-arm64-img:
+    if: vars.RESOLUTE_ARM64_VS_KVM == 'true' || inputs.arm64_disk
+    needs: build-vs-arm64
+    runs-on: [self-hosted-linux-arm64-resolute-large]
+    timeout-minutes: 120
+    continue-on-error: true
+    permissions: {contents: read}
+    env:
+      BUILD_SHA: ${{ needs.build-vs-arm64.outputs.build_sha }}
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || needs.build-vs-arm64.outputs.build_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD_SHA }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/arm64-vs
+            rules
+      - name: Prepare arm64 KVM
+        run: |
+          if [[ $(uname -m) != aarch64 || ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo '::error::No arm64 KVM access; only the installer is available.'
+            exit 1
+          fi
+          echo "WORK=$(mktemp -d -p "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm qemu-utils fdisk mtools python3-pexpect
+      - uses: actions/download-artifact@v4
+        with:
+          name: sonic-vs-arm64-bin
+          path: ${{ env.WORK }}/installer
+      - name: Install and boot the arm64 VS disk
+        run: |
+          umask 077
+          mkdir "$WORK/onie" "$WORK/efi"
+          curl -fsSL --retry 5 -o "$WORK/onie/onie.iso" https://packages.trafficmanager.net/public/onie/onie-recovery-arm64-qemu_armv8a-r0.iso
+          read -r _ firmware_url < .github/arm64-vs/firmware.ref
+          curl -fsSL --retry 5 --proto '=https' -o "$WORK/efi/efi.deb" -- "$firmware_url"
+          VS_PASSWORD=$(awk '$1 == "DEFAULT_PASSWORD" {print $3}' rules/config) \
+            python3 -I .github/arm64-vs/build.py "$WORK" "$BUILD_SHA" "$SOURCE_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonic-vs-arm64-img
+          path: ${{ env.WORK }}/product
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
 
   build-broadcom:
     runs-on: [self-hosted, resolute, amd64, large]
