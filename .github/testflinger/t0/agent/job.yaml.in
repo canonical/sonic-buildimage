@@ -1,8 +1,9 @@
-job_queue: sonic-ci
+job_queue: ${QUEUE}
 global_timeout: 43200
 output_timeout: 7200
 tags:
   - sonic-buildimage-t0
+  - "arch:${ARCH}"
   - "sha:${SHA12}"
   - "gh-run:${GH_RUN}"
 provision_data:

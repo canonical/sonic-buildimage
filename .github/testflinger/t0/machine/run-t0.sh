@@ -4,6 +4,8 @@ set -euo pipefail
 T0=$(dirname "$(readlink -f "$0")")
 CFG=$T0/../config
 OUT=$HOME/t0-out S=/srv/share Q=/srv/queue
+ARCH=$(dpkg --print-architecture)
+export ARCH
 CEOS=ghcr.io/canonical/sonic-ceos:4.32.5M-1
 MGMT_IMAGE=sonicdev-microsoft.azurecr.io:443/docker-sonic-mgmt:latest
 START=$(date +%s)
@@ -11,6 +13,7 @@ DISPATCH_STOP=$((START + 37800))
 HARD_STOP=$((START + 41400))
 mkdir -p "$OUT"
 : > "$OUT/progress.log"
+: > "$OUT/files.txt"
 phase=start phase_start=$START phases="" testbeds=0 time_guard=false
 progress() { echo "$(date -u +%FT%TZ) $*" | tee -a "$OUT/progress.log"; }
 enter() {
@@ -22,6 +25,24 @@ enter() {
     phase=$1 phase_start=$now
     progress "phase $phase"
 }
+write_meta() {
+    local rc=$1 failed=$2 pin refs=()
+    for pin in "$CFG/$ARCH"/*.ref; do
+        if [[ -f $pin ]]; then
+            refs+=(--rawfile "$(basename "$pin" .ref)" "$pin")
+        fi
+    done
+    MACHINE=$(hostname) MGMT=$(cat "$CFG/sonic-mgmt.ref") RC=$rc PHASE=$failed \
+        PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard \
+        jq -Rs "${refs[@]}" '{
+            machine: env.MACHINE, arch: env.ARCH, testbeds: (env.TESTBEDS | tonumber),
+            tools: ($ARGS.named | map_values(trim)),
+            artifact_id: (env.ARTIFACT_ID // ""), image_sha256: (env.IMAGE_SHA256 // ""),
+            sonic_mgmt: env.MGMT, scope: (env.SCOPE // ""), files: [scan("\\S+")],
+            phases: ([env.PHASES | scan("\\S+") | split("=") | {(.[0]): (.[1] | tonumber)}] | add // {}),
+            time_guard: (env.TIME_GUARD == "true"), rc: (env.RC | tonumber), phase: env.PHASE
+        }' "$OUT/files.txt"
+}
 finish() {
     local rc=$? failed=$phase
     set +e
@@ -29,24 +50,26 @@ finish() {
     if [ -d $Q/results ]; then
         sudo tar -C $Q -cf - results | zstd -19 -T0 -q --force -o "$OUT/results.tar.zst"
     fi
-    RC=$rc PHASE=$failed PHASES="$phases" TESTBEDS=$testbeds TIME_GUARD=$time_guard MGMT=$(cat "$CFG/sonic-mgmt.ref") \
-        python3 - "$OUT/files.txt" "$OUT/run-meta.json" <<'EOF'
-import json, os, socket, sys
-from pathlib import Path
-files = Path(sys.argv[1]).read_text().split() if Path(sys.argv[1]).exists() else []
-Path(sys.argv[2]).write_text(json.dumps({
-    "machine": socket.gethostname(), "testbeds": int(os.environ["TESTBEDS"]),
-    "artifact_id": os.environ.get("ARTIFACT_ID", ""), "image_sha256": os.environ.get("IMAGE_SHA256", ""),
-    "sonic_mgmt": os.environ["MGMT"], "scope": os.environ.get("SCOPE", ""), "files": files,
-    "phases": {k: int(v) for k, v in (p.split("=") for p in os.environ["PHASES"].split())},
-    "time_guard": os.environ["TIME_GUARD"] == "true", "rc": int(os.environ["RC"]), "phase": os.environ["PHASE"]},
-    indent=1))
-EOF
+    if command -v jq >/dev/null && write_meta "$rc" "$failed" > "$OUT/run-meta.json.tmp"; then
+        mv "$OUT/run-meta.json.tmp" "$OUT/run-meta.json"
+    else
+        progress "could not write run-meta.json"
+    fi
     progress "exit $rc"
     echo "$rc" > "$OUT/EXIT"
 }
 trap finish EXIT
-progress "start scope=$SCOPE artifact=$REPO/$ARTIFACT_ID"
+if ! command -v jq >/dev/null; then
+    progress "installing jq on the test host"
+    sudo apt-get update -q
+    sudo apt-get install -y -q jq
+fi
+target_arch=$(jq -er '.arch' "$CFG/target.json")
+if [[ $target_arch != "$ARCH" ]]; then
+    progress "Architecture mismatch: requested $target_arch, host $ARCH"
+    exit 1
+fi
+progress "start arch=$ARCH scope=$SCOPE artifact=$REPO/$ARTIFACT_ID"
 
 enter host-setup
 bash "$T0/host-setup.sh" > "$OUT/host-setup.log" 2>&1
@@ -58,7 +81,7 @@ progress "testbeds=$testbeds vcpu=$VCPU pool=$POOL"
 
 enter payload
 # GH_TOKEN is the workflow job's own token, read-only for actions and packages; it dies with that job.
-zip=$S/sonic-vs-img.zip
+zip=$(mktemp -d)/sonic-vs-img.zip
 for _ in 1 2 3; do
     if ! url=$(curl -fsS -o /dev/null -w '%{redirect_url}' -H @<(printf 'Authorization: Bearer %s\n' "$GH_TOKEN") \
         "https://api.github.com/repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip"); then
@@ -69,25 +92,26 @@ for _ in 1 2 3; do
     sleep 30
 done
 echo "${ARTIFACT_DIGEST#sha256:}  $zip" | sha256sum -c -
-python3 -m zipfile -e "$zip" $S
+mkdir "$S/disk"
+IMAGE_SHA256=$(python3 -I "$T0/unpack.py" "$zip" "$S/disk/sonic-vs.img.gz" "$CFG/target.json")
 rm -f "$zip"
-IMAGE_SHA256=$(sha256sum $S/sonic-vs.img.gz | cut -d' ' -f1)
+rmdir "${zip%/*}"
 export IMAGE_SHA256
-gunzip -f $S/sonic-vs.img.gz
-bash "$T0/pull-images.sh" "$CFG/amd64" "$S" "$CEOS" "$MGMT_IMAGE"
+gunzip "$S/disk/sonic-vs.img.gz"
+if [[ $ARCH == arm64 ]]; then
+    CEOS=$(cat "$CFG/arm64/ceos.ref")
+fi
+bash "$T0/pull-images.sh" "$CFG/$ARCH" "$S" "$CEOS" "$MGMT_IMAGE"
 unset GH_TOKEN
-rm -rf $S/sonic-mgmt
-mkdir -p $S/sonic-mgmt
+mkdir $S/sonic-mgmt
 curl -fsSL --retry 5 "https://codeload.github.com/canonical/sonic-mgmt/tar.gz/$(cat "$CFG/sonic-mgmt.ref")" | tar -xz -C $S/sonic-mgmt --strip-components=1
 openssl rand -hex 12 > $S/tb-pass
-python3 "$T0/configure_sonic_mgmt.py" $S/sonic-mgmt tb "$(cat $S/tb-pass)"
-rm -rf $S/testbed $S/config
+python3 -I "$T0/configure_sonic_mgmt.py" $S/sonic-mgmt tb "$(cat $S/tb-pass)" "$ARCH"
 cp -a "$T0/../testbed" "$CFG" $S/
-rm -f $S/issue-proxy
 if [ -s "$CFG/issue-states.json" ]; then
     cp "$CFG/issue-states.json" "$OUT/"
     gw=$(sudo lxc network get lxdbr0 ipv4.address | cut -d/ -f1)
-    setsid nohup python3 "$T0/issue_states.py" serve --states "$CFG/issue-states.json" --host "$gw" --port 8737 \
+    setsid nohup python3 -I "$T0/issue_states.py" serve --states "$CFG/issue-states.json" --host "$gw" --port 8737 \
         > "$OUT/issue-proxy.log" 2>&1 < /dev/null &
     echo "http://$gw:8737" > $S/issue-proxy
 fi
@@ -99,20 +123,23 @@ else
     # run_tests.sh silently drops files under its SKIP_FOLDERS.
     sudo docker run --rm -v $S/sonic-mgmt:/sm:ro -w /sm/.azure-pipelines/impacted_area_testing $MGMT_IMAGE \
         python3 get_test_scripts.py --features "" --location /sm/tests \
-        | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin)["t0_checker"]))' \
+        | jq -er '.t0_checker[]' \
         | grep -vE '^(ptftests|acstests|saitests|scripts|k8s|sai_qualify)/' > "$OUT/files.txt"
 fi
 progress "$(wc -l < "$OUT/files.txt") test files"
-sudo rm -rf $Q/pending $Q/claimed $Q/done $Q/finished $Q/results $Q/STOP
-mkdir -p $Q/pending $Q/finished
+mkdir $Q/{pending,claimed,done,finished,results}
+chmod 1777 $Q/{pending,claimed,done,finished,results}
 target=auto
 if [ "$SCOPE" = smoke ]; then target=1; fi
-python3 "$T0/make_chunks.py" "$OUT/files.txt" "$CFG/durations.json" $Q/pending $target 480 "$testbeds"
+python3 -I "$T0/make_chunks.py" "$OUT/files.txt" "$CFG/durations.json" $Q/pending $target 480 "$testbeds"
 
 enter testbeds
 for i in $(seq 1 "$testbeds"); do
-    sudo lxc delete -f tb$i >/dev/null 2>&1 || true
-    sudo lxc init ubuntu:26.04 tb$i --vm -s "$POOL" -c limits.cpu="$VCPU" -c limits.memory=18GiB -d root,size=140GiB
+    if [[ $ARCH == arm64 ]]; then
+        sudo lxc init ubuntu:26.04 tb$i -p default -p t0arm
+    else
+        sudo lxc init ubuntu:26.04 tb$i --vm -s "$POOL" -c limits.cpu="$VCPU" -c limits.memory=18GiB -d root,size=140GiB
+    fi
     sudo lxc config device add tb$i share disk source=$S path=$S readonly=true
     sudo lxc config device add tb$i queue disk source=$Q path=$Q
     sudo lxc start tb$i

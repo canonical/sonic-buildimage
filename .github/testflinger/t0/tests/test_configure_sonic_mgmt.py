@@ -26,15 +26,14 @@ vm_host_1:
 PY = "ansible_python_interpreter: /usr/bin/python3"
 
 
-def test_set_creds_replaces_the_three_keys():
-    out = cfg.set_creds(CREDS, "tb", "s3cret")
-    assert "vm_host_user: tb\nvm_host_password: s3cret\nvm_host_become_password: s3cret\n" in out
-    assert "use_own_value" not in out and "csonic_image: docker-sonic-vs" in out
+def test_set_vars_replaces_only_requested_keys():
+    out = cfg.set_vars(CREDS, vm_host_user="tb")
+    assert out == CREDS.replace("vm_host_user: use_own_value", "vm_host_user: tb")
 
 
-def test_set_creds_fails_when_a_key_is_missing():
-    with pytest.raises(ValueError):
-        cfg.set_creds("vm_host_user: x\n", "tb", "p")
+def test_set_vars_fails_when_a_key_is_missing():
+    with pytest.raises(ValueError, match="vm_host_password"):
+        cfg.set_vars("vm_host_user: x\n", vm_host_user="tb", vm_host_password="p")
 
 
 def test_set_inventory_adds_interpreter_once_and_sets_the_server_user():
@@ -62,5 +61,8 @@ def test_main_edits_the_tree(tmp_path):
     (a / "host_vars" / "STR-ACS-VSERV-01.yml").write_text("internal_mgmt_port: True\n")
     cfg.main(str(tmp_path), "tb", "pw")
     assert (a / "password.txt").read_text() == "abc\n"
-    assert "vm_host_user: tb" in (a / "group_vars" / "vm_host" / "creds.yml").read_text()
+    for group in ("all", "vm_host"):
+        creds = (a / "group_vars" / group / "creds.yml").read_text()
+        assert "vm_host_user: tb\nvm_host_password: pw\nvm_host_become_password: pw\n" in creds
+        assert "use_own_value" not in creds and "csonic_image: docker-sonic-vs" in creds
     assert PY in (a / "host_vars" / "STR-ACS-VSERV-01.yml").read_text()

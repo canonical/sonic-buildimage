@@ -17,6 +17,11 @@ on:
         description: "resolute-build run id (empty: latest successful push build)"
         type: string
         default: ""
+      arch:
+        description: Test architecture
+        type: choice
+        options: [amd64, arm64, both]
+        default: amd64
       scope:
         description: Test list
         type: choice
@@ -42,34 +47,37 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
     outputs:
-      sha12: ${{ steps.r.outputs.sha12 }}
-      ctx: ${{ steps.r.outputs.ctx }}
+      amd64: ${{ steps.r.outputs.amd64 }}
+      arm64: ${{ steps.r.outputs.arm64 }}
     steps:
       - uses: actions/checkout@v4
-        with: {sparse-checkout: .github}
+        with: {sparse-checkout: .github, persist-credentials: false}
       - name: Pick the build to test and mark the commit pending
         id: r
+        env:
+          ARM64_T0: ${{ vars.RESOLUTE_T0_ARM64 }}
         run: bash "$T0/resolve.sh"
 
   t0:
     needs: resolve
-    if: needs.resolve.outputs.sha12 != ''
+    if: needs.resolve.outputs.amd64 != '' && fromJSON(needs.resolve.outputs.amd64).error == ''
     runs-on: [self-hosted-linux-amd64-noble-medium]
     timeout-minutes: 1440
     # The machine gets this job's token, so it may only read.
-    permissions: {actions: read, contents: read, packages: read}
+    permissions: &read-only {actions: read, contents: read, packages: read}
     concurrency:
-      group: resolute-t0-${{ needs.resolve.outputs.sha12 }}
+      group: ${{ fromJSON(needs.resolve.outputs.amd64).group }}
       cancel-in-progress: false
     env:
-      CTX: ${{ needs.resolve.outputs.ctx }}
-      ARTIFACT: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
-      SECRET: sonic-buildimage/t0-run-${{ github.run_id }}-${{ github.run_attempt }}
+      CTX: ${{ needs.resolve.outputs.amd64 }}
+      SECRET: sonic-buildimage/t0-amd64-run-${{ github.run_id }}-${{ github.run_attempt }}
       TESTFLINGER_CLIENT_ID: ${{ secrets.TESTFLINGER_CLIENT_ID }}
       TESTFLINGER_SECRET_KEY: ${{ secrets.TESTFLINGER_SECRET_KEY }}
-    steps:
+    outputs: &results
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps: &test-steps
       - uses: actions/checkout@v4
-        with: {sparse-checkout: .github}
+        with: {sparse-checkout: .github, persist-credentials: false}
       - name: Unit tests of the harness
         run: |
           sudo apt-get update -q
@@ -87,7 +95,7 @@ jobs:
       - name: Follow the test phase
         run: |
           testflinger poll --phase test "$JOB_ID" 2>/dev/null || true
-          until [[ "$(testflinger status "$JOB_ID")" =~ ^(complete|cancelled)$ ]]; do sleep 30; done
+          until [[ "$(testflinger status "$JOB_ID")" =~ ^(complete|completed|cancelled)$ ]]; do sleep 30; done
       - name: Cancel the Testflinger job if unfinished, and remove the token
         if: always()
         run: bash "$T0/cleanup.sh"
@@ -98,30 +106,64 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: python3 "$T0/verdict.py" judge --dir out --known known-failures.yaml --job-status "$JOB_STATUS"
+        run: python3 -I "$T0/verdict.py" judge --dir out --known known-failures.yaml --job-status "$JOB_STATUS"
       - name: Upload the results
+        id: upload
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ARTIFACT }}
+          name: ${{ fromJSON(env.CTX).group }}-${{ github.run_attempt }}
           path: out/upload/
           retention-days: 30
 
   report:
     needs: [resolve, t0]
-    if: always() && needs.resolve.outputs.sha12 != ''
+    if: always() && needs.resolve.outputs.amd64 != ''
     runs-on: ubuntu-latest
-    permissions: {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
-    steps:
+    permissions: &write-status {actions: read, contents: read, issues: write, pull-requests: write, statuses: write}
+    env:
+      CTX: ${{ needs.resolve.outputs.amd64 }}
+      RESULT_ID: ${{ needs.t0.outputs.artifact }}
+      TEST_RESULT: ${{ needs.t0.result }}
+    steps: &report-steps
       - uses: actions/checkout@v4
-        with: {sparse-checkout: .github}
+        with: {sparse-checkout: .github, persist-credentials: false}
       - name: Download the results
+        if: env.RESULT_ID != ''
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: resolute-t0-${{ needs.resolve.outputs.sha12 }}-${{ github.run_attempt }}
+          github-token: ${{ github.token }}
+          artifact-ids: ${{ env.RESULT_ID }}
+          merge-multiple: true
           path: out
       - name: Report
-        env:
-          CTX: ${{ needs.resolve.outputs.ctx }}
         run: bash "$T0/report.sh" out
+
+  t0-arm64:
+    needs: resolve
+    if: needs.resolve.outputs.arm64 != '' && fromJSON(needs.resolve.outputs.arm64).error == ''
+    runs-on: [self-hosted-linux-amd64-noble-medium]
+    timeout-minutes: 1440
+    permissions: *read-only
+    concurrency:
+      group: ${{ fromJSON(needs.resolve.outputs.arm64).group }}
+      cancel-in-progress: false
+    env:
+      CTX: ${{ needs.resolve.outputs.arm64 }}
+      SECRET: sonic-buildimage/t0-arm64-run-${{ github.run_id }}-${{ github.run_attempt }}
+      TESTFLINGER_CLIENT_ID: ${{ secrets.TESTFLINGER_CLIENT_ID }}
+      TESTFLINGER_SECRET_KEY: ${{ secrets.TESTFLINGER_SECRET_KEY }}
+    outputs: *results
+    steps: *test-steps
+
+  report-arm64:
+    needs: [resolve, t0-arm64]
+    if: always() && needs.resolve.outputs.arm64 != ''
+    runs-on: ubuntu-latest
+    permissions: *write-status
+    env:
+      CTX: ${{ needs.resolve.outputs.arm64 }}
+      RESULT_ID: ${{ needs.t0-arm64.outputs.artifact }}
+      TEST_RESULT: ${{ needs.t0-arm64.result }}
+    steps: *report-steps

@@ -20,6 +20,8 @@ save_image() {
     sudo docker save "$alias" > "$share/$name.tar"
 }
 
-save_image ceos ceosimage:4.32.5M-1
+ceos_alias=ceosimage:4.32.5M-1
+if [[ ${pins##*/} == arm64 ]]; then ceos_alias=ceosimage:4.34.9.2M-1; fi
+save_image ceos "$ceos_alias"
 save_image docker-sonic-mgmt "$mgmt"
 save_image docker-ptf sonicdev-microsoft.azurecr.io:443/docker-ptf:202605

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Judge a resolute t0 run against known-failures.yaml.
 
-  verdict.py rerun-files --chunk-dir DIR --known FILE
+  verdict.py rerun-files --chunk-dir DIR --known FILE [--arch {amd64,arm64}]
   verdict.py report --results DIR --known FILE --out-json F --out-md F --out-durations F [--meta F] [--infra REASON]
   verdict.py judge --dir DIR --known FILE --job-status STATUS
 
@@ -18,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+ARCHES = ("amd64", "arm64")
 SKIP_XML = {"pretest.xml", "posttest.xml"}
 CHUNK_DIR = re.compile(r"^(\d{3})(\.retry)?(\.rerun)?$")
 SYSLOG_LINE = re.compile(r"\d{4} \w{3} +\d+ [\d:.]+ (\S+ [A-Z]+ [^\\\n'\"]*)")
@@ -37,15 +38,24 @@ def id_pattern(text):
 
 
 class Known:
-    def __init__(self, path):
+    def __init__(self, path, arch=None):
+        def applies(entry):
+            if "arch" not in entry:
+                return True
+            if entry["arch"] not in ARCHES:
+                raise ValueError("invalid known-failures arch: %r" % (entry["arch"],))
+            return entry["arch"] == arch
+
         data = yaml.safe_load(Path(path).read_text()) or {}
         self.entries = []
         for entry in data.get("known") or []:
             if entry.get("kind") not in ("fail", "error", "flaky") or not entry.get("id") or not entry.get("reason"):
                 raise ValueError("bad known-failures entry: %r" % (entry,))
+            if not applies(entry):
+                continue
             self.entries.append(dict(entry, _re=id_pattern(entry["id"]),
                                      _file=id_pattern(entry["id"].split("::")[0])))
-        self.noise = [re.compile(n["pattern"]) for n in data.get("loganalyzer_noise") or []]
+        self.noise = [re.compile(n["pattern"]) for n in data.get("loganalyzer_noise") or [] if applies(n)]
 
     def covers(self, cid, case):
         want = "fail" if case.outcome == "failed" else "error"
@@ -259,12 +269,12 @@ def describe(outcome, new, not_run, infra, totals):
 
 
 def public(entry):
-    return {k: entry[k] for k in ("id", "kind", "reason")}
+    return {k: entry[k] for k in ("id", "kind", "reason", "arch") if k in entry}
 
 
 def cmd_report(args):
-    known = Known(args.known)
     meta = json.loads(Path(args.meta).read_text()) if args.meta and Path(args.meta).exists() else None
+    known = Known(args.known, (meta or {}).get("arch"))
     infra = args.infra
     if not infra and meta is None:
         infra = "no run-meta.json came back"
@@ -320,7 +330,7 @@ def cmd_judge(args):
 
 
 def cmd_rerun_files(args):
-    known = Known(args.known)
+    known = Known(args.known, args.arch)
     for test_file, cases in sorted(parse_dir(Path(args.chunk_dir), known.noise).items()):
         if any(c.outcome in BAD and not known.covers(cid, c) for cid, c in cases.items()):
             print(test_file)
@@ -332,6 +342,7 @@ def main(argv=None):
     rerun = sub.add_parser("rerun-files")
     rerun.add_argument("--chunk-dir", required=True)
     rerun.add_argument("--known", required=True)
+    rerun.add_argument("--arch", choices=ARCHES)
     rep = sub.add_parser("report")
     for opt in ("--results", "--known", "--out-json", "--out-md", "--out-durations"):
         rep.add_argument(opt, required=True)
