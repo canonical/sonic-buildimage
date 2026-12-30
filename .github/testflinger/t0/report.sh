@@ -6,10 +6,10 @@ set -euo pipefail
 dir=$1
 ref=$(jq -r .ref <<< "$CTX")
 pr=$(jq -r .pr <<< "$CTX")
-CONTEXT=$(jq -er .context <<< "$CTX")
+STATUS_CONTEXT=$(jq -er .context <<< "$CTX")
 state=error
 desc=$(jq -r .error <<< "$CTX")
-desc=${desc:-"$CONTEXT did not finish or returned an invalid result"}
+desc=${desc:-"$STATUS_CONTEXT did not finish or returned an invalid result"}
 report=$desc
 if [ -f "$dir/summary.json" ] && jq -e --argjson t "$CTX" --arg job "$TEST_RESULT" '
     (.description | type == "string") and (.state == "failure" or .state == "error" or
@@ -20,11 +20,11 @@ if [ -f "$dir/summary.json" ] && jq -e --argjson t "$CTX" --arg job "$TEST_RESUL
     report=$(cat "$dir/report.md" 2>/dev/null || echo "$desc")
 fi
 printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
-gh api -X POST "repos/$REPO/statuses/$ref" -f state="$state" -f context="$CONTEXT" \
+gh api -X POST "repos/$REPO/statuses/$ref" -f state="$state" -f context="$STATUS_CONTEXT" \
     -f target_url="$RUN_URL" -f description="${desc:0:140}" >/dev/null
 if [ -n "$pr" ]; then
-    marker="<!-- $CONTEXT -->"
-    body="$marker"$'\n'"### $CONTEXT"$'\n'"$report"$'\n\n'"[Workflow run]($RUN_URL)"
+    marker="<!-- $STATUS_CONTEXT -->"
+    body="$marker"$'\n'"### $STATUS_CONTEXT"$'\n'"$report"$'\n\n'"[Workflow run]($RUN_URL)"
     cid=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
         | jq -r --arg marker "$marker" '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id' | tail -1)
     if [ -n "$cid" ]; then

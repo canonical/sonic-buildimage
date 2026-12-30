@@ -127,10 +127,10 @@ check_pins() {
 
 arches=${arch/both/amd64 arm64}
 for arch in $arches; do
-    context=resolute-t0 image=sonic-vs-img
+    status_context=resolute-t0 image=sonic-vs-img
     pins=(docker-sonic-mgmt docker-ptf)
     if [[ $arch == arm64 ]]; then
-        context+=-arm64 image=sonic-vs-arm64-img
+        status_context+=-arm64 image=sonic-vs-arm64-img
         pins+=(ceos)
     fi
     error= art= art_digest=
@@ -141,12 +141,12 @@ for arch in $arches; do
         error="Build $run_id needs exactly one unexpired $image artifact"
     elif [[ ! $art =~ ^[0-9]+$ || ! $art_digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
         error="Build $run_id has an invalid $image artifact ID or digest"
-    elif ! gh api -X POST "repos/$REPO/statuses/$ref" -f state=pending -f context="$context" \
+    elif ! gh api -X POST "repos/$REPO/statuses/$ref" -f state=pending -f context="$status_context" \
         -f target_url="$RUN_URL" -f description="t0 ($arch, $scope) on Testflinger: running" >/dev/null; then
-        error="Could not mark $context pending"
+        error="Could not mark $status_context pending"
     fi
     ctx=$(jq -cn --arg run_id "$run_id" --arg sha "$sha" --arg sha12 "${sha:0:12}" --arg ref "$ref" --arg scope "$scope" \
-        --arg arch "$arch" --arg context "$context" --arg group "$context-${sha:0:12}" --arg event "$event_name" \
+        --arg arch "$arch" --arg context "$status_context" --arg group "$status_context-${sha:0:12}" --arg event "$event_name" \
         --arg pr "$pr" --arg error "$error" --arg art "$art" --arg art_digest "$art_digest" '$ARGS.named')
     echo "$arch=$ctx" >> "$GITHUB_OUTPUT"
 done

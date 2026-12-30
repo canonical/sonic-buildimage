@@ -23,17 +23,20 @@ trap finish EXIT
 export DEBIAN_FRONTEND=noninteractive
 if [[ $ARCH == arm64 ]]; then
     pkgs=(qemu-system-arm libvirt-clients ifupdown vlan acl python3-libvirt python3-lxml iproute2)
-else
+elif [[ $ARCH == amd64 ]]; then
     pkgs=(qemu-system-x86)
     # The LXD VM image keeps a 70G root partition on the 140G disk.
     growpart /dev/sda 1 || true
     resize2fs /dev/sda1 || true
-fi
-if [[ $ARCH == amd64 ]] && ! grep -q /swapfile /proc/swaps; then
-    fallocate -l 8G /swapfile
-    chmod 600 /swapfile
-    mkswap /swapfile >/dev/null
-    swapon /swapfile
+    if ! grep -q /swapfile /proc/swaps; then
+        fallocate -l 8G /swapfile
+        chmod 600 /swapfile
+        mkswap /swapfile >/dev/null
+        swapon /swapfile
+    fi
+else
+    echo "unsupported testbed architecture: $ARCH" >&2
+    exit 1
 fi
 if ! id $U >/dev/null 2>&1; then
     useradd -m -s /bin/bash $U
