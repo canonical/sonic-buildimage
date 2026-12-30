@@ -124,6 +124,13 @@ def test_known_covers_by_kind(tmp_path):
     assert known.covers("a.py::flaky_one", verdict.Case("error"))
 
 
+@pytest.mark.parametrize("arch", ["both", "armhf", "", None, ["amd64"]])
+def test_known_rejects_invalid_arch(tmp_path, arch):
+    entry = {"id": "a.py::x", "kind": "fail", "reason": "r", "arch": arch}
+    with pytest.raises(ValueError, match="arch"):
+        verdict.Known(known_file(tmp_path, [entry]), "amd64")
+
+
 def test_load_results_prefers_the_last_attempt(tmp_path):
     junit(tmp_path / "r" / "tb1" / "000" / "a.xml", [("tests.a", "x", fail("first")), ("tests.a", "y", "")])
     junit(tmp_path / "r" / "tb1" / "000.rerun" / "a.xml", [("tests.a", "x", "")])
@@ -252,6 +259,40 @@ def judge(d, known, status="success"):
     subprocess.run([sys.executable, str(SCRIPT), "judge", "--dir", str(d), "--known", str(known), "--job-status", status],
                    check=True)
     return json.loads((d / "upload" / "summary.json").read_text())
+
+
+@pytest.mark.parametrize("arch", ["amd64", "arm64", None])
+def test_rerun_and_judge_use_the_same_arch(tmp_path, arch):
+    chunk = tmp_path / "results" / "tb1" / "000"
+    junit(chunk / "a.xml", [("tests.a", "x", fail("bug")), ("tests.a", "fixed", "")])
+    junit(chunk / "b.xml", [("tests.b", "y", err("setup"))])
+    junit(chunk / "c.xml", [("tests.c", "z", fail("shared"))])
+    known = known_file(tmp_path, [
+        {"id": "a.py::x", "kind": "fail", "reason": "bug", "arch": "arm64"},
+        {"id": "a.py::fixed", "kind": "fail", "reason": "fixed", "arch": "arm64"},
+        {"id": "a.py::gone", "kind": "fail", "reason": "gone", "arch": "arm64"},
+        {"id": "b.py::*", "kind": "flaky", "reason": "setup", "arch": "amd64"},
+        {"id": "c.py::z", "kind": "fail", "reason": "shared"}])
+    args = ["--arch", arch] if arch else []
+    rerun = subprocess.check_output([sys.executable, str(SCRIPT), "rerun-files", "--chunk-dir", str(chunk),
+                                     "--known", str(known), *args], text=True)
+    meta = tmp_path / "upload" / "artifacts" / "run-meta.json"
+    meta.parent.mkdir(parents=True)
+    meta.write_text(json.dumps({"arch": arch} if arch else {"rc": 0}))
+    (tmp_path / "tf-results.json").write_text(json.dumps({"provision_status": 0}))
+    summary = judge(tmp_path, known)
+    new = {"amd64": ["a.py::x"], "arm64": ["b.py::y"], None: ["a.py::x", "b.py::y"]}[arch]
+    assert rerun.splitlines() == [cid.split("::")[0] for cid in new]
+    assert [case["id"] for case in summary["new"]] == new
+    assert [entry["id"] for entry in summary["now_passing"]] == (["a.py::fixed"] if arch == "arm64" else [])
+    assert [entry["id"] for entry in summary["stale"]] == (["a.py::gone"] if arch == "arm64" else [])
+
+
+def test_loganalyzer_noise_scoped_to_one_arch(tmp_path):
+    path = tmp_path / "known.yaml"
+    path.write_text(yaml.safe_dump({"loganalyzer_noise": [{"pattern": NOISE, "arch": "arm64"}]}))
+    assert verdict.Known(path, "arm64").noise == [re.compile(NOISE)]
+    assert not verdict.Known(path, "amd64").noise
 
 
 def test_judge_reads_the_fetched_layout(tmp_path):

@@ -136,7 +136,8 @@ while [ ! -e $Q/STOP ]; do
     start=$(date +%s)
     run_files "$current" "${files[@]}"
     echo "$start $(date +%s)" > "$R/$current.time"
-    mapfile -t rerun < <(python3 "$HERE/verdict.py" rerun-files --chunk-dir "$R/$current" --known "$HERE/../config/known-failures.yaml")
+    mapfile -t rerun < <(python3 "$HERE/verdict.py" rerun-files --arch "$ARCH" --chunk-dir "$R/$current" \
+        --known "$HERE/../config/known-failures.yaml")
     if [ "${#rerun[@]}" -gt 0 ]; then
         mgmt "$tbcli deploy-mg $TB veos_vtb password.txt" > "$R/$current.deploy-mg.log" 2>&1 || true
         run_files "$current.rerun" "${rerun[@]}"
