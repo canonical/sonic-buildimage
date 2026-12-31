@@ -1,0 +1,270 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 678" width="1080" height="678">
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #191919; }
+  .title { font-size: 16px; font-weight: 600; }
+  .subtitle { font-size: 12px; fill: #666666; }
+  .panel-title { font-size: 13px; font-weight: 600; }
+  .axis-label { font-size: 11px; fill: #666666; }
+  .tick { font-size: 11px; fill: #666666; font-variant-numeric: tabular-nums; }
+  .val-label { font-size: 11px; font-weight: 600; fill: #191919; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 11.5px; fill: #191919; }
+  .note { font-size: 10.5px; fill: #666666; }
+  .port-num { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi-label { font-size: 11px; fill: #666666; }
+  .kpi-val { font-size: 22px; font-weight: 600; fill: #191919; }
+  .kpi-sub { font-size: 10px; fill: #666666; }
+</style>
+<rect x="0" y="0" width="1080" height="678" fill="#ffffff" rx="6"/>
+<text x="28" y="34" class="title">50-Port IPv4 L3 Snake Topology: 25 Isolated VRFs, 50 /31 RIFs &amp; Alternating Router MACs</text>
+<text x="28" y="54" class="subtitle">Identical 24× 1G RJ45 + 2× 10G DAC cabling to L2 snake, overlaid with 25 Prestera AC5X hardware IPv4 L3 hops (TTL 64 → 39)</text>
+<rect x="28" y="69" width="12" height="10" rx="2" fill="#257de0" stroke="#1757ac" stroke-width="1"/>
+<text x="45" y="78" class="legend">RIF MAC :d7 (Eth51, odd 1G, Eth50)</text>
+<rect x="267.0" y="69" width="12" height="10" rx="2" fill="#f47230" stroke="#c85218" stroke-width="1"/>
+<text x="284.0" y="78" class="legend">RIF MAC :d8 (even 1G)</text>
+<rect x="428.0" y="69" width="12" height="10" rx="2" fill="#efefef" stroke="#cccccc" stroke-width="1"/>
+<text x="445.0" y="78" class="legend">Unused (Eth49, 52)</text>
+<line x1="571.0" y1="74" x2="589.0" y2="74" stroke="#257de0" stroke-width="2.2" stroke-linecap="round"/>
+<text x="594.0" y="78" class="legend">1G RJ45 loop</text>
+<line x1="684.0" y1="74" x2="702.0" y2="74" stroke="#f47230" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/>
+<text x="707.0" y="78" class="legend">ASIC VRF L3 hop</text>
+<line x1="815.0" y1="74" x2="833.0" y2="74" stroke="#00b894" stroke-width="3" stroke-linecap="round"/>
+<text x="838.0" y="78" class="legend">10G DAC (CW / CCW)</text>
+<rect x="24" y="94" width="1032" height="336" rx="8" fill="#f9f9f9" stroke="#e0e0e0" stroke-width="1"/>
+<text x="42" y="118" class="panel-title">A. Full 50-Port Front-Panel Chain (48× 1G RJ45 + 2× 10G SFP28, 25 VRFs VrfSn00–VrfSn24)</text>
+<rect x="42" y="130" width="592" height="60" rx="6" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<text x="54" y="148" class="legend" font-weight="600">Bidirectional Hardware IPv4 Routes (0 VLAN Members in ASIC_DB)</text>
+<text x="54" y="165" class="note">CW (198.19.1.0/24): sfp1 → Eth51 → [VrfSn00] → Eth1⇄2 → … → Eth48 → [VrfSn24] → Eth50 → sfp4</text>
+<text x="54" y="181" class="note">CCW (198.19.0.0/24): exact reverse  ·  ASIC_DB: 26 VRs · 51 RIFs · 50 Neighs · 50 IPv4 Routes</text>
+<rect x="650" y="130" width="386" height="60" rx="6" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<text x="662" y="148" class="legend" font-weight="600">Novarq Tactical 1000 v3 (LAN9696 AFI Generator)</text>
+<text x="662" y="164" class="note">Standalone 10G · 999 Mbps/dir L1 · HW MAC RX sink (0 UC CPU)</text>
+<rect x="874" y="171" width="68" height="15" rx="3" fill="#00b894"/>
+<text x="908" y="182" text-anchor="middle" class="port-num" style="fill:#ffffff">sfp1 (CW)</text>
+<rect x="956" y="171" width="68" height="15" rx="3" fill="#00b894"/>
+<text x="990" y="182" text-anchor="middle" class="port-num" style="fill:#ffffff">sfp4 (CCW)</text>
+<rect x="42" y="242" width="994" height="152" rx="6" fill="#ffffff" stroke="#c2c2c2" stroke-width="1.2"/>
+<text x="54" y="259" class="note" font-weight="600">Asterfusion CX204Y-48GT-M-S (Prestera AC5X · SONiC Ubuntu 26.04 Rock · MTU 9216)</text>
+<path d="M 74.0 340.0 C 82.0 326.0, 87.8 319.0, 95.8 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 107.8 340.0 C 115.8 326.0, 121.6 319.0, 129.6 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 141.6 340.0 C 149.6 326.0, 155.4 319.0, 163.4 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 175.4 340.0 C 183.4 326.0, 189.2 319.0, 197.2 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 209.2 340.0 C 217.2 326.0, 223.0 319.0, 231.0 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 243.0 340.0 C 251.0 326.0, 256.8 319.0, 264.8 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 276.8 340.0 C 284.8 326.0, 290.6 319.0, 298.6 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 310.6 340.0 C 318.6 326.0, 324.4 319.0, 332.4 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 344.4 340.0 C 352.4 326.0, 358.2 319.0, 366.2 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 378.2 340.0 C 386.2 326.0, 392.0 319.0, 400.0 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 412.0 340.0 C 420.0 326.0, 425.8 319.0, 433.8 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 445.8 340.0 C 453.8 326.0, 459.6 319.0, 467.6 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 479.6 340.0 C 487.6 326.0, 493.4 319.0, 501.4 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 513.4 340.0 C 521.4 326.0, 527.2 319.0, 535.2 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 547.2 340.0 C 555.2 326.0, 561.0 319.0, 569.0 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 581.0 340.0 C 589.0 326.0, 594.8 319.0, 602.8 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 614.8 340.0 C 622.8 326.0, 628.6 319.0, 636.6 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 648.6 340.0 C 656.6 326.0, 662.4 319.0, 670.4 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 682.4 340.0 C 690.4 326.0, 696.2 319.0, 704.2 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 716.2 340.0 C 724.2 326.0, 730.0 319.0, 738.0 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 750.0 340.0 C 758.0 326.0, 763.8 319.0, 771.8 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 783.8 340.0 C 791.8 326.0, 797.6 319.0, 805.6 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<path d="M 817.6 340.0 C 825.6 326.0, 831.4 319.0, 839.4 305.0" fill="none" stroke="#f47230" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+<line x1="64.0" y1="305.0" x2="64.0" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="97.8" y1="305.0" x2="97.8" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="131.6" y1="305.0" x2="131.6" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="165.4" y1="305.0" x2="165.4" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="199.2" y1="305.0" x2="199.2" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="233.0" y1="305.0" x2="233.0" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="266.8" y1="305.0" x2="266.8" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="300.6" y1="305.0" x2="300.6" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="334.4" y1="305.0" x2="334.4" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="368.2" y1="305.0" x2="368.2" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="402.0" y1="305.0" x2="402.0" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="435.8" y1="305.0" x2="435.8" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="469.6" y1="305.0" x2="469.6" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="503.4" y1="305.0" x2="503.4" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="537.2" y1="305.0" x2="537.2" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="571.0" y1="305.0" x2="571.0" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="604.8" y1="305.0" x2="604.8" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="638.6" y1="305.0" x2="638.6" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="672.4" y1="305.0" x2="672.4" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="706.2" y1="305.0" x2="706.2" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="740.0" y1="305.0" x2="740.0" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="773.8" y1="305.0" x2="773.8" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="807.6" y1="305.0" x2="807.6" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<line x1="841.4" y1="305.0" x2="841.4" y2="340.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<rect x="56.0" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="68.0" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">1</text>
+<rect x="56.0" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="68.0" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">2</text>
+<rect x="89.8" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="101.8" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">3</text>
+<rect x="89.8" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="101.8" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">4</text>
+<rect x="123.6" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="135.6" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">5</text>
+<rect x="123.6" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="135.6" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">6</text>
+<rect x="157.4" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="169.4" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">7</text>
+<rect x="157.4" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="169.4" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">8</text>
+<rect x="191.2" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="203.2" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">9</text>
+<rect x="191.2" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="203.2" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">10</text>
+<rect x="225.0" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="237.0" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">11</text>
+<rect x="225.0" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="237.0" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">12</text>
+<rect x="258.8" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="270.8" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">13</text>
+<rect x="258.8" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="270.8" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">14</text>
+<rect x="292.6" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="304.6" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">15</text>
+<rect x="292.6" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="304.6" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">16</text>
+<rect x="326.4" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="338.4" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">17</text>
+<rect x="326.4" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="338.4" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">18</text>
+<rect x="360.2" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="372.2" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">19</text>
+<rect x="360.2" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="372.2" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">20</text>
+<rect x="394.0" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="406.0" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">21</text>
+<rect x="394.0" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="406.0" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">22</text>
+<rect x="427.8" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="439.8" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">23</text>
+<rect x="427.8" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="439.8" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">24</text>
+<rect x="461.6" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="473.6" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">25</text>
+<rect x="461.6" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="473.6" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">26</text>
+<rect x="495.4" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="507.4" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">27</text>
+<rect x="495.4" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="507.4" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">28</text>
+<rect x="529.2" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="541.2" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">29</text>
+<rect x="529.2" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="541.2" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">30</text>
+<rect x="563.0" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="575.0" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">31</text>
+<rect x="563.0" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="575.0" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">32</text>
+<rect x="596.8" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="608.8" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">33</text>
+<rect x="596.8" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="608.8" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">34</text>
+<rect x="630.6" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="642.6" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">35</text>
+<rect x="630.6" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="642.6" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">36</text>
+<rect x="664.4" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="676.4" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">37</text>
+<rect x="664.4" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="676.4" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">38</text>
+<rect x="698.2" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="710.2" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">39</text>
+<rect x="698.2" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="710.2" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">40</text>
+<rect x="732.0" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="744.0" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">41</text>
+<rect x="732.0" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="744.0" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">42</text>
+<rect x="765.8" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="777.8" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">43</text>
+<rect x="765.8" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="777.8" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">44</text>
+<rect x="799.6" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="811.6" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">45</text>
+<rect x="799.6" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="811.6" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">46</text>
+<rect x="833.4" y="286" width="24" height="19" rx="3" fill="#257de0"/>
+<text x="845.4" y="299" text-anchor="middle" class="port-num" style="fill:#ffffff">47</text>
+<rect x="833.4" y="340" width="24" height="19" rx="3" fill="#f47230"/>
+<text x="845.4" y="353" text-anchor="middle" class="port-num" style="fill:#ffffff">48</text>
+<line x1="874" y1="266" x2="874" y2="380" stroke="#e7e7e7" stroke-width="1"/>
+<text x="911" y="259" text-anchor="middle" class="note" font-weight="600">SFP28 (10G)</text>
+<path d="M 959.0 284.0 L 959.0 272.0 L 68.0 272.0 L 68.0 286.0" fill="none" stroke="#f47230" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="436" y="264" width="126" height="15" rx="3" fill="#ffffff"/>
+<text x="499" y="275" text-anchor="middle" class="note">VrfSn00: Eth51 ↔ Eth1</text>
+<path d="M 845.4 359.0 L 845.4 372.0 L 911.0 372.0 L 911.0 360.0" fill="none" stroke="#f47230" stroke-width="1.8" stroke-dasharray="4 3"/>
+<text x="878.2" y="386" text-anchor="middle" class="note">VrfSn24</text>
+<rect x="888" y="284" width="46" height="22" rx="3" fill="#efefef" stroke="#cccccc" stroke-width="1"/>
+<text x="911.0" y="298" text-anchor="middle" class="port-num" style="fill:#8c8c8c">Eth49</text>
+<rect x="946" y="284" width="46" height="22" rx="3" fill="#257de0"/>
+<text x="969.0" y="298" text-anchor="middle" class="port-num" style="fill:#ffffff">Eth51</text>
+<rect x="888" y="338" width="46" height="22" rx="3" fill="#257de0"/>
+<text x="911.0" y="352" text-anchor="middle" class="port-num" style="fill:#ffffff">Eth50</text>
+<rect x="946" y="338" width="46" height="22" rx="3" fill="#efefef" stroke="#cccccc" stroke-width="1"/>
+<text x="969.0" y="352" text-anchor="middle" class="port-num" style="fill:#8c8c8c">Eth52</text>
+<path d="M 908.0 186.0 L 908.0 214.0 L 977.0 214.0 L 977.0 284.0" fill="none" stroke="#00b894" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="898.0" y="218.0" text-anchor="end" class="note">10G DAC: sfp1 ↔ Eth51</text>
+<path d="M 990.0 186.0 L 990.0 231.0 L 1020.0 231.0 L 1020.0 322.0 L 911.0 322.0 L 911.0 338.0" fill="none" stroke="#00b894" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="898.0" y="235.0" text-anchor="end" class="note">10G DAC: sfp4 ↔ Eth50</text>
+<path d="M 191.2 400 L 191.2 405 L 316.6 405 L 316.6 400" fill="none" stroke="#c2c2c2" stroke-width="1.2"/>
+<text x="253.9" y="418" text-anchor="middle" class="note">88E1780 cascade (Eth9–16)</text>
+<path d="M 732.0 400 L 732.0 405 L 857.4 405 L 857.4 400" fill="none" stroke="#c2c2c2" stroke-width="1.2"/>
+<text x="794.7" y="418" text-anchor="middle" class="note">88E1780 cascade (Eth41–48)</text>
+<text x="519.1" y="418" text-anchor="middle" class="note">VrfSn01–23: even (:d8) ↔ next odd (:d7)</text>
+<rect x="24" y="446" width="1032" height="204" rx="8" fill="#f9f9f9" stroke="#e0e0e0" stroke-width="1"/>
+<text x="42" y="470" class="panel-title">B. Per-Hop IPv4 Routing Walk &amp; Alternating RIF MAC Mechanism (CW Direction; CCW Is Exact Mirror)</text>
+<rect x="42" y="490" width="134" height="82" rx="6" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<rect x="42" y="490" width="134" height="5" rx="2" fill="#00b894"/>
+<text x="109.0" y="513" text-anchor="middle" class="legend" font-weight="600">Novarq sfp1</text>
+<text x="109.0" y="530" text-anchor="middle" class="note">TX CW · 999 Mbps</text>
+<text x="109.0" y="545" text-anchor="middle" class="note">198.19.0.1 → 1.1</text>
+<text x="109.0" y="560" text-anchor="middle" class="note">SMAC 02:aa:…:01</text>
+<rect x="256" y="490" width="152" height="82" rx="6" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<rect x="256" y="490" width="152" height="5" rx="2" fill="#257de0"/>
+<text x="332.0" y="513" text-anchor="middle" class="legend" font-weight="600">VrfSn00 (Hop 1)</text>
+<text x="332.0" y="530" text-anchor="middle" class="note">Eth51 :d7 → Eth1 :d7</text>
+<text x="332.0" y="545" text-anchor="middle" class="note">LPM 198.19.1.0/24</text>
+<text x="332.0" y="560" text-anchor="middle" class="note">NH 198.18.0.2 → :d8</text>
+<rect x="492" y="490" width="152" height="82" rx="6" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<rect x="492" y="490" width="152" height="5" rx="2" fill="#f47230"/>
+<text x="568.0" y="513" text-anchor="middle" class="legend" font-weight="600">VrfSn01 (Hop 2)</text>
+<text x="568.0" y="530" text-anchor="middle" class="note">Eth2 :d8 → Eth3 :d7</text>
+<text x="568.0" y="545" text-anchor="middle" class="note">SMAC :d7 ≠ DMAC :d8</text>
+<text x="568.0" y="560" text-anchor="middle" class="note">NH 198.18.0.4 → :d8</text>
+<rect x="726" y="490" width="148" height="82" rx="6" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<rect x="726" y="490" width="148" height="5" rx="2" fill="#257de0"/>
+<text x="800.0" y="513" text-anchor="middle" class="legend" font-weight="600">VrfSn24 (Hop 25)</text>
+<text x="800.0" y="530" text-anchor="middle" class="note">Eth48 :d8 → Eth50 :d7</text>
+<text x="800.0" y="545" text-anchor="middle" class="note">After VrfSn02–23</text>
+<text x="800.0" y="560" text-anchor="middle" class="note">NH 198.18.0.51 → 02:bb</text>
+<rect x="950" y="490" width="88" height="82" rx="6" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<rect x="950" y="490" width="88" height="5" rx="2" fill="#00b894"/>
+<text x="994.0" y="513" text-anchor="middle" class="legend" font-weight="600">Novarq sfp4</text>
+<text x="994.0" y="530" text-anchor="middle" class="note">HW MAC RX</text>
+<text x="994.0" y="545" text-anchor="middle" class="note">0 UC CPU</text>
+<text x="994.0" y="560" text-anchor="middle" class="note">TTL 39 ✓</text>
+<line x1="180" y1="531.0" x2="248" y2="531.0" stroke="#00b894" stroke-width="2" stroke-linecap="round"/>
+<polygon points="254,531.0 246,526.5 246,535.5" fill="#00b894"/>
+<text x="216.0" y="512.0" text-anchor="middle" class="note" font-weight="600">10G DAC</text>
+<text x="216.0" y="524.0" text-anchor="middle" class="note">DMAC :d7</text>
+<text x="216.0" y="547.0" text-anchor="middle" class="note">TTL 64</text>
+<line x1="412" y1="531.0" x2="484" y2="531.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<polygon points="490,531.0 482,526.5 482,535.5" fill="#257de0"/>
+<text x="450.0" y="512.0" text-anchor="middle" class="note" font-weight="600">1G RJ45</text>
+<text x="450.0" y="524.0" text-anchor="middle" class="note">:d7 → :d8</text>
+<text x="450.0" y="547.0" text-anchor="middle" class="note">TTL 63</text>
+<line x1="648" y1="531.0" x2="718" y2="531.0" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<polygon points="724,531.0 716,526.5 716,535.5" fill="#f47230"/>
+<text x="685.0" y="512.0" text-anchor="middle" class="note" font-weight="600">×23 VRFs</text>
+<text x="685.0" y="524.0" text-anchor="middle" class="note">:d7 ↔ :d8</text>
+<text x="685.0" y="547.0" text-anchor="middle" class="note">TTL 62→40</text>
+<line x1="878" y1="531.0" x2="942" y2="531.0" stroke="#00b894" stroke-width="2" stroke-linecap="round"/>
+<polygon points="948,531.0 940,526.5 940,535.5" fill="#00b894"/>
+<text x="912.0" y="512.0" text-anchor="middle" class="note" font-weight="600">10G DAC</text>
+<text x="912.0" y="524.0" text-anchor="middle" class="note">:d7 → 02:bb</text>
+<text x="912.0" y="547.0" text-anchor="middle" class="note">TTL 39</text>
+<rect x="42" y="588" width="996" height="46" rx="5" fill="#ffffff" stroke="#e0e0e0" stroke-width="1"/>
+<text x="54" y="606" class="note">Why alternating :d7 / :d8 RIF MACs are required on Prestera AC5X: if adjacent routed hops share the base switch MAC (:d7), egress L3 rewrite produces SMAC == DMAC == :d7 and the</text>
+<text x="54" y="623" class="note">next hop drops on Eth2. Assigning :d8 to even copper RIFs keeps SMAC ≠ DMAC on every RJ45 loop — confirmed by capture (TTL 64 → 39, valid IPv4/UDP checksums).</text>
+<text x="28" y="668" class="note">Runtime overlay (setup.py apply 25): /etc/sonic/config_db.json retains saved L2 VLAN config untouched; rollback via setup.py restore. Base MAC: 60:eb:5a:01:92:d7, alt MAC: 60:eb:5a:01:92:d8.</text>
+</svg>

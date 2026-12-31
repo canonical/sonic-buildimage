@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 444" width="1040" height="444">
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #191919; }
+  .title { font-size: 16px; font-weight: 600; }
+  .subtitle { font-size: 12px; fill: #666666; }
+  .panel-title { font-size: 13px; font-weight: 600; }
+  .axis-label { font-size: 11px; fill: #666666; }
+  .tick { font-size: 11px; fill: #666666; font-variant-numeric: tabular-nums; }
+  .val-label { font-size: 11px; font-weight: 600; fill: #191919; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 11.5px; fill: #191919; }
+  .note { font-size: 10.5px; fill: #666666; }
+  .port-num { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi-label { font-size: 11px; fill: #666666; }
+  .kpi-val { font-size: 22px; font-weight: 600; fill: #191919; }
+  .kpi-sub { font-size: 10px; fill: #666666; }
+</style>
+<rect x="0" y="0" width="1040" height="444" fill="#ffffff" rx="6"/>
+<text x="28" y="34" class="title">50-Port IPv4 L3 vs. L2 Hardware Line-Rate Parity Across Frame Sizes (999 Mbps/Dir AFI)</text>
+<text x="28" y="54" class="subtitle">All 48× 1G + 2× 10G active together (99.90 Gbps L1) — 25-hop IPv4 routing matches L2 throughput identically with ≤ 384 B Q0 buffer occupancy</text>
+<rect x="28" y="71" width="12" height="10" rx="2" fill="#257de0"/>
+<text x="46" y="80" class="legend">50-Port IPv4 L3 (25 VRFs · 25 L3 hops · 0 loss · 0/50 mismatches)</text>
+<rect x="524" y="71" width="12" height="10" rx="2" fill="#f47230"/>
+<text x="542" y="80" class="legend">50-Port L2 Baseline (25 VLANs · 25 L2 hops · 0 loss · 0/50 mismatches)</text>
+<text x="28" y="110" class="panel-title">A. Aggregate L2 Goodput</text>
+<line x1="72" y1="344.0" x2="334" y2="344.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="64" y="348.0" text-anchor="end" class="tick">0</text>
+<line x1="72" y1="301.6" x2="334" y2="301.6" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="305.6" text-anchor="end" class="tick">25</text>
+<line x1="72" y1="259.3" x2="334" y2="259.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="263.3" text-anchor="end" class="tick">50</text>
+<line x1="72" y1="216.9" x2="334" y2="216.9" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="220.9" text-anchor="end" class="tick">75</text>
+<line x1="72" y1="174.5" x2="334" y2="174.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="64" y="178.5" text-anchor="end" class="tick">100</text>
+<text x="64" y="134" text-anchor="end" class="axis-label">Gbps</text>
+<line x1="72" y1="174.7" x2="334" y2="174.7" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="76" y="168.7" text-anchor="start" class="note">99.90 Gbps L1 (50-port ceiling)</text>
+<path d="M 82.20 344.00 L 82.20 218.98 Q 82.20 214.98 86.20 214.98 L 93.20 214.98 Q 97.20 214.98 97.20 218.98 L 97.20 344.00 Z" fill="#257de0"/>
+<path d="M 99.20 344.00 L 99.20 218.98 Q 99.20 214.98 103.20 214.98 L 110.20 214.98 Q 114.20 214.98 114.20 218.98 L 114.20 344.00 Z" fill="#f47230"/>
+<text x="98.2" y="362" text-anchor="middle" class="tick">64 B</text>
+<text x="98.2" y="209.0" text-anchor="middle" class="val-label">76.1</text>
+<path d="M 134.60 344.00 L 134.60 191.45 Q 134.60 187.45 138.60 187.45 L 145.60 187.45 Q 149.60 187.45 149.60 191.45 L 149.60 344.00 Z" fill="#257de0"/>
+<path d="M 151.60 344.00 L 151.60 191.45 Q 151.60 187.45 155.60 187.45 L 162.60 187.45 Q 166.60 187.45 166.60 191.45 L 166.60 344.00 Z" fill="#f47230"/>
+<text x="150.6" y="362" text-anchor="middle" class="tick">256 B</text>
+<path d="M 187.00 344.00 L 187.00 185.56 Q 187.00 181.56 191.00 181.56 L 198.00 181.56 Q 202.00 181.56 202.00 185.56 L 202.00 344.00 Z" fill="#257de0"/>
+<path d="M 204.00 344.00 L 204.00 185.56 Q 204.00 181.56 208.00 181.56 L 215.00 181.56 Q 219.00 181.56 219.00 185.56 L 219.00 344.00 Z" fill="#f47230"/>
+<text x="203.0" y="362" text-anchor="middle" class="tick">512 B</text>
+<path d="M 239.40 344.00 L 239.40 181.36 Q 239.40 177.36 243.40 177.36 L 250.40 177.36 Q 254.40 177.36 254.40 181.36 L 254.40 344.00 Z" fill="#257de0"/>
+<path d="M 256.40 344.00 L 256.40 181.36 Q 256.40 177.36 260.40 177.36 L 267.40 177.36 Q 271.40 177.36 271.40 181.36 L 271.40 344.00 Z" fill="#f47230"/>
+<text x="255.4" y="362" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 291.80 344.00 L 291.80 179.61 Q 291.80 175.61 295.80 175.61 L 302.80 175.61 Q 306.80 175.61 306.80 179.61 L 306.80 344.00 Z" fill="#257de0"/>
+<path d="M 308.80 344.00 L 308.80 179.61 Q 308.80 175.61 312.80 175.61 L 319.80 175.61 Q 323.80 175.61 323.80 179.61 L 323.80 344.00 Z" fill="#f47230"/>
+<text x="307.8" y="362" text-anchor="middle" class="tick">9000 B</text>
+<text x="307.8" y="169.6" text-anchor="middle" class="val-label">99.4</text>
+<text x="203.0" y="382" text-anchor="middle" class="axis-label">Frame Size (L2 incl. FCS)</text>
+<text x="366" y="110" class="panel-title">B. AC5X Hardware Forwarding Rate</text>
+<line x1="410" y1="344.0" x2="672" y2="344.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="402" y="348.0" text-anchor="end" class="tick">0</text>
+<line x1="410" y1="298.5" x2="672" y2="298.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="402" y="302.5" text-anchor="end" class="tick">20</text>
+<line x1="410" y1="253.1" x2="672" y2="253.1" stroke="#e7e7e7" stroke-width="1"/>
+<text x="402" y="257.1" text-anchor="end" class="tick">40</text>
+<line x1="410" y1="207.6" x2="672" y2="207.6" stroke="#e7e7e7" stroke-width="1"/>
+<text x="402" y="211.6" text-anchor="end" class="tick">60</text>
+<line x1="410" y1="162.2" x2="672" y2="162.2" stroke="#e7e7e7" stroke-width="1"/>
+<text x="402" y="166.2" text-anchor="end" class="tick">80</text>
+<text x="402" y="134" text-anchor="end" class="axis-label">Mpps</text>
+<path d="M 420.20 344.00 L 420.20 179.05 Q 420.20 175.05 424.20 175.05 L 431.20 175.05 Q 435.20 175.05 435.20 179.05 L 435.20 344.00 Z" fill="#257de0"/>
+<path d="M 437.20 344.00 L 437.20 179.06 Q 437.20 175.06 441.20 175.06 L 448.20 175.06 Q 452.20 175.06 452.20 179.06 L 452.20 344.00 Z" fill="#f47230"/>
+<text x="436.2" y="362" text-anchor="middle" class="tick">64 B</text>
+<text x="436.2" y="169.1" text-anchor="middle" class="val-label">74.3</text>
+<path d="M 472.60 344.00 L 472.60 296.75 Q 472.60 292.75 476.60 292.75 L 483.60 292.75 Q 487.60 292.75 487.60 296.75 L 487.60 344.00 Z" fill="#257de0"/>
+<path d="M 489.60 344.00 L 489.60 296.75 Q 489.60 292.75 493.60 292.75 L 500.60 292.75 Q 504.60 292.75 504.60 296.75 L 504.60 344.00 Z" fill="#f47230"/>
+<text x="488.6" y="362" text-anchor="middle" class="tick">256 B</text>
+<path d="M 525.00 344.00 L 525.00 321.41 Q 525.00 317.41 529.00 317.41 L 536.00 317.41 Q 540.00 317.41 540.00 321.41 L 540.00 344.00 Z" fill="#257de0"/>
+<path d="M 542.00 344.00 L 542.00 321.41 Q 542.00 317.41 546.00 317.41 L 553.00 317.41 Q 557.00 317.41 557.00 321.41 L 557.00 344.00 Z" fill="#f47230"/>
+<text x="541.0" y="362" text-anchor="middle" class="tick">512 B</text>
+<path d="M 577.40 344.00 L 577.40 338.80 Q 577.40 334.80 581.40 334.80 L 588.40 334.80 Q 592.40 334.80 592.40 338.80 L 592.40 344.00 Z" fill="#257de0"/>
+<path d="M 594.40 344.00 L 594.40 338.80 Q 594.40 334.80 598.40 334.80 L 605.40 334.80 Q 609.40 334.80 609.40 338.80 L 609.40 344.00 Z" fill="#f47230"/>
+<text x="593.4" y="362" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 629.80 344.00 L 629.80 344.00 Q 629.80 342.43 631.37 342.43 L 643.23 342.43 Q 644.80 342.43 644.80 344.00 L 644.80 344.00 Z" fill="#257de0"/>
+<path d="M 646.80 344.00 L 646.80 344.00 Q 646.80 342.43 648.37 342.43 L 660.23 342.43 Q 661.80 342.43 661.80 344.00 L 661.80 344.00 Z" fill="#f47230"/>
+<text x="645.8" y="362" text-anchor="middle" class="tick">9000 B</text>
+<text x="645.8" y="336.4" text-anchor="middle" class="val-label">0.69</text>
+<text x="670" y="194" text-anchor="end" class="note">64 B (60 s): L3 74.34 vs L2 74.33 Mpps</text>
+<text x="670" y="209" text-anchor="end" class="note">148.7 Mpps RX+TX · zero L3 penalty</text>
+<text x="541.0" y="382" text-anchor="middle" class="axis-label">Frame Size (L2 incl. FCS)</text>
+<text x="704" y="110" class="panel-title">C. Peak Q0 Shared Buffer Watermark</text>
+<line x1="748" y1="344.0" x2="1010" y2="344.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="740" y="348.0" text-anchor="end" class="tick">0</text>
+<line x1="748" y1="310.7" x2="1010" y2="310.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="740" y="314.7" text-anchor="end" class="tick">128</text>
+<line x1="748" y1="277.3" x2="1010" y2="277.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="740" y="281.3" text-anchor="end" class="tick">256</text>
+<line x1="748" y1="244.0" x2="1010" y2="244.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="740" y="248.0" text-anchor="end" class="tick">384</text>
+<line x1="748" y1="210.7" x2="1010" y2="210.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="740" y="214.7" text-anchor="end" class="tick">512</text>
+<line x1="748" y1="177.3" x2="1010" y2="177.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="740" y="181.3" text-anchor="end" class="tick">640</text>
+<text x="740" y="134" text-anchor="end" class="axis-label">Bytes</text>
+<path d="M 758.20 344.00 L 758.20 248.00 Q 758.20 244.00 762.20 244.00 L 769.20 244.00 Q 773.20 244.00 773.20 248.00 L 773.20 344.00 Z" fill="#257de0"/>
+<path d="M 775.20 344.00 L 775.20 248.00 Q 775.20 244.00 779.20 244.00 L 786.20 244.00 Q 790.20 244.00 790.20 248.00 L 790.20 344.00 Z" fill="#f47230"/>
+<text x="774.2" y="362" text-anchor="middle" class="tick">64 B</text>
+<text x="774.2" y="238.0" text-anchor="middle" class="val-label">384</text>
+
+
+<text x="826.6" y="362" text-anchor="middle" class="tick">256 B</text>
+<text x="826.6" y="338.0" text-anchor="middle" class="note">0 / 0</text>
+<path d="M 863.00 344.00 L 863.00 248.00 Q 863.00 244.00 867.00 244.00 L 874.00 244.00 Q 878.00 244.00 878.00 248.00 L 878.00 344.00 Z" fill="#257de0"/>
+<path d="M 880.00 344.00 L 880.00 214.67 Q 880.00 210.67 884.00 210.67 L 891.00 210.67 Q 895.00 210.67 895.00 214.67 L 895.00 344.00 Z" fill="#f47230"/>
+<text x="879.0" y="362" text-anchor="middle" class="tick">512 B</text>
+<path d="M 915.40 344.00 L 915.40 248.00 Q 915.40 244.00 919.40 244.00 L 926.40 244.00 Q 930.40 244.00 930.40 248.00 L 930.40 344.00 Z" fill="#257de0"/>
+<path d="M 932.40 344.00 L 932.40 214.67 Q 932.40 210.67 936.40 210.67 L 943.40 210.67 Q 947.40 210.67 947.40 214.67 L 947.40 344.00 Z" fill="#f47230"/>
+<text x="931.4" y="362" text-anchor="middle" class="tick">1518 B</text>
+<path d="M 967.80 344.00 L 967.80 248.00 Q 967.80 244.00 971.80 244.00 L 978.80 244.00 Q 982.80 244.00 982.80 248.00 L 982.80 344.00 Z" fill="#257de0"/>
+<path d="M 984.80 344.00 L 984.80 214.67 Q 984.80 210.67 988.80 210.67 L 995.80 210.67 Q 999.80 210.67 999.80 214.67 L 999.80 344.00 Z" fill="#f47230"/>
+<text x="983.8" y="362" text-anchor="middle" class="tick">9000 B</text>
+<text x="975.3" y="238.0" text-anchor="middle" class="val-label">384</text>
+<text x="992.3" y="204.7" text-anchor="middle" class="val-label">512</text>
+<text x="1008" y="160" text-anchor="end" class="note">L3 max: 384 B (3 cells) vs L2: 512 B (4 cells)</text>
+<text x="1008" y="175" text-anchor="end" class="note">0 Q0 drops (&lt; 0.1% of 559 KB threshold)</text>
+<text x="879.0" y="382" text-anchor="middle" class="axis-label">Frame Size (L2 incl. FCS)</text>
+<text x="28" y="432" class="note">Source: l3-afi-snake-50p.json (1.150 TB agg. L2, 5.594B L3 hops) &amp; r4-afi-snake-50p.json. 64 B: 60 s run (64 B 10 s watermark: 0 B for both L3 and L2); 256–9000 B: 10 s sweep.</text>
+</svg>
