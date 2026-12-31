@@ -37,6 +37,24 @@
 | 日志 | 全部结果和日志用 zstd 压缩，通过 Testflinger artifacts 取回 |
 | 测试块时长 | 脚本目录里的 `durations.json` 是在 M3 上实测的；最近一次任意类型的完成 run 中测到的条目会覆盖它。每个测试块的目标大小是估计总时长除以「测试床数 × 2 轮」 |
 
+### 2.1 独立构建测试镜像（本地试验，未部署）
+
+**PR 1：独立构建测试镜像，amd64 t0 按 digest 使用。** 双架构工具镜像的构建、候选发布和 amd64 t0 的引用方式放在同一个 PR 中评审。构建与测试仍由独立的 workflow 执行，多个 VS 构建可复用同一套工具。本 PR 不改测试判定，不启用 arm64 夜测。下文的运行流程仍描述现网 amd64 路径。
+
+- **版本约定**：`docker-sonic-mgmt` 和 `docker-ptf` 的发布标签与对应的 Ubuntu SONiC Git 标签完全相同，保留 RC 后缀，不另编月份版本。mgmt 引用 `sonic-device-data` 的版本一致性问题另议，本次不改包来源或安装方式。
+- **构建范围**：手动运行 `resolute-test-images`，在 amd64 和 arm64 各自的原生 Resolute slave 中用现有 Make 目标自建两个镜像。mgmt 沿用 Ubuntu 24.04；PTF 沿用 Debian Bookworm。两个架构共用同一份面向 VS/KVM t0 的 Python 3 PTF 配方，保留打过补丁的 PTF wheel，不引入 `p4lang-pi`、`p4lang-bmv2`、`p4lang-p4c` 和 `python-saithrift`。这样既不需要为 amd64 单独复制上游镜像，也不必把 Resolute 的 P4、SAI 依赖移植到 Bookworm。上游 Bookworm slave 的 amd64 完整配方保留。精简版不承诺支持物理交换机的 SAI、QoS 或 DASH 专项测试。
+- **发布和使用**：VS 构建不再为工具镜像上传中间包。工具构建只读，默认只产出候选归档。仅生产分支可显式请求独立任务发布候选。t0 从受信任脚本同版本的 `config/amd64/*.ref` 读取工具镜像 digest，保留 sonic-mgmt 期望的本地标签，禁止 add-topo 用滚动标签覆盖预加载的 PTF。发布不自动更新引用；升级和回退都通过 PR 更换引用。若 PR 的工具引用和受信任版本不同，`/test-t0` 在提交任务前拒绝执行，避免用旧工具为新引用报告成功。候选环境须另行验证。
+- **首次切换前的验收（未完成）**：两个架构分别冷构建，检查平台、gNOI、PTF 和 TACACS。amd64 固定同一份 VS、mgmt 镜像和 `sonic-mgmt` 提交，只替换上游完整版与自建精简版 PTF，对比冒烟和全量结果。核对实际使用的镜像、逐项失败和跳过情况，确认 `ptfadapter` 和支持 KVM 的 `ptf_runner` 用例确实收发包，TACACS 服务能启动。`ptf_runner` 对不支持 KVM 的调用可直接返回成功，不能只看通过数。出现无法解释的覆盖减少或新失败时保留旧引用。切换前验证回退；arm64 测试床单独验收。
+- **建议的发布流程（未实施）**：月度上游同步时准备候选，按 digest 用新 VS 和新环境跑一轮全量 t0，记录实际使用的镜像。出现差异再做新旧交叉对照。产品打标签时，把该标签指向已验证的镜像，不为打标签重新构建。两种架构共用一个标签时，每个工具用一个多架构索引；核对各平台 manifest digest 与验收记录一致。不同产品版本可以复用同一份工具镜像，已经发布的标签不改指。
+
+### 2.2 arm64 VS 产物与 t0 的分工（已确定，未接入 CI）
+
+- **PR 2：产品构建负责生成磁盘镜像。** 保留 `sonic-vs-arm64.bin`，从同一份安装器生成可直接启动的 `sonic-vs-arm64.img.gz`。记录安装器和磁盘镜像的摘要、构建提交与固件版本。用全新的 UEFI 变量盘启动解压后的副本，确认无需 ONIE ISO 即可进入对应版本的 SONiC。这样同一次构建的夜测、PR 测试和重跑都能复用磁盘镜像，不必反复安装。
+- **arm64 固件随盘分发。** `.github/arm64-vs/firmware.ref` 记录 SHA256 和 Ubuntu Snapshot 地址。构建端校验后用该包启动，验证通过后把原包 `qemu-efi-aarch64.deb` 与磁盘、元数据一起放入 `sonic-vs-arm64-img`，避免 Ubuntu 常规归档清理旧包后构建失败。测试端不再下载固件，按受信任测试脚本同版本的引用分别核验元数据和包内容。缺包、重名或摘要不符均拒绝启动；不回退到在线下载。升级或回退引用后使用匹配的构建产物。
+- **PR 3：t0 消费已验证的磁盘产物。** 按架构选择产物、工具镜像和 Testflinger 队列，将架构差异限制在测试床准备和启动过程。复用分块、失败重跑和 JUnit 判定。两种架构独立调度、独立报告；缺少请求的产物不得报成功，arm64 排队或失败不得阻塞 amd64。用同一个磁盘产物验证首次运行和重跑。
+- **上线条件**：转盘默认关闭，先通过手动构建的 `arm64_disk` 输入验证 KVM。启用 `RESOLUTE_ARM64_VS_KVM` 前还要确认额外的 runner 排队不会拖延 amd64 的构建完成通知。`RESOLUTE_T0_ARM64` 单独控制自动双架构测试；arm64 须先有受信任的 mgmt、PTF 和私有 cEOS 引用。手动选取的构建若无法确定实际构建提交，不回报到发起工作流的分支。
+- **待核实**：arm64 Actions runner 是否提供可用的 KVM，决定磁盘转换任务的执行位置。在 `papat` 上用 KVM 安装成功不能证明 runner 支持 KVM。当前试验在 Testflinger 机器上转换，仅用于验证，不作为 t0 的长期职责。
+
 ## 3. 已核实的事实
 
 | 事实 | 依据 |
@@ -235,6 +253,7 @@ loganalyzer_noise:
 - `id`：相对于 `tests/` 的 pytest 节点 id，由 JUnit 文件路径、类名和测试名拼成。`*` 匹配任意文本；其他字符（包括 `[` 和 `]`）都按字面匹配。
 - `kind`：`fail`（测试失败）、`error`（setup 或 teardown 报错）或 `flaky`（任何结果都接受，通过了也不提示）。
 - `reason`：必填，用英文写。
+- `arch`：`known` 和 `loganalyzer_noise` 条目均可选填 `amd64` 或 `arm64`。省略时两种架构共用，其他值报错。重跑按测试床架构过滤，最终判定按 `run-meta.json` 中的 `arch` 过滤，不用 Actions runner 的架构。缺少架构信息时只应用共用条目。其他架构的条目不参与覆盖判定，也不报告为已转为通过或过时。
 - `loganalyzer_noise`：针对日志行的正则表达式。teardown 的 loganalyzer 报错里，如果匹配到的行全都命中其中某个模式，就忽略这个报错。测试自带的分析器抛出的 `LogAnalyzerError` 同样处理，前提是没有缺少预期消息、traceback 里完整日志行的数目正好等于报告的匹配数、并且每一行都命中某个模式。只要有一行不命中，报错就保留。
 - 清单的每次修改都要走 PR。
 
