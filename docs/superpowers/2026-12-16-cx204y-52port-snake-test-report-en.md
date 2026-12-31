@@ -1,6 +1,6 @@
 # Asterfusion CX204Y-48GT-M-S (SONiC Ubuntu 26.04 Rock) 52-Port Hardware Snake Test Report
 
-- **Date:** 2026-12-16
+- **Test dates:** 2026-12-15 to 2026-12-19
 - **Device Under Test (DUT):** Asterfusion CX204Y-48GT-M-S (`arm64-asterfusion_cx204y_48gt_d-r0`, Marvell Prestera AC5X ASIC, 48× 1G RJ45 + 4× 25G SFP28)
 - **DUT Software:** `SONiC.feat_resolute-cx204y-24gt.0-15c16b6d8` (Ubuntu 26.04 Resolute Rock variant, set as default ESP GRUB boot entry and verified via unattended reboot; Linux `7.0.0-1002-sonic`, official Marvell SAI `1.17.1-13`, signed board ASK XML with hardware queue drop/watermark counters enabled)
 - **Traffic Generator:** Novarq Tactical 1000 v3 (Microchip LAN9696 ASIC, Linux `7.4.0-rc6-next-20261209-tac1-afi`, hardware AFI fast-injection engine `mchp_afi`, static aarch64 `afi` tool)
@@ -23,6 +23,8 @@ All **52 front-panel ports** of the Asterfusion CX204Y-48GT-M-S (48× 1G RJ45 co
 | **Round 2 10G Full-Duplex (AFI + Q0 WM)** | `Eth50`, `Eth51` (2× 10G) | 64, 1518, 9000 B (60 s ea) | 9,990.1–9,990.5 Mbps | 823.16 GB | 1,897,962,120 | **0 / 0 / 0** | 384–1,536 B | **PASS** |
 | **Round 2 30-Min 64 B Soak (AFI)** | `Eth25–48`, `Eth50`, `Eth51` (26) | 64 B (30 min continuous) | 999.32 Mbps | **8.93 TB** | **5,367,195,519** | **0 / 0 / 0** | — | **PASS** |
 | **Full 50-Port Simultaneous Snake (AFI + Q0 WM)** | `Eth1–48`, `Eth50`, `Eth51` (**50 active**) | 64–9,000 B (10 s) + 64 B (60 s) | 999.0 Mbps | **1.15 TB** | **223,767,174** (5.59B hops) | **0 / 0 / 0** | **0–512 B** | **PASS** |
+
+**The 50-port 64 B soak ended without final reconciliation.** The generator stopped after 63 h 29 min when both 10G links went down. The last sample showed one receive error on `Ethernet48` (see §5.3). The table lists completed tests only.
 
 Key takeaways:
 
@@ -222,6 +224,25 @@ Small-packet (64 B) soak tests maximize packet-per-second stress on the AC5X for
 - **CW (`sfp1 → Eth51 → Eth48..25 → Eth50 → sfp4`):** `2,683,598,942` TX → `2,683,598,942` RX (**loss = 0**)
 - **CCW (`sfp4 → Eth50 → Eth25..48 → Eth51 → sfp1`):** `2,683,596,577` TX → `2,683,596,577` RX (**loss = 0**)
 - **CX204Y 26-port check:** All 26 ports matched exact CW/CCW totals (**`exact_mismatches = 0`**), `err_ports = 0`, `down_ports = []`, `dmesg` delta = `0` lines, `afi list = "no flows configured"`.
+
+### 5.3 Full 50-port L2 soak — 64 B bidirectional AFI (link loss, no final reconciliation)
+
+**The generator recorded `63:29:26.4` of runtime. The last joint sample was at `43:57:30`.** The test used the 25 two-port VLANs and 24 RJ45 patch cables in §3.3, targeting 999 Mbps per direction. AFI sent non-IP unicast frames with EtherType `0x88B5`. This exercised L2 switching, not IP routing or TTL decrement.
+
+| Time (UTC) | Elapsed | Observation |
+|---|---:|---|
+| Dec 16 10:14:50 | 00:00:00 | Both AFI flows started with all 50 CX204Y ports up. |
+| Dec 16 13:47:56 | 03:33:00 | First observation of an increase of one in `IF_IN_ERRORS` on `Ethernet48`. |
+| Dec 17 05:43:20 | 19:28:30 | Last sample before loss of IPv6 management connectivity: 667.307 TB. |
+| Dec 18 02:01:30 | 39:46:30 | Polling resumed at 1,362.919 TB. Counter deltas give an average rate across the gap but cannot rule out short interruptions. |
+| Dec 18 06:12:20 | 43:57:30 | Last valid host sample. No joint telemetry is available after this point. |
+| Dec 19 ~01:44 | 63:29:26 | The Novarq watchdog detected both `sfp1` and `sfp4` down and stopped injection. |
+
+At the last sample, cumulative TX was `235,328,851,059` frames CW and `235,328,864,061` CCW, with interval rates of `999.32` and `999.31 Mbps` respectively. All 50 CX204Y ports were up and aggregate RX+TX reached **1,506.156 TB**. Through that sample, Q0 drops had not increased, the highest observed shared watermark was 384 B, and the highest sampled AC5X and Novarq temperatures were 42.5 °C and 58.2 °C respectively.
+
+**Verdict: incomplete, not a zero-loss pass.** Repeated alerts reported the same cumulative increment on `Ethernet48`, which stayed at one through the last sample. This counter alone cannot distinguish CRC, symbol or other receive errors. Novarq recorded no new port errors in the sampled interval, but there was no post-drain end-to-end or per-port reconciliation. The `470,657,715,120` frames represent combined TX at the last sample, not verified RX. The six finite trials in §3.3 have separate verdicts.
+
+Sources: `r4-afi-soak-50p.log`, `r4-afi-soak-50p-status.json` (`final = null`) and Novarq `/status` (`elapsed_s = 228566.4`, `auto_stopped_reason = link_down(sfp1=down,sfp4=down)`).
 
 ---
 
